@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.Paint
-import android.graphics.RectF
 
 interface SdProgressListener {
     fun onProgress(stage: String, detail: String, completed: Long, total: Long)
@@ -24,7 +23,7 @@ object NativeSdEngine {
                 loadedLib = true
             } catch (t: Throwable) {
                 loadError = t.message ?: t.javaClass.simpleName
-                throw IllegalStateException("Native engine failed to load: ${loadError}", t)
+                throw IllegalStateException("Native engine failed to load: $loadError", t)
             }
         }
     }
@@ -44,6 +43,15 @@ object NativeSdEngine {
         }
     }
 
+    fun listDevices(): String {
+        return try {
+            ensureLibLoaded()
+            nativeListDevices().trim().ifBlank { "CPU (ARMv8.2 NEON)" }
+        } catch (_: Throwable) {
+            "CPU (ARMv8.2 NEON)"
+        }
+    }
+
     fun getLastError(): String {
         return try {
             ensureLibLoaded()
@@ -55,11 +63,21 @@ object NativeSdEngine {
 
     fun loadModel(
         modelPath: String,
+        taesdPath: String? = null,
+        backend: String = "auto",
         threads: Int,
+        convDirect: Boolean = true,
         listener: SdProgressListener?
     ): Boolean {
         ensureLibLoaded()
-        return nativeLoadModel(modelPath, threads, listener)
+        return nativeLoadModel(
+            modelPath,
+            taesdPath ?: "",
+            backend,
+            threads,
+            convDirect,
+            listener
+        )
     }
 
     fun generateImage(
@@ -163,9 +181,13 @@ object NativeSdEngine {
 
     private external fun nativeGetLastError(): String
     private external fun nativeGetPhysicalCores(): Int
+    private external fun nativeListDevices(): String
     private external fun nativeLoadModel(
         modelPath: String,
+        taesdPath: String,
+        backend: String,
         threads: Int,
+        convDirect: Boolean,
         listener: SdProgressListener?
     ): Boolean
 

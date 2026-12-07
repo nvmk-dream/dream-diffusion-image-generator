@@ -13,8 +13,8 @@ android {
         applicationId = "com.dreamdiffusion.offline.studio"
         minSdk = 28
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
 
         ndk {
             abiFilters += listOf("arm64-v8a")
@@ -33,8 +33,12 @@ android {
                     "-DSD_WEBP=OFF",
                     "-DSD_WEBM=OFF",
                     "-DSD_OPENSSL=OFF",
+                    "-DSD_VULKAN=ON",
+                    "-DGGML_VULKAN=ON",
                     "-DGGML_OPENMP=OFF",
-                    "-DGGML_LLAMAFILE=OFF"
+                    "-DGGML_LLAMAFILE=OFF",
+                    "-DGGML_NATIVE=OFF",
+                    "-DGGML_CPU_ARM_ARCH=armv8.2-a+fp16+dotprod"
                 )
                 cppFlags += listOf("-std=c++17", "-O3", "-fexceptions", "-frtti")
             }

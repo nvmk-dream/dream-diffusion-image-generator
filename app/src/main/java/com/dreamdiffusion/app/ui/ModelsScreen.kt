@@ -231,6 +231,7 @@ fun ModelsScreen(
                 val isArmedDelete = armedDeleteId == spec.id
                 val runningProgress = (ui.downloadState as? DownloadState.Running)?.progress?.takeIf { it.modelId == spec.id }
                 val partialBytes = ui.partialBytesMap[spec.id] ?: 0L
+                val missingPack = ui.fastPackMissingMap[spec.id]
 
                 ModelVisualCard(
                     spec = spec,
@@ -239,6 +240,8 @@ fun ModelsScreen(
                     isArmedDelete = isArmedDelete,
                     downloadFraction = runningProgress?.fraction,
                     partialBytes = partialBytes,
+                    missingPackLabel = missingPack,
+                    onUpgradePack = { onStartDownload(spec) },
                     onCardClick = {
                         when {
                             runningProgress != null -> onPauseDownload()
@@ -326,6 +329,8 @@ private fun ModelVisualCard(
     isArmedDelete: Boolean,
     downloadFraction: Float?,
     partialBytes: Long,
+    missingPackLabel: String?,
+    onUpgradePack: () -> Unit,
     onCardClick: () -> Unit,
     onBadgeClick: () -> Unit
 ) {
@@ -374,6 +379,50 @@ private fun ModelVisualCard(
                     )
                 )
         )
+
+        // Center progress overlay while downloading Fast Pack update for an already-downloaded model
+        if (isDownloaded && downloadFraction != null) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .padding(bottom = 24.dp)
+                    .size(56.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xCCFFFFFF)),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator(
+                    progress = { downloadFraction },
+                    color = DreamColors.RoyalIndigo,
+                    strokeWidth = 4.dp,
+                    modifier = Modifier.size(48.dp)
+                )
+                Text(
+                    text = "${(downloadFraction * 100).toInt()}%",
+                    color = DreamColors.DeepInk,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        } else if (isDownloaded && missingPackLabel != null) {
+            Surface(
+                onClick = onUpgradePack,
+                shape = RoundedCornerShape(12.dp),
+                color = Color(0xE6FEF3C7),
+                border = BorderStroke(1.dp, DreamColors.RoyalGold),
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .padding(bottom = 18.dp)
+            ) {
+                Text(
+                    text = "⚡ Fast Pack $missingPackLabel",
+                    color = Color(0xFF78350F),
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                )
+            }
+        }
 
         // Top-left Size badge (when downloaded)
         if (isDownloaded) {

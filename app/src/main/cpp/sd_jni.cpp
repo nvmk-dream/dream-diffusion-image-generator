@@ -20,7 +20,7 @@ JavaVM* g_jvm = nullptr;
 std::mutex g_ctx_mutex;
 sd_ctx_t* g_ctx = nullptr;
 std::atomic<sd_ctx_t*> g_active_ctx{nullptr};
-std::string g_loaded_model_path;
+std::string g_loaded_sig;
 std::string g_last_error;
 
 std::mutex g_cb_mutex;
@@ -143,12 +143,27 @@ Java_com_dreamdiffusion_app_engine_NativeSdEngine_nativeGetPhysicalCores(JNIEnv*
     return cores > 0 ? cores : 4;
 }
 
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_dreamdiffusion_app_engine_NativeSdEngine_nativeListDevices(JNIEnv* env, jobject /*thiz*/) {
+    char buf[1024];
+    std::memset(buf, 0, sizeof(buf));
+    size_t written = sd_list_devices(buf, sizeof(buf) - 1);
+    if (written == 0) {
+        return env->NewStringUTF("CPU (ARMv8.2 NEON)");
+    }
+    buf[sizeof(buf) - 1] = '\0';
+    return env->NewStringUTF(buf);
+}
+
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_dreamdiffusion_app_engine_NativeSdEngine_nativeLoadModel(
     JNIEnv* env,
     jobject /*thiz*/,
     jstring jModelPath,
+    jstring jTaesdPath,
+    jstring jBackend,
     jint threads,
+    jboolean convDirect,
     jobject jListener
 ) {
     if (!g_log_registered.exchange(true)) {
@@ -156,10 +171,16 @@ Java_com_dreamdiffusion_app_engine_NativeSdEngine_nativeLoadModel(
     }
 
     const std::string modelPath = jstringToStd(env, jModelPath);
+    const std::string taesdPath = jstringToStd(env, jTaesdPath);
+    const std::string backend = jstringToStd(env, jBackend);
+    const int safeThreads = threads > 0 ? threads : 4;
     if (modelPath.empty()) {
         setLastError("Model path is empty.");
         return JNI_FALSE;
     }
+
+    const std::string sig = modelPath + "|" + taesdPath + "|" + backend + "|" +
+                            std::to_string(safeThreads) + "|" + (convDirect == JNI_TRUE ? "1" : "0");
 
     {
         std::lock_guard<std::mutex> cbLock(g_cb_mutex);
@@ -179,8 +200,8 @@ Java_com_dreamdiffusion_app_engine_NativeSdEngine_nativeLoadModel(
     std::lock_guard<std::mutex> lock(g_ctx_mutex);
     g_last_error.clear();
 
-    if (g_ctx && g_loaded_model_path == modelPath) {
-        LOGI("Model already loaded: %s", modelPath.c_str());
+    if (g_ctx && g_loaded_sig == sig) {
+        LOGI("Model context already loaded with matching options.");
         return JNI_TRUE;
     }
 
@@ -190,7 +211,7 @@ Java_com_dreamdiffusion_app_engine_NativeSdEngine_nativeLoadModel(
         sd_ctx_free(g_ctx);
         g_active_ctx.store(nullptr, std::memory_order_release);
         g_ctx = nullptr;
-        g_loaded_model_path.clear();
+        g_loaded_sig.clear();
     }
 
     sd_ctx_opt_t* opt = sd_ctx_opt_create();
@@ -199,7 +220,6 @@ Java_com_dreamdiffusion_app_engine_NativeSdEngine_nativeLoadModel(
         return JNI_FALSE;
     }
 
-    int safeThreads = threads > 0 ? threads : 4;
     sd_status_t st = sd_opt_set_string(opt, "model_path", modelPath.c_str());
     if (st != SD_STATUS_OK) {
         setLastError(std::string("Invalid model_path option: ") + (sd_get_last_error() ? sd_get_last_error() : ""));
@@ -207,14 +227,42 @@ Java_com_dreamdiffusion_app_engine_NativeSdEngine_nativeLoadModel(
         return JNI_FALSE;
     }
 
+    if (!taesdPath.empty()) {
+        if (sd_opt_set_string(opt, "taesd_path", taesdPath.c_str()) == SD_STATUS_OK) {
+            sd_opt_set_bool(opt, "tae_preview_only", false);
+            LOGI("Fast TAESD enabled: %s", taesdPath.c_str());
+        } else {
+            LOGW("Could not set taesd_path: %s", sd_get_last_error() ? sd_get_last_error() : "");
+        }
+    }
+
+    if (!backend.empty() && backend != "auto") {
+        if (sd_opt_set_string(opt, "backend", backend.c_str()) != SD_STATUS_OK) {
+            LOGW("Backend '%s' not accepted, using auto", backend.c_str());
+        }
+    }
+
     sd_opt_set_int(opt, "n_threads", safeThreads);
     sd_opt_set_bool(opt, "enable_mmap", true);
     sd_opt_set_bool(opt, "flash_attn", true);
     sd_opt_set_bool(opt, "auto_fit", true);
+    sd_opt_set_bool(opt, "vae_conv_direct", convDirect == JNI_TRUE);
+    sd_opt_set_bool(opt, "diffusion_conv_direct", convDirect == JNI_TRUE);
+    sd_opt_set_string(opt, "lora_apply_mode", "immediately");
 
-    LOGI("Creating sd_ctx for %s (threads=%d)", modelPath.c_str(), safeThreads);
+    LOGI("Creating sd_ctx: model=%s backend=%s threads=%d taesd=%s convDirect=%d",
+         modelPath.c_str(), backend.c_str(), safeThreads,
+         taesdPath.empty() ? "off" : "on", convDirect == JNI_TRUE ? 1 : 0);
+
     sd_ctx_t* newCtx = nullptr;
     st = sd_ctx_create(opt, &newCtx);
+
+    // If explicit GPU backend failed (e.g. Vulkan driver issue), retry automatically on CPU!
+    if ((st != SD_STATUS_OK || !newCtx) && backend != "cpu") {
+        LOGW("Primary backend failed (status=%d), retrying with CPU fallback...", (int)st);
+        sd_opt_set_string(opt, "backend", "cpu");
+        st = sd_ctx_create(opt, &newCtx);
+    }
     sd_opt_free(opt);
 
     if (st != SD_STATUS_OK || !newCtx) {
@@ -233,7 +281,7 @@ Java_com_dreamdiffusion_app_engine_NativeSdEngine_nativeLoadModel(
 
     g_ctx = newCtx;
     g_active_ctx.store(newCtx, std::memory_order_release);
-    g_loaded_model_path = modelPath;
+    g_loaded_sig = sig;
     LOGI("Model ready: %s (version=%s)", modelPath.c_str(), sd_get_model_version_name(g_ctx));
     return JNI_TRUE;
 }
@@ -319,11 +367,14 @@ Java_com_dreamdiffusion_app_engine_NativeSdEngine_nativeGenerateImage(
             LOGW("Scheduler '%s' not accepted, falling back to auto", scheduler.c_str());
         }
     }
+    if (sampler == "tcd") {
+        sd_opt_set_float(gen, "sample.eta", 0.5);
+    }
 
     if (!loraPath.empty()) {
         sd_lora_t lora{};
         lora.is_high_noise = false;
-        lora.multiplier = loraMultiplier > 0.0f ? loraMultiplier : 1.0f;
+        lora.multiplier = loraMultiplier > 0.0f ? loraMultiplier : 0.85f;
         lora.path = loraPath.c_str();
         if (sd_opt_set_loras(gen, "loras", &lora, 1) != SD_STATUS_OK) {
             LOGW("Could not attach LoRA '%s': %s", loraPath.c_str(), sd_get_last_error() ? sd_get_last_error() : "");
@@ -352,7 +403,10 @@ Java_com_dreamdiffusion_app_engine_NativeSdEngine_nativeGenerateImage(
         }
     }
 
-    LOGI("Generating %dx%d steps=%d cfg=%.2f seed=%lld", width, height, steps, cfgScale, (long long)seed);
+    LOGI("Generating %dx%d steps=%d cfg=%.2f sampler=%s scheduler=%s tiling=%d loraMul=%.2f",
+         width, height, steps, cfgScale, sampler.c_str(), scheduler.c_str(),
+         vaeTiling == JNI_TRUE ? 1 : 0, loraMultiplier);
+
     sd_result_t* result = nullptr;
     sd_status_t st = sd_generate_image(g_ctx, gen, &result);
     sd_opt_free(gen);
@@ -395,7 +449,6 @@ Java_com_dreamdiffusion_app_engine_NativeSdEngine_nativeGenerateImage(
         return nullptr;
     }
 
-    // Header-packed int[2 + w * h]: [0] = width, [1] = height, [2..] = ARGB_8888
     std::vector<jint> packed(2 + totalPixels);
     packed[0] = static_cast<jint>(outW);
     packed[1] = static_cast<jint>(outH);
@@ -422,7 +475,6 @@ Java_com_dreamdiffusion_app_engine_NativeSdEngine_nativeGenerateImage(
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_dreamdiffusion_app_engine_NativeSdEngine_nativeCancel(JNIEnv* /*env*/, jobject /*thiz*/) {
-    // Safe non-blocking cancellation signal while generation holds g_ctx_mutex
     sd_ctx_t* ctx = g_active_ctx.load(std::memory_order_acquire);
     if (ctx) {
         sd_cancel_generation(ctx, SD_CANCEL_ALL);
@@ -437,7 +489,7 @@ Java_com_dreamdiffusion_app_engine_NativeSdEngine_nativeUnload(JNIEnv* env, jobj
         sd_ctx_free(g_ctx);
         g_active_ctx.store(nullptr, std::memory_order_release);
         g_ctx = nullptr;
-        g_loaded_model_path.clear();
+        g_loaded_sig.clear();
     }
     std::lock_guard<std::mutex> cbLock(g_cb_mutex);
     clearProgressListenerLocked(env);

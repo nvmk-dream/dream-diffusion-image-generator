@@ -83,6 +83,7 @@ import java.io.File
 fun GenerateScreen(
     ui: StudioUiState,
     onOpenModels: () -> Unit,
+    onUpgradeFastPack: () -> Unit,
     onOpenAdvancedSettings: () -> Unit,
     onPromptChange: (String) -> Unit,
     onRandomPrompt: () -> Unit,
@@ -234,6 +235,52 @@ fun GenerateScreen(
                     tint = DreamColors.SlateInk,
                     modifier = Modifier.size(26.dp)
                 )
+            }
+        }
+
+        // Compact 1-tap Fast Pack Upgrade banner (only when base .gguf is already downloaded)
+        val fastPackDelta = ui.activeFastPackMissing
+        if (ui.isActiveModelDownloaded && fastPackDelta != null) {
+            Surface(
+                onClick = onUpgradeFastPack,
+                shape = RoundedCornerShape(16.dp),
+                color = Color(0xEBFEF3C7),
+                border = BorderStroke(1.dp, DreamColors.RoyalGold),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("upgrade_fast_pack_banner")
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "⚡ Speed & Smooth Skin Pack ($fastPackDelta)",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF78350F)
+                        )
+                        Text(
+                            text = "Adds Fast VAE (9 MB) + smooth LCM LoRA · Keeps your .gguf!",
+                            fontSize = 11.sp,
+                            color = Color(0xFF92400E)
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = DreamColors.RoyalGold
+                    ) {
+                        Text(
+                            text = "Get",
+                            color = Color.White,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                        )
+                    }
+                }
             }
         }
 

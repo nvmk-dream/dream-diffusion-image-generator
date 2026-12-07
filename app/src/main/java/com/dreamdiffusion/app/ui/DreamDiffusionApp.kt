@@ -228,6 +228,7 @@ fun DreamDiffusionApp(viewModel: StudioViewModel) {
                         BottomTab.GENERATE -> GenerateScreen(
                             ui = ui,
                             onOpenModels = { subScreen = SubScreen.MODELS },
+                            onUpgradeFastPack = { triggerDownload(ui.activeModel) },
                             onOpenAdvancedSettings = { subScreen = SubScreen.ADVANCED_SETTINGS },
                             onPromptChange = { viewModel.updatePrompt(it) },
                             onRandomPrompt = { viewModel.applyRandomPrompt() },

@@ -37,6 +37,14 @@ sealed interface DownloadState {
     data class Failed(val modelId: String, val message: String, val resumableBytes: Long) : DownloadState
 }
 
+private data class DownloadTarget(
+    val url: String,
+    val finalFile: File,
+    val label: String,
+    val minValidBytes: Long,
+    val fallbackBytes: Long
+)
+
 object ModelDownloader {
     private val _state = MutableStateFlow<DownloadState>(DownloadState.Idle)
     val state: StateFlow<DownloadState> = _state.asStateFlow()
@@ -59,13 +67,6 @@ object ModelDownloader {
         cancelRequested = true
     }
 
-    fun clearTerminalState() {
-        val cur = _state.value
-        if (cur is DownloadState.Completed || cur is DownloadState.Failed) {
-            _state.value = DownloadState.Idle
-        }
-    }
-
     suspend fun downloadModel(
         context: Context,
         spec: SdModelSpec,
@@ -73,39 +74,65 @@ object ModelDownloader {
     ): Result<Unit> = withContext(Dispatchers.IO) {
         cancelRequested = false
         val dir = ModelCatalog.modelsDir(context)
-        val targets = buildList {
-            add(Triple(spec.modelUrl, File(dir, spec.modelFileName), "Base Model"))
+        val allTargets = buildList {
+            add(
+                DownloadTarget(
+                    url = spec.modelUrl,
+                    finalFile = File(dir, spec.modelFileName),
+                    label = "Base Model",
+                    minValidBytes = 50_000_000L,
+                    fallbackBytes = 1_765_000_000L
+                )
+            )
             if (!spec.loraUrl.isNullOrBlank() && !spec.loraFileName.isNullOrBlank()) {
-                add(Triple(spec.loraUrl, File(dir, spec.loraFileName), "Fast 4-Step LoRA"))
+                add(
+                    DownloadTarget(
+                        url = spec.loraUrl,
+                        finalFile = File(dir, spec.loraFileName),
+                        label = "Smooth LCM LoRA",
+                        minValidBytes = 10_000_000L,
+                        fallbackBytes = 134_637_000L
+                    )
+                )
+            }
+            if (!spec.taesdUrl.isNullOrBlank() && !spec.taesdFileName.isNullOrBlank()) {
+                add(
+                    DownloadTarget(
+                        url = spec.taesdUrl,
+                        finalFile = File(dir, spec.taesdFileName),
+                        label = "Fast VAE (TAESD)",
+                        minValidBytes = 1_000_000L,
+                        fallbackBytes = 9_800_000L
+                    )
+                )
             }
         }
 
+        // Only download missing files — preserves already-downloaded 1.64 GB / 2.41 GB .gguf files!
+        val missingTargets = allTargets.filterNot {
+            it.finalFile.exists() && it.finalFile.length() >= it.minValidBytes
+        }
+
+        if (missingTargets.isEmpty()) {
+            ModelCatalog.cleanupLegacyLoraIfUpgraded(context, spec)
+            _state.value = DownloadState.Completed(spec.id, spec.name)
+            return@withContext Result.success(Unit)
+        }
+
         try {
-            // Query exact total size best-effort
-            val remoteSizes = targets.map { (url, finalFile, _) ->
-                if (finalFile.exists() && finalFile.length() > 10_000_000L) {
-                    finalFile.length()
-                } else {
-                    probeContentLength(url) ?: 0L
-                }
+            val remoteSizes = missingTargets.map { t ->
+                probeContentLength(t.url) ?: t.fallbackBytes
             }
-            val knownTotal = remoteSizes.sum().let { sum ->
-                if (sum > 100_000_000L) sum else spec.expectedTotalBytes
-            }
+            val totalToDownload = remoteSizes.sum().coerceAtLeast(1L)
 
             var finishedPriorBytes = 0L
-            for ((index, triple) in targets.withIndex()) {
-                val (url, finalFile, label) = triple
-                if (finalFile.exists() && finalFile.length() > 10_000_000L) {
-                    finishedPriorBytes += finalFile.length()
-                    continue
-                }
-                val partFile = File(dir, "${finalFile.name}.part")
+            for ((index, target) in missingTargets.withIndex()) {
+                val partFile = File(dir, "${target.finalFile.name}.part")
                 val fileExpected = remoteSizes[index]
                 downloadSingleFileWithResume(
-                    url = url,
+                    url = target.url,
                     partFile = partFile,
-                    finalFile = finalFile,
+                    finalFile = target.finalFile,
                     expectedFileSize = fileExpected,
                     onBytes = { fileBytes, speed, retrying ->
                         val totalDone = finishedPriorBytes + fileBytes
@@ -113,18 +140,20 @@ object ModelDownloader {
                             modelId = spec.id,
                             modelName = spec.name,
                             downloadedBytes = totalDone,
-                            totalBytes = maxOf(knownTotal, totalDone),
+                            totalBytes = maxOf(totalToDownload, totalDone),
                             speedBytesPerSec = speed,
-                            stepLabel = if (targets.size > 1) "$label (${index + 1}/${targets.size})" else label,
+                            stepLabel = if (missingTargets.size > 1) "${target.label} (${index + 1}/${missingTargets.size})" else target.label,
                             isRetrying = retrying
                         )
                         _state.value = DownloadState.Running(p)
                         onNotificationTick(p)
                     }
                 )
-                finishedPriorBytes += finalFile.length()
+                finishedPriorBytes += target.finalFile.length()
             }
 
+            // Free old 257 MB Hyper-SD LoRA once smooth LCM LoRA is ready
+            ModelCatalog.cleanupLegacyLoraIfUpgraded(context, spec)
             _state.value = DownloadState.Completed(spec.id, spec.name)
             Result.success(Unit)
         } catch (ce: CancellationException) {
@@ -152,7 +181,7 @@ object ModelDownloader {
             val req = Request.Builder()
                 .url(url)
                 .head()
-                .header("User-Agent", "DreamDiffusionAndroid/1.0")
+                .header("User-Agent", "DreamDiffusionAndroid/1.1")
                 .build()
             client.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) return null
@@ -184,7 +213,7 @@ object ModelDownloader {
             if (expectedFileSize > 0L && existing == expectedFileSize) {
                 if (finalFile.exists()) finalFile.delete()
                 if (!partFile.renameTo(finalFile)) {
-                    throw IOException("Could not finalize downloaded model file")
+                    throw IOException("Could not finalize downloaded file")
                 }
                 return
             }
@@ -192,14 +221,14 @@ object ModelDownloader {
             try {
                 val reqBuilder = Request.Builder()
                     .url(url)
-                    .header("User-Agent", "DreamDiffusionAndroid/1.0")
+                    .header("User-Agent", "DreamDiffusionAndroid/1.1")
                     .header("Connection", "keep-alive")
                 if (existing > 0L) {
                     reqBuilder.header("Range", "bytes=$existing-")
                 }
 
                 client.newCall(reqBuilder.build()).execute().use { resp ->
-                    if (resp.code == 416 && existing > 10_000_000L) {
+                    if (resp.code == 416 && existing > 1_000_000L) {
                         if (finalFile.exists()) finalFile.delete()
                         if (partFile.renameTo(finalFile)) return
                     }
@@ -237,7 +266,7 @@ object ModelDownloader {
 
                                 val now = System.currentTimeMillis()
                                 val elapsed = now - lastTickMs
-                                if (elapsed >= 350L) {
+                                if (elapsed >= 300L) {
                                     val speed = (bytesSinceTick * 1000L) / elapsed.coerceAtLeast(1L)
                                     onBytes(written, speed, false)
                                     lastTickMs = now
@@ -255,7 +284,7 @@ object ModelDownloader {
 
                     if (finalFile.exists()) finalFile.delete()
                     if (!partFile.renameTo(finalFile)) {
-                        throw IOException("Failed to rename .part model file")
+                        throw IOException("Failed to rename .part file")
                     }
                     return
                 }

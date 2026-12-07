@@ -23,6 +23,11 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
+      - name: Install host Vulkan shader tools (glslc)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq glslc libvulkan-dev spirv-headers
+
       - name: Configure Google Maven Central Mirror (prevent 429)
         run: |
           mkdir -p ~/.gradle/init.d
@@ -58,7 +63,7 @@ jobs:
         with:
           gradle-version: '8.11.1'
 
-      - name: Build Release APK (arm64-v8a)
+      - name: Build Release APK (arm64-v8a + Vulkan GPU + ARMv8.2 SIMD)
         run: gradle :app:assembleRelease --no-daemon --stacktrace
 
       - name: Upload APK Artifact
@@ -73,12 +78,12 @@ jobs:
         uses: softprops/action-gh-release@v2
         if: github.ref == 'refs/heads/main'
         with:
-          tag_name: v1.0.${{ github.run_number }}
-          name: Dream Diffusion v1.0.${{ github.run_number }}
+          tag_name: v1.1.${{ github.run_number }}
+          name: Dream Diffusion v1.1.${{ github.run_number }}
           body: |
-            Offline AI Image Generator (Text2Img & Img2Img) powered by `stable-diffusion.cpp` (`arm64-v8a`).
-            - 1-Tap Resumable GGUF Model Download (`Realistic SD 1.5` + `Hyper-SD15 4-step`, `SDXL Lightning 4-step`)
-            - Offline Text-to-Image & Photo-to-Photo (Img2Img)
+            Offline AI Image Generator (Text2Img & Img2Img) powered by `stable-diffusion.cpp` (`arm64-v8a` + **Vulkan GPU** + **ARMv8.2 dotprod/fp16 SIMD**).
+            - **Fast VAE (`TAESD` 9 MB)** + `vae_tiling` OFF default (cuts VAE decode from 9 min to ~1 sec!)
+            - **Smooth Studio Portraits:** `lcm-lora-sdv1-5` (128 MB) + `lcm` sampler/scheduler (reuses existing downloaded 1.64 GB & 2.41 GB `.gguf` models!)
             - 1-Tap Save to Gallery, Share & Cloudinary Upload
           files: app/build/outputs/apk/release/*.apk
         env:

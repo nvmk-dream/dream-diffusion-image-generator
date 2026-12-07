@@ -9,6 +9,23 @@ if(NOT EXISTS "${SD_CPP_DIR}/CMakeLists.txt")
     message(FATAL_ERROR "stable-diffusion.cpp not found at ${SD_CPP_DIR}. Run git clone in CI.")
 endif()
 
+# Locate host glslc for Android Vulkan shader compilation (NDK shader-tools first, then system PATH)
+if(NOT Vulkan_GLSLC_EXECUTABLE)
+    find_program(HOST_GLSLC
+        NAMES glslc
+        PATHS
+            "${CMAKE_ANDROID_NDK}/shader-tools/linux-x86_64"
+            "${CMAKE_ANDROID_NDK}/shader-tools/darwin-x86_64"
+            "/usr/bin"
+            "/usr/local/bin"
+        NO_CMAKE_FIND_ROOT_PATH
+    )
+    if(HOST_GLSLC)
+        set(Vulkan_GLSLC_EXECUTABLE "${HOST_GLSLC}" CACHE FILEPATH "Host glslc compiler" FORCE)
+        message(STATUS "DreamDiffusion: Using host glslc at ${Vulkan_GLSLC_EXECUTABLE}")
+    endif()
+endif()
+
 set(SD_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(SD_BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
 set(SD_BUILD_SHARED_GGML_LIB OFF CACHE BOOL "" FORCE)
@@ -17,12 +34,21 @@ set(SD_WEBP OFF CACHE BOOL "" FORCE)
 set(SD_WEBM OFF CACHE BOOL "" FORCE)
 set(SD_OPENSSL OFF CACHE BOOL "" FORCE)
 set(SD_CUDA OFF CACHE BOOL "" FORCE)
-set(SD_VULKAN OFF CACHE BOOL "" FORCE)
 set(SD_OPENCL OFF CACHE BOOL "" FORCE)
 set(SD_METAL OFF CACHE BOOL "" FORCE)
 set(GGML_OPENMP OFF CACHE BOOL "" FORCE)
 set(GGML_LLAMAFILE OFF CACHE BOOL "" FORCE)
 set(GGML_NATIVE OFF CACHE BOOL "" FORCE)
+set(GGML_CPU_ARM_ARCH "armv8.2-a+fp16+dotprod" CACHE STRING "" FORCE)
+
+if(Vulkan_GLSLC_EXECUTABLE)
+    set(SD_VULKAN ON CACHE BOOL "" FORCE)
+    set(GGML_VULKAN ON CACHE BOOL "" FORCE)
+else()
+    message(WARNING "DreamDiffusion: glslc not found, falling back to optimized ARMv8.2 CPU only")
+    set(SD_VULKAN OFF CACHE BOOL "" FORCE)
+    set(GGML_VULKAN OFF CACHE BOOL "" FORCE)
+endif()
 
 add_subdirectory("${SD_CPP_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/sd_cpp_build")
 
@@ -40,5 +66,12 @@ target_link_libraries(dream_sd PRIVATE
     stable-diffusion
     ${log-lib}
 )
+
+if(SD_VULKAN)
+    find_library(vulkan-lib vulkan)
+    if(vulkan-lib)
+        target_link_libraries(dream_sd PRIVATE ${vulkan-lib})
+    endif()
+endif()
 
 target_compile_options(dream_sd PRIVATE -O3 -fvisibility=hidden)
