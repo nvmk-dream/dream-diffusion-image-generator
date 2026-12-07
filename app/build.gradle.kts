@@ -11,7 +11,7 @@ android {
 
     defaultConfig {
         applicationId = "com.dreamdiffusion.offline.studio"
-        minSdk = 26
+        minSdk = 28
         targetSdk = 35
         versionCode = 1
         versionName = "1.0.0"
@@ -24,7 +24,7 @@ android {
             cmake {
                 arguments += listOf(
                     "-DANDROID_STL=c++_shared",
-                    "-DANDROID_PLATFORM=android-26",
+                    "-DANDROID_PLATFORM=android-28",
                     "-DCMAKE_BUILD_TYPE=Release",
                     "-DSD_BUILD_EXAMPLES=OFF",
                     "-DSD_BUILD_SHARED_LIBS=OFF",
