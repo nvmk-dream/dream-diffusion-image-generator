@@ -173,7 +173,7 @@ fun SettingsScreen(
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "Detected: ${ui.detectedDevices.replace('\n', ' · ')}",
+                    text = "Detected: ${ui.detectedDevices.replace("\n", " · ")}",
                     fontSize = 11.5.sp,
                     color = DreamColors.PeacockBlue,
                     fontWeight = FontWeight.Medium

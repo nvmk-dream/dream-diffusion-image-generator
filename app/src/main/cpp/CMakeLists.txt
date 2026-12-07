@@ -63,6 +63,14 @@ else()
     endif()
 endif()
 
+# Provide version-matched Vulkan C + C++ (vulkan.hpp) headers cleanly without pulling host libc
+set(LOCAL_VULKAN_INC "${CMAKE_CURRENT_SOURCE_DIR}/../../../../third_party/vulkan-inc")
+if(EXISTS "${LOCAL_VULKAN_INC}/vulkan/vulkan.hpp")
+    set(Vulkan_INCLUDE_DIR "${LOCAL_VULKAN_INC}" CACHE PATH "" FORCE)
+    include_directories(BEFORE SYSTEM "${LOCAL_VULKAN_INC}")
+    message(STATUS "DreamDiffusion: Using Vulkan C++ headers at ${LOCAL_VULKAN_INC}")
+endif()
+
 if(Vulkan_GLSLC_EXECUTABLE)
     set(SD_VULKAN ON CACHE BOOL "" FORCE)
     set(GGML_VULKAN ON CACHE BOOL "" FORCE)

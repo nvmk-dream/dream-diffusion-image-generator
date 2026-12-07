@@ -31,6 +31,10 @@ jobs:
           cmake -S /tmp/SPIRV-Headers -B /tmp/SPIRV-Headers/build -DCMAKE_INSTALL_PREFIX="$GITHUB_WORKSPACE/third_party/spirv-install" -DSPIRV_HEADERS_ENABLE_TESTS=OFF
           cmake --install /tmp/SPIRV-Headers/build
           ls -la "$GITHUB_WORKSPACE/third_party/spirv-install/share/cmake/SPIRV-Headers"
+          mkdir -p "$GITHUB_WORKSPACE/third_party/vulkan-inc"
+          cp -r /usr/include/vulkan "$GITHUB_WORKSPACE/third_party/vulkan-inc/"
+          [ -d /usr/include/vk_video ] && cp -r /usr/include/vk_video "$GITHUB_WORKSPACE/third_party/vulkan-inc/" || true
+          ls -la "$GITHUB_WORKSPACE/third_party/vulkan-inc/vulkan/vulkan.hpp"
 
       - name: Configure Google Maven Central Mirror (prevent 429)
         run: |
