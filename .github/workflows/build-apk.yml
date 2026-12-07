@@ -35,6 +35,7 @@ jobs:
           cp -r /usr/include/vulkan "$GITHUB_WORKSPACE/third_party/vulkan-inc/"
           [ -d /usr/include/vk_video ] && cp -r /usr/include/vk_video "$GITHUB_WORKSPACE/third_party/vulkan-inc/" || true
           ls -la "$GITHUB_WORKSPACE/third_party/vulkan-inc/vulkan/vulkan.hpp"
+          ls -la "$GITHUB_WORKSPACE/third_party/spirv-install/include/spirv/unified1/spirv.hpp"
 
       - name: Configure Google Maven Central Mirror (prevent 429)
         run: |

@@ -46,6 +46,7 @@ set(LOCAL_SPIRV_PREFIX "${CMAKE_CURRENT_SOURCE_DIR}/../../../../third_party/spir
 if(EXISTS "${LOCAL_SPIRV_PREFIX}/share/cmake/SPIRV-Headers/SPIRV-HeadersConfig.cmake")
     list(APPEND CMAKE_FIND_ROOT_PATH "${LOCAL_SPIRV_PREFIX}")
     set(SPIRV-Headers_DIR "${LOCAL_SPIRV_PREFIX}/share/cmake/SPIRV-Headers" CACHE PATH "" FORCE)
+    include_directories(BEFORE SYSTEM "${LOCAL_SPIRV_PREFIX}/include")
     message(STATUS "DreamDiffusion: Using SPIRV-Headers at ${SPIRV-Headers_DIR}")
 else()
     find_path(HOST_SPIRV_CMAKE_DIR
