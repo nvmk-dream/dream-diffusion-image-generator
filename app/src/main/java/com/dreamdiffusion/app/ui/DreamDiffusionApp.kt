@@ -1,0 +1,281 @@
+package com.dreamdiffusion.app.ui
+
+import android.Manifest
+import android.content.Intent
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.dreamdiffusion.app.data.GalleryItem
+import com.dreamdiffusion.app.data.SdModelSpec
+import com.dreamdiffusion.app.ui.components.PeacockWallpaperBackground
+import com.dreamdiffusion.app.ui.theme.DreamColors
+import com.dreamdiffusion.app.vm.StudioViewModel
+import kotlinx.coroutines.launch
+
+private enum class BottomTab {
+    GENERATE,
+    GALLERY,
+    SETTINGS
+}
+
+private enum class SubScreen {
+    NONE,
+    MODELS,
+    ADVANCED_SETTINGS
+}
+
+@Composable
+fun DreamDiffusionApp(viewModel: StudioViewModel) {
+    val ui by viewModel.ui.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+
+    var currentTab by remember { mutableStateOf(BottomTab.GENERATE) }
+    var subScreen by remember { mutableStateOf(SubScreen.NONE) }
+    var pendingDownloadSpec by remember { mutableStateOf<SdModelSpec?>(null) }
+
+    val notifPermLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { _ ->
+        pendingDownloadSpec?.let { spec ->
+            pendingDownloadSpec = null
+            viewModel.startModelDownload(spec)
+        }
+    }
+
+    fun triggerDownload(spec: SdModelSpec) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            pendingDownloadSpec = spec
+            notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            viewModel.startModelDownload(spec)
+        }
+    }
+
+    fun shareItem(item: GalleryItem) {
+        val uri = viewModel.getShareUri(item) ?: return
+        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "image/png"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_TEXT, item.prompt)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(Intent.createChooser(shareIntent, "Share generated image"))
+    }
+
+    fun showToast(msg: String) {
+        scope.launch {
+            snackbarHostState.currentSnackbarData?.dismiss()
+            snackbarHostState.showSnackbar(msg)
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        viewModel.toast.collect { msg ->
+            snackbarHostState.currentSnackbarData?.dismiss()
+            snackbarHostState.showSnackbar(msg)
+        }
+    }
+
+    PeacockWallpaperBackground {
+        Scaffold(
+            containerColor = Color.Transparent,
+            contentWindowInsets = WindowInsets.safeDrawing,
+            snackbarHost = { SnackbarHost(snackbarHostState) },
+            bottomBar = {
+                if (subScreen == SubScreen.NONE) {
+                    NavigationBar(
+                        containerColor = DreamColors.GlassSurfaceStrong,
+                        tonalElevation = 0.dp
+                    ) {
+                        NavigationBarItem(
+                            selected = currentTab == BottomTab.GENERATE,
+                            onClick = { currentTab = BottomTab.GENERATE },
+                            icon = {
+                                Icon(
+                                    imageVector = if (currentTab == BottomTab.GENERATE) Icons.Filled.AutoAwesome else Icons.Outlined.AutoAwesome,
+                                    contentDescription = "Generate"
+                                )
+                            },
+                            label = {
+                                Text(
+                                    "Generate",
+                                    fontWeight = if (currentTab == BottomTab.GENERATE) FontWeight.Bold else FontWeight.Medium
+                                )
+                            },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = DreamColors.RoyalIndigo,
+                                selectedTextColor = DreamColors.RoyalIndigo,
+                                indicatorColor = DreamColors.SoftLavender,
+                                unselectedIconColor = DreamColors.SlateInk,
+                                unselectedTextColor = DreamColors.SlateInk
+                            ),
+                            modifier = Modifier.testTag("nav_generate")
+                        )
+                        NavigationBarItem(
+                            selected = currentTab == BottomTab.GALLERY,
+                            onClick = { currentTab = BottomTab.GALLERY },
+                            icon = {
+                                Icon(
+                                    imageVector = if (currentTab == BottomTab.GALLERY) Icons.Filled.PhotoLibrary else Icons.Outlined.PhotoLibrary,
+                                    contentDescription = "Gallery"
+                                )
+                            },
+                            label = {
+                                Text(
+                                    "Gallery",
+                                    fontWeight = if (currentTab == BottomTab.GALLERY) FontWeight.Bold else FontWeight.Medium
+                                )
+                            },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = DreamColors.RoyalIndigo,
+                                selectedTextColor = DreamColors.RoyalIndigo,
+                                indicatorColor = DreamColors.SoftLavender,
+                                unselectedIconColor = DreamColors.SlateInk,
+                                unselectedTextColor = DreamColors.SlateInk
+                            ),
+                            modifier = Modifier.testTag("nav_gallery")
+                        )
+                        NavigationBarItem(
+                            selected = currentTab == BottomTab.SETTINGS,
+                            onClick = { currentTab = BottomTab.SETTINGS },
+                            icon = {
+                                Icon(
+                                    imageVector = if (currentTab == BottomTab.SETTINGS) Icons.Filled.Settings else Icons.Outlined.Settings,
+                                    contentDescription = "Settings"
+                                )
+                            },
+                            label = {
+                                Text(
+                                    "Settings",
+                                    fontWeight = if (currentTab == BottomTab.SETTINGS) FontWeight.Bold else FontWeight.Medium
+                                )
+                            },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = DreamColors.RoyalIndigo,
+                                selectedTextColor = DreamColors.RoyalIndigo,
+                                indicatorColor = DreamColors.SoftLavender,
+                                unselectedIconColor = DreamColors.SlateInk,
+                                unselectedTextColor = DreamColors.SlateInk
+                            ),
+                            modifier = Modifier.testTag("nav_settings")
+                        )
+                    }
+                }
+            }
+        ) { innerPadding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            ) {
+                when (subScreen) {
+                    SubScreen.MODELS -> ModelsScreen(
+                        ui = ui,
+                        onBack = { subScreen = SubScreen.NONE },
+                        onRefresh = { viewModel.refreshModels(preloadActive = false) },
+                        onSelectModel = { id -> viewModel.selectModel(id, preload = true) },
+                        onStartDownload = { spec -> triggerDownload(spec) },
+                        onPauseDownload = { viewModel.pauseModelDownload() },
+                        onDeleteModel = { spec -> viewModel.deleteModel(spec) },
+                        onImportLocalModel = { uri -> viewModel.importLocalModel(uri) }
+                    )
+
+                    SubScreen.ADVANCED_SETTINGS -> SettingsScreen(
+                        ui = ui,
+                        showBackButton = true,
+                        onBack = { subScreen = SubScreen.NONE },
+                        onOpenModels = { subScreen = SubScreen.MODELS },
+                        onUpdateSettings = { viewModel.updateSettings(it) }
+                    )
+
+                    SubScreen.NONE -> when (currentTab) {
+                        BottomTab.GENERATE -> GenerateScreen(
+                            ui = ui,
+                            onOpenModels = { subScreen = SubScreen.MODELS },
+                            onOpenAdvancedSettings = { subScreen = SubScreen.ADVANCED_SETTINGS },
+                            onPromptChange = { viewModel.updatePrompt(it) },
+                            onRandomPrompt = { viewModel.applyRandomPrompt() },
+                            onEnhancePrompt = { viewModel.enhancePromptNow() },
+                            onModeChange = { viewModel.setMode(it) },
+                            onSourceImagePicked = { viewModel.setSourceImageUri(it) },
+                            onStrengthChange = { v -> viewModel.updateSettings { it.copy(img2ImgStrength = v) } },
+                            onGenerate = {
+                                viewModel.generate(onNeedModelDownload = { subScreen = SubScreen.MODELS })
+                            },
+                            onCancel = { viewModel.cancelGeneration() },
+                            onToggleFavorite = { viewModel.toggleFavorite(it) },
+                            onSave = { viewModel.exportToPhoneGallery(it) },
+                            onShare = { shareItem(it) },
+                            onUploadCloud = { viewModel.uploadToCloudinary(it) },
+                            onUseInImg2Img = { viewModel.useGalleryItemAsImg2Img(it) },
+                            onDelete = { viewModel.deleteGalleryItem(it) },
+                            onToast = { showToast(it) }
+                        )
+
+                        BottomTab.GALLERY -> GalleryScreen(
+                            ui = ui,
+                            onToggleFavorite = { viewModel.toggleFavorite(it) },
+                            onDelete = { viewModel.deleteGalleryItem(it) },
+                            onSave = { viewModel.exportToPhoneGallery(it) },
+                            onShare = { shareItem(it) },
+                            onUploadCloud = { viewModel.uploadToCloudinary(it) },
+                            onUseInImg2Img = { item ->
+                                viewModel.useGalleryItemAsImg2Img(item)
+                                currentTab = BottomTab.GENERATE
+                            },
+                            onReusePrompt = { prompt ->
+                                viewModel.updatePrompt(prompt)
+                                currentTab = BottomTab.GENERATE
+                            },
+                            onToast = { showToast(it) }
+                        )
+
+                        BottomTab.SETTINGS -> SettingsScreen(
+                            ui = ui,
+                            showBackButton = false,
+                            onBack = {},
+                            onOpenModels = { subScreen = SubScreen.MODELS },
+                            onUpdateSettings = { viewModel.updateSettings(it) }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Dream Diffusion</string>
+    <string name="app_title_full">Dream Diffusion</string>
+    <string name="tab_generate">Generate</string>
+    <string name="tab_gallery">Gallery</string>
+    <string name="tab_settings">Settings</string>
+    <string name="models_title">Models</string>
+    <string name="advanced_settings_title">Advanced Settings</string>
+    <string name="prompt_label">Prompt</string>
+    <string name="prompt_hint">Describe your image in detail…</string>
+    <string name="generate_button">Generate</string>
+    <string name="cancel_button">Stop</string>
+    <string name="getting_model_ready">Getting the model ready…</string>
+    <string name="gallery_all">All</string>
+    <string name="gallery_favorites">Favorites</string>
+    <string name="cloudinary_upload">Cloud</string>
+    <string name="save_gallery">Save</string>
+    <string name="share_image">Share</string>
+    <string name="mode_txt2img">Text to Image</string>
+    <string name="mode_img2img">Img2Img</string>
+</resources>

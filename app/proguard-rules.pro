@@ -1,0 +1,2 @@
+-keep class com.dreamdiffusion.app.engine.NativeSdEngine { *; }
+-keep interface com.dreamdiffusion.app.engine.SdProgressListener { *; }

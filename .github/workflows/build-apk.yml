@@ -1,0 +1,85 @@
+name: Build Offline Dream Diffusion APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Configure Google Maven Central Mirror (prevent 429)
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat << 'GRADLE_EOF' > ~/.gradle/init.d/maven-mirror.gradle
+          beforeSettings { settings ->
+              settings.pluginManagement {
+                  repositories {
+                      maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }
+                  }
+              }
+              settings.dependencyResolutionManagement {
+                  repositories {
+                      maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }
+                  }
+              }
+          }
+          GRADLE_EOF
+
+      - name: Install Android NDK 27.2.12479018 & CMake 3.22.1
+        run: |
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --install "ndk;27.2.12479018" "cmake;3.22.1" || \
+          yes | sdkmanager --install "ndk;27.2.12479018" "cmake;3.22.1"
+
+      - name: Checkout pinned stable-diffusion.cpp (da1c031)
+        run: |
+          mkdir -p third_party
+          git clone --no-checkout https://github.com/leejet/stable-diffusion.cpp.git third_party/stable-diffusion.cpp
+          git -C third_party/stable-diffusion.cpp checkout da1c031c0b1b0d3c4ee1a8fdfaa124be8eb8c723
+          git -C third_party/stable-diffusion.cpp submodule update --init --recursive --depth 1
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Build Release APK (arm64-v8a)
+        run: gradle :app:assembleRelease --no-daemon --stacktrace
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DreamDiffusion-arm64-v8a-APK
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish GitHub Release on push
+        uses: softprops/action-gh-release@v2
+        if: github.ref == 'refs/heads/main'
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: Dream Diffusion v1.0.${{ github.run_number }}
+          body: |
+            Offline AI Image Generator (Text2Img & Img2Img) powered by `stable-diffusion.cpp` (`arm64-v8a`).
+            - 1-Tap Resumable GGUF Model Download (`Realistic SD 1.5` + `Hyper-SD15 4-step`, `SDXL Lightning 4-step`)
+            - Offline Text-to-Image & Photo-to-Photo (Img2Img)
+            - 1-Tap Save to Gallery, Share & Cloudinary Upload
+          files: app/build/outputs/apk/release/*.apk
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
