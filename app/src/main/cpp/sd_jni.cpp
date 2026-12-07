@@ -18,8 +18,7 @@ namespace {
 
 JavaVM* g_jvm = nullptr;
 std::mutex g_ctx_mutex;
-sd_ctx_t* g_active_ctx.store(nullptr, std::memory_order_release);
-        g_ctx = nullptr;
+sd_ctx_t* g_ctx = nullptr;
 std::atomic<sd_ctx_t*> g_active_ctx{nullptr};
 std::string g_loaded_model_path;
 std::string g_last_error;
