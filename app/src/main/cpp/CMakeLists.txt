@@ -41,6 +41,28 @@ set(GGML_LLAMAFILE OFF CACHE BOOL "" FORCE)
 set(GGML_NATIVE OFF CACHE BOOL "" FORCE)
 set(GGML_CPU_ARM_ARCH "armv8.2-a+fp16+dotprod" CACHE STRING "" FORCE)
 
+# Locate header-only SPIRV-Headers CMake package cleanly (works with Android NDK cross-compile root path)
+set(LOCAL_SPIRV_PREFIX "${CMAKE_CURRENT_SOURCE_DIR}/../../../../third_party/spirv-install")
+if(EXISTS "${LOCAL_SPIRV_PREFIX}/share/cmake/SPIRV-Headers/SPIRV-HeadersConfig.cmake")
+    list(APPEND CMAKE_FIND_ROOT_PATH "${LOCAL_SPIRV_PREFIX}")
+    set(SPIRV-Headers_DIR "${LOCAL_SPIRV_PREFIX}/share/cmake/SPIRV-Headers" CACHE PATH "" FORCE)
+    message(STATUS "DreamDiffusion: Using SPIRV-Headers at ${SPIRV-Headers_DIR}")
+else()
+    find_path(HOST_SPIRV_CMAKE_DIR
+        NAMES SPIRV-HeadersConfig.cmake spirv-headers-config.cmake
+        PATHS
+            "/usr/share/cmake/SPIRV-Headers"
+            "/usr/lib/x86_64-linux-gnu/cmake/SPIRV-Headers"
+            "/usr/local/share/cmake/SPIRV-Headers"
+        NO_CMAKE_FIND_ROOT_PATH
+    )
+    if(HOST_SPIRV_CMAKE_DIR)
+        set(SPIRV-Headers_DIR "${HOST_SPIRV_CMAKE_DIR}" CACHE PATH "" FORCE)
+        set(CMAKE_FIND_ROOT_PATH_MODE_PACKAGE BOTH)
+        message(STATUS "DreamDiffusion: Using host SPIRV-Headers at ${SPIRV-Headers_DIR}")
+    endif()
+endif()
+
 if(Vulkan_GLSLC_EXECUTABLE)
     set(SD_VULKAN ON CACHE BOOL "" FORCE)
     set(GGML_VULKAN ON CACHE BOOL "" FORCE)
