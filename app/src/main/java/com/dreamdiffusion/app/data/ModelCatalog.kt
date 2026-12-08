@@ -3,6 +3,7 @@ package com.dreamdiffusion.app.data
 import android.content.Context
 import androidx.annotation.DrawableRes
 import com.dreamdiffusion.app.R
+import com.dreamdiffusion.app.engine.LocalDreamEngine
 import java.io.File
 
 data class SdModelSpec(
@@ -11,167 +12,216 @@ data class SdModelSpec(
     val subtitle: String,
     val sizeLabel: String,
     val expectedTotalBytes: Long,
-    val modelFileName: String,
-    val modelUrl: String,
-    val loraFileName: String? = null,
-    val loraUrl: String? = null,
-    val legacyLoraFileName: String? = null,
-    val taesdFileName: String? = null,
-    val taesdUrl: String? = null,
-    val defaultSteps: Int = 6,
-    val defaultCfg: Float = 1.5f,
-    val defaultSampler: String = "lcm",
-    val defaultScheduler: String = "lcm",
-    val defaultLoraStrength: Float = 0.85f,
+    val zipFileName: String,
+    val downloadUrl: String,
+    val isNpu: Boolean,
+    val defaultSteps: Int = 20,
+    val defaultCfg: Float = 7.0f,
+    val defaultScheduler: String = "dpm_karras",
     @DrawableRes val thumbRes: Int = R.drawable.thumb_realistic_sd15,
     val isCustom: Boolean = false
-)
+) {
+    val backendType: String
+        get() = if (isNpu) "sd15npu" else "sd15cpu"
+}
 
 object ModelCatalog {
-    const val ID_REALISTIC_SD15 = "realistic_sd15"
-    const val ID_SDXL_LIGHTNING = "sdxl_lightning"
-    private const val LEGACY_HYPER_LORA = "Hyper-SD15-4steps-lora.safetensors"
+    const val ID_ABS_REALITY_NPU = "abs_reality_npu"
+    const val ID_MAJICMIX_NPU = "majicmix_v7_npu"
+    const val ID_CHILLOUT_NPU = "chilloutmix_npu"
+    const val ID_DREAMSHAPER_NPU = "dreamshaper_v8_npu"
+    const val ID_ABS_REALITY_CPU = "abs_reality_cpu"
+    const val ID_CHILLOUT_CPU = "chilloutmix_cpu"
 
-    val builtInModels: List<SdModelSpec> = listOf(
-        SdModelSpec(
-            id = ID_REALISTIC_SD15,
-            name = "Realistic SD 1.5",
-            subtitle = "Photoreal · smooth DSLR skin",
-            sizeLabel = "1.77 GB",
-            expectedTotalBytes = 1_765_800_000L + 134_637_000L + 9_800_000L,
-            modelFileName = "realisticVisionV60B1_v51HyperVAE-Q8_0.gguf",
-            modelUrl = "https://huggingface.co/second-state/Realistic_Vision_V6.0_B1-GGUF/resolve/main/realisticVisionV60B1_v51HyperVAE-Q8_0.gguf",
-            loraFileName = "lcm-lora-sdv1-5.safetensors",
-            loraUrl = "https://huggingface.co/latent-consistency/lcm-lora-sdv1-5/resolve/main/pytorch_lora_weights.safetensors",
-            legacyLoraFileName = LEGACY_HYPER_LORA,
-            taesdFileName = "taesd_sd15.safetensors",
-            taesdUrl = "https://huggingface.co/madebyollin/taesd/resolve/main/diffusion_pytorch_model.safetensors",
-            defaultSteps = 6,
-            defaultCfg = 1.5f,
-            defaultSampler = "lcm",
-            defaultScheduler = "lcm",
-            defaultLoraStrength = 0.85f,
-            thumbRes = R.drawable.thumb_realistic_sd15
-        ),
-        SdModelSpec(
-            id = ID_SDXL_LIGHTNING,
-            name = "SDXL Lightning",
-            subtitle = "Fast, all-purpose SDXL",
-            sizeLabel = "2.42 GB",
-            expectedTotalBytes = 2_585_000_000L + 9_800_000L,
-            modelFileName = "sdxl_lightning_4step.q4_0.gguf",
-            modelUrl = "https://huggingface.co/mzwing/SDXL-Lightning-GGUF/resolve/main/sdxl_lightning_4step.q4_0.gguf",
-            loraFileName = null,
-            loraUrl = null,
-            taesdFileName = "taesd_sdxl.safetensors",
-            taesdUrl = "https://huggingface.co/madebyollin/taesdxl/resolve/main/diffusion_pytorch_model.safetensors",
-            defaultSteps = 4,
-            defaultCfg = 1.0f,
-            defaultSampler = "euler",
-            defaultScheduler = "sgm_uniform",
-            defaultLoraStrength = 1.0f,
-            thumbRes = R.drawable.thumb_sdxl_lightning
+    private const val HF_QNN = "https://huggingface.co/xororz/sd-qnn/resolve/main"
+    private const val HF_MNN = "https://huggingface.co/xororz/sd-mnn/resolve/main"
+
+    val defaultModelIdForDevice: String
+        get() = if (LocalDreamEngine.isNpuSupported()) ID_ABS_REALITY_NPU else ID_ABS_REALITY_CPU
+
+    val builtInModels: List<SdModelSpec> by lazy {
+        val suffix = LocalDreamEngine.getChipsetSuffix(LocalDreamEngine.getSocModel()) ?: "min"
+        val npuBadge = "NPU ($suffix)"
+        listOf(
+            SdModelSpec(
+                id = ID_ABS_REALITY_NPU,
+                name = "AbsoluteReality NPU",
+                subtitle = "⚡ $npuBadge · DSLR photoreal (~25s)",
+                sizeLabel = "947 MB",
+                expectedTotalBytes = 993_451_663L,
+                zipFileName = "AbsoluteReality_qnn2.28_$suffix.zip",
+                downloadUrl = "$HF_QNN/AbsoluteReality_qnn2.28_$suffix.zip",
+                isNpu = true,
+                defaultSteps = 20,
+                defaultCfg = 7.0f,
+                defaultScheduler = "dpm_karras",
+                thumbRes = R.drawable.thumb_realistic_sd15
+            ),
+            SdModelSpec(
+                id = ID_MAJICMIX_NPU,
+                name = "MajicmixRealistic NPU",
+                subtitle = "⚡ $npuBadge · Smooth studio portraits",
+                sizeLabel = "947 MB",
+                expectedTotalBytes = 993_000_000L,
+                zipFileName = "MajicmixRealisticV7_qnn2.28_$suffix.zip",
+                downloadUrl = "$HF_QNN/MajicmixRealisticV7_qnn2.28_$suffix.zip",
+                isNpu = true,
+                defaultSteps = 20,
+                defaultCfg = 7.0f,
+                defaultScheduler = "dpm_karras",
+                thumbRes = R.drawable.thumb_realistic_sd15
+            ),
+            SdModelSpec(
+                id = ID_CHILLOUT_NPU,
+                name = "ChilloutMix NPU",
+                subtitle = "⚡ $npuBadge · Natural skin & lighting",
+                sizeLabel = "947 MB",
+                expectedTotalBytes = 993_000_000L,
+                zipFileName = "ChilloutMix_qnn2.28_$suffix.zip",
+                downloadUrl = "$HF_QNN/ChilloutMix_qnn2.28_$suffix.zip",
+                isNpu = true,
+                defaultSteps = 20,
+                defaultCfg = 7.0f,
+                defaultScheduler = "dpm_karras",
+                thumbRes = R.drawable.thumb_sdxl_lightning
+            ),
+            SdModelSpec(
+                id = ID_DREAMSHAPER_NPU,
+                name = "DreamShaper V8 NPU",
+                subtitle = "⚡ $npuBadge · Cinematic & artistic",
+                sizeLabel = "947 MB",
+                expectedTotalBytes = 993_000_000L,
+                zipFileName = "DreamShaperV8_qnn2.28_$suffix.zip",
+                downloadUrl = "$HF_QNN/DreamShaperV8_qnn2.28_$suffix.zip",
+                isNpu = true,
+                defaultSteps = 20,
+                defaultCfg = 7.0f,
+                defaultScheduler = "dpm_karras",
+                thumbRes = R.drawable.thumb_sdxl_lightning
+            ),
+            SdModelSpec(
+                id = ID_ABS_REALITY_CPU,
+                name = "AbsoluteReality CPU",
+                subtitle = "MNN CPU fallback · Any ARM64 phone",
+                sizeLabel = "1.11 GB",
+                expectedTotalBytes = 1_190_041_452L,
+                zipFileName = "AbsoluteReality.zip",
+                downloadUrl = "$HF_MNN/AbsoluteReality.zip",
+                isNpu = false,
+                defaultSteps = 16,
+                defaultCfg = 7.0f,
+                defaultScheduler = "dpm_karras",
+                thumbRes = R.drawable.thumb_realistic_sd15
+            ),
+            SdModelSpec(
+                id = ID_CHILLOUT_CPU,
+                name = "ChilloutMix CPU",
+                subtitle = "MNN CPU fallback · Realistic portraits",
+                sizeLabel = "1.11 GB",
+                expectedTotalBytes = 1_190_000_000L,
+                zipFileName = "ChilloutMix.zip",
+                downloadUrl = "$HF_MNN/ChilloutMix.zip",
+                isNpu = false,
+                defaultSteps = 16,
+                defaultCfg = 7.0f,
+                defaultScheduler = "dpm_karras",
+                thumbRes = R.drawable.thumb_sdxl_lightning
+            )
         )
-    )
+    }
 
-    fun modelsDir(context: Context): File {
-        return File(context.getExternalFilesDir(null) ?: context.filesDir, "models").apply {
+    fun modelsRootDir(context: Context): File {
+        return File(context.getExternalFilesDir(null) ?: context.filesDir, "qnn_models").apply {
             if (!exists()) mkdirs()
         }
     }
 
-    fun getModelFile(context: Context, spec: SdModelSpec): File =
-        File(modelsDir(context), spec.modelFileName)
-
-    fun getLoraFile(context: Context, spec: SdModelSpec): File? =
-        spec.loraFileName?.let { File(modelsDir(context), it) }
-
-    fun getLegacyLoraFile(context: Context, spec: SdModelSpec): File? =
-        spec.legacyLoraFileName?.let { File(modelsDir(context), it) }
-
-    fun getTaesdFile(context: Context, spec: SdModelSpec): File? =
-        spec.taesdFileName?.let { File(modelsDir(context), it) }
-
-    fun isBaseModelPresent(context: Context, spec: SdModelSpec): Boolean {
-        val mainFile = getModelFile(context, spec)
-        return mainFile.exists() && mainFile.length() > 50_000_000L
-    }
-
-    /** True when the model can generate offline right now (base .gguf present). */
-    fun isModelUsable(context: Context, spec: SdModelSpec): Boolean =
-        isBaseModelPresent(context, spec)
-
-    /** True when base .gguf is downloaded, plus recommended Fast VAE (TAESD) & smooth LCM LoRA are ready. */
-    fun isFastPackComplete(context: Context, spec: SdModelSpec): Boolean {
-        if (!isBaseModelPresent(context, spec)) return false
-        val loraOk = spec.loraFileName == null ||
-            getLoraFile(context, spec)?.let { it.exists() && it.length() > 10_000_000L } == true
-        val taesdOk = spec.taesdFileName == null ||
-            getTaesdFile(context, spec)?.let { it.exists() && it.length() > 1_000_000L } == true
-        return loraOk && taesdOk
-    }
-
-    /** Approximate remaining MB needed to add missing Fast VAE (9 MB) / smooth LCM LoRA (128 MB). */
-    fun missingFastPackLabel(context: Context, spec: SdModelSpec): String? {
-        if (!isBaseModelPresent(context, spec) || isFastPackComplete(context, spec)) return null
-        var mb = 0
-        if (spec.loraFileName != null && getLoraFile(context, spec)?.let { it.exists() && it.length() > 10_000_000L } != true) {
-            mb += 128
-        }
-        if (spec.taesdFileName != null && getTaesdFile(context, spec)?.let { it.exists() && it.length() > 1_000_000L } != true) {
-            mb += 9
-        }
-        return if (mb > 0) "+$mb MB" else null
-    }
-
-    /** Cleans up old 257 MB Hyper-SD LoRA once smooth LCM LoRA is safely installed. */
-    fun cleanupLegacyLoraIfUpgraded(context: Context, spec: SdModelSpec) {
-        val newLora = getLoraFile(context, spec) ?: return
-        val oldLora = getLegacyLoraFile(context, spec) ?: return
-        if (newLora.exists() && newLora.length() > 10_000_000L && oldLora.exists()) {
-            oldLora.delete()
-            File(modelsDir(context), "${oldLora.name}.part").delete()
+    fun downloadsCacheDir(context: Context): File {
+        return File(context.getExternalFilesDir(null) ?: context.filesDir, "qnn_downloads").apply {
+            if (!exists()) mkdirs()
         }
     }
 
-    fun hasPartialDownload(context: Context, spec: SdModelSpec): Long {
-        val dir = modelsDir(context)
-        var bytes = 0L
-        listOfNotNull(spec.modelFileName, spec.loraFileName, spec.taesdFileName).forEach { name ->
-            val f = File(dir, name)
-            val part = File(dir, "$name.part")
-            if (f.exists()) bytes += f.length()
-            else if (part.exists()) bytes += part.length()
-        }
+    fun legacyGgufDir(context: Context): File {
+        return File(context.getExternalFilesDir(null) ?: context.filesDir, "models")
+    }
+
+    fun legacyGgufBytes(context: Context): Long {
+        val dir = legacyGgufDir(context)
+        if (!dir.exists() || !dir.isDirectory) return 0L
+        return dirSize(dir)
+    }
+
+    fun deleteLegacyGgufFiles(context: Context): Long {
+        val dir = legacyGgufDir(context)
+        if (!dir.exists()) return 0L
+        val bytes = dirSize(dir)
+        dir.deleteRecursively()
         return bytes
     }
 
+    fun getModelDir(context: Context, spec: SdModelSpec): File =
+        File(modelsRootDir(context), spec.id)
+
+    fun getZipFile(context: Context, spec: SdModelSpec): File =
+        File(downloadsCacheDir(context), spec.zipFileName)
+
+    fun isModelUsable(context: Context, spec: SdModelSpec): Boolean {
+        val dir = getModelDir(context, spec)
+        if (!dir.exists() || !dir.isDirectory) return false
+        val ext = if (spec.isNpu) ".bin" else ".mnn"
+        val required = listOf(
+            "tokenizer.json",
+            "clip_v2.mnn",
+            "pos_emb.bin",
+            "token_emb.bin",
+            "unet$ext",
+            "vae_decoder$ext"
+        )
+        return required.all { name ->
+            val f = File(dir, name)
+            f.exists() && f.length() > 0L
+        }
+    }
+
+    fun hasImg2ImgSupport(context: Context, spec: SdModelSpec): Boolean {
+        val dir = getModelDir(context, spec)
+        val ext = if (spec.isNpu) ".bin" else ".mnn"
+        val enc = File(dir, "vae_encoder$ext")
+        return enc.exists() && enc.length() > 0L
+    }
+
+    fun hasPartialDownload(context: Context, spec: SdModelSpec): Long {
+        val zip = getZipFile(context, spec)
+        val part = File(downloadsCacheDir(context), "${spec.zipFileName}.part")
+        return when {
+            zip.exists() -> zip.length()
+            part.exists() -> part.length()
+            else -> 0L
+        }
+    }
+
     fun getAllModels(context: Context): List<SdModelSpec> {
-        val knownFiles = builtInModels.flatMap {
-            listOfNotNull(it.modelFileName, it.loraFileName, it.legacyLoraFileName, it.taesdFileName)
-        }.toSet()
-        val customs = modelsDir(context)
+        val reserved = builtInModels.map { it.id }.toSet()
+        val customs = modelsRootDir(context)
             .listFiles()
-            ?.filter { f ->
-                f.isFile &&
-                    (f.name.endsWith(".gguf", ignoreCase = true) || f.name.endsWith(".safetensors", ignoreCase = true)) &&
-                    !f.name.endsWith(".part", ignoreCase = true) &&
-                    f.name !in knownFiles &&
-                    f.length() > 50_000_000L
+            ?.filter { d ->
+                d.isDirectory && d.name !in reserved &&
+                    (File(d, "unet.bin").exists() || File(d, "unet.mnn").exists())
             }
             ?.sortedBy { it.name.lowercase() }
-            ?.map { f ->
-                val gb = f.length() / (1024.0 * 1024.0 * 1024.0)
+            ?.map { d ->
+                val isNpu = File(d, "unet.bin").exists()
+                val bytes = dirSize(d)
                 SdModelSpec(
-                    id = "custom_${f.name}",
-                    name = f.nameWithoutExtension.replace('_', ' ').take(28),
-                    subtitle = "Imported local model",
-                    sizeLabel = String.format("%.2f GB", gb),
-                    expectedTotalBytes = f.length(),
-                    modelFileName = f.name,
-                    modelUrl = "",
-                    defaultSteps = 6,
-                    defaultCfg = 1.5f,
+                    id = d.name,
+                    name = d.name.removePrefix("custom_").replace('_', ' ').take(26),
+                    subtitle = if (isNpu) "⚡ Custom NPU pack" else "Custom MNN CPU pack",
+                    sizeLabel = formatSize(bytes),
+                    expectedTotalBytes = bytes,
+                    zipFileName = "",
+                    downloadUrl = "",
+                    isNpu = isNpu,
                     thumbRes = R.drawable.thumb_realistic_sd15,
                     isCustom = true
                 )
@@ -181,15 +231,21 @@ object ModelCatalog {
     }
 
     fun deleteModel(context: Context, spec: SdModelSpec) {
-        val dir = modelsDir(context)
-        listOfNotNull(spec.modelFileName, spec.loraFileName, spec.legacyLoraFileName, spec.taesdFileName).forEach {
-            File(dir, it).delete()
-            File(dir, "$it.part").delete()
+        getModelDir(context, spec).deleteRecursively()
+        if (spec.zipFileName.isNotBlank()) {
+            getZipFile(context, spec).delete()
+            File(downloadsCacheDir(context), "${spec.zipFileName}.part").delete()
         }
     }
 
     fun totalUsedBytes(context: Context): Long {
-        return modelsDir(context).listFiles()?.sumOf { if (it.isFile) it.length() else 0L } ?: 0L
+        return dirSize(modelsRootDir(context)) + dirSize(downloadsCacheDir(context))
+    }
+
+    private fun dirSize(file: File): Long {
+        if (!file.exists()) return 0L
+        if (file.isFile) return file.length()
+        return file.listFiles()?.sumOf { dirSize(it) } ?: 0L
     }
 
     fun formatSize(bytes: Long): String {

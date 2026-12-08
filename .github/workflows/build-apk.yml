@@ -11,7 +11,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 25
 
     steps:
       - name: Checkout repo
@@ -23,19 +23,25 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Install host Vulkan shader tools (glslc) & SPIRV-Headers
+      - name: Bundle open-source QNN NPU + MNN engine (xororz/local-dream v2.8.1, CC-BY-NC-4.0)
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq glslc libvulkan-dev spirv-headers cmake
-          git clone --depth 1 https://github.com/KhronosGroup/SPIRV-Headers.git /tmp/SPIRV-Headers
-          cmake -S /tmp/SPIRV-Headers -B /tmp/SPIRV-Headers/build -DCMAKE_INSTALL_PREFIX="$GITHUB_WORKSPACE/third_party/spirv-install" -DSPIRV_HEADERS_ENABLE_TESTS=OFF
-          cmake --install /tmp/SPIRV-Headers/build
-          ls -la "$GITHUB_WORKSPACE/third_party/spirv-install/share/cmake/SPIRV-Headers"
-          mkdir -p "$GITHUB_WORKSPACE/third_party/vulkan-inc"
-          cp -r /usr/include/vulkan "$GITHUB_WORKSPACE/third_party/vulkan-inc/"
-          [ -d /usr/include/vk_video ] && cp -r /usr/include/vk_video "$GITHUB_WORKSPACE/third_party/vulkan-inc/" || true
-          ls -la "$GITHUB_WORKSPACE/third_party/vulkan-inc/vulkan/vulkan.hpp"
-          ls -la "$GITHUB_WORKSPACE/third_party/spirv-install/include/spirv/unified1/spirv.hpp"
+          set -e
+          mkdir -p /tmp/ld_engine app/src/main/jniLibs/arm64-v8a app/src/main/assets/qnnlibs app/src/main/assets/licenses
+          curl -fSL "https://github.com/xororz/local-dream/releases/download/v2.8.1/LocalDream_armv8a_2.8.1.apk" -o /tmp/ld_engine/localdream.apk
+          unzip -o -j /tmp/ld_engine/localdream.apk "lib/arm64-v8a/libstable_diffusion_core.so" -d app/src/main/jniLibs/arm64-v8a/
+          unzip -o -j /tmp/ld_engine/localdream.apk "assets/qnnlibs/*" -d app/src/main/assets/qnnlibs/
+          unzip -o /tmp/ld_engine/localdream.apk "assets/licenses/*" -d /tmp/ld_engine/lic || true
+          if [ -d /tmp/ld_engine/lic/assets/licenses ]; then
+            cp -r /tmp/ld_engine/lic/assets/licenses/* app/src/main/assets/licenses/
+          fi
+          curl -fsSL "https://raw.githubusercontent.com/xororz/local-dream/v2.8.1/LICENSE" -o app/src/main/assets/licenses/LOCAL_DREAM_LICENSE_CC_BY_NC_4.0.txt || true
+          echo "=== Verified Engine Binary ==="
+          ls -lh app/src/main/jniLibs/arm64-v8a/libstable_diffusion_core.so
+          echo "=== Verified QNN Hexagon Runtime Libs ==="
+          ls -lh app/src/main/assets/qnnlibs/
+          test -s app/src/main/jniLibs/arm64-v8a/libstable_diffusion_core.so
+          test -s app/src/main/assets/qnnlibs/libQnnHtp.so
+          rm -rf /tmp/ld_engine
 
       - name: Configure Google Maven Central Mirror (prevent 429)
         run: |
@@ -55,18 +61,6 @@ jobs:
           }
           GRADLE_EOF
 
-      - name: Install Android NDK 27.2.12479018 & CMake 3.22.1
-        run: |
-          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --install "ndk;27.2.12479018" "cmake;3.22.1" || \
-          yes | sdkmanager --install "ndk;27.2.12479018" "cmake;3.22.1"
-
-      - name: Checkout pinned stable-diffusion.cpp (da1c031)
-        run: |
-          mkdir -p third_party
-          git clone --no-checkout https://github.com/leejet/stable-diffusion.cpp.git third_party/stable-diffusion.cpp
-          git -C third_party/stable-diffusion.cpp checkout da1c031c0b1b0d3c4ee1a8fdfaa124be8eb8c723
-          git -C third_party/stable-diffusion.cpp submodule update --init --recursive --depth 1
-
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -81,10 +75,10 @@ jobs:
             echo "RELEASE_STORE_FILE=$GITHUB_WORKSPACE/app/release-ci.keystore" >> "$GITHUB_ENV"
           fi
 
-      - name: Build Release APK (arm64-v8a + Vulkan GPU + ARMv8.2 SIMD)
+      - name: Build Release APK (arm64-v8a · QNN Hexagon NPU + MNN CPU)
         env:
           VERSION_CODE: ${{ github.run_number }}
-          VERSION_NAME: 1.1.${{ github.run_number }}
+          VERSION_NAME: 2.0.${{ github.run_number }}
           RELEASE_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASS }}
           RELEASE_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASS }}
@@ -93,7 +87,7 @@ jobs:
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: DreamDiffusion-arm64-v8a-APK
+          name: DreamDiffusion-QNN-MNN-arm64-v8a-APK
           path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 30
@@ -102,13 +96,13 @@ jobs:
         uses: softprops/action-gh-release@v2
         if: github.ref == 'refs/heads/main'
         with:
-          tag_name: v1.1.${{ github.run_number }}
-          name: Dream Diffusion v1.1.${{ github.run_number }}
+          tag_name: v2.0.${{ github.run_number }}
+          name: Dream Diffusion v2.0.${{ github.run_number }} (QNN NPU + MNN)
           body: |
-            Offline AI Image Generator (Text2Img & Img2Img) powered by `stable-diffusion.cpp` (`arm64-v8a` + **Vulkan GPU** + **ARMv8.2 dotprod/fp16 SIMD**).
-            - **Fast VAE (`TAESD` 9 MB)** + `vae_tiling` OFF default (cuts VAE decode from 9 min to ~1 sec!)
-            - **Smooth Studio Portraits:** `lcm-lora-sdv1-5` (128 MB) + `lcm` sampler/scheduler (reuses existing downloaded 1.64 GB & 2.41 GB `.gguf` models!)
-            - 1-Tap Save to Gallery, Share & Cloudinary Upload
+            Offline AI Image Generator (Text2Img & Img2Img) powered by open-source **Qualcomm QNN (Hexagon V68+ NPU)** & **Alibaba MNN (CPU / OpenCL)** via `xororz/local-dream` v2.8.1 (CC-BY-NC-4.0, non-commercial personal use).
+            - **Zero Force-Stop Architecture:** Runs inference in an isolated local engine process (`127.0.0.1:8081`) with live Engine Log viewer in Settings.
+            - **Fast Snapdragon NPU (~20–40s for 20-step 512×512 DSLR portraits):** Built-in 1-tap resumable `.zip` models (`AbsoluteReality`, `MajicmixRealistic V7`, `ChilloutMix`, `DreamShaper V8`, ~947 MB each) + universal **MNN CPU** fallback (~1.11 GB).
+            - **1-Tap Save to Gallery, Share & Cloudinary Upload** + optional old v1 `.gguf` storage cleaner in Settings.
           files: app/build/outputs/apk/release/*.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -688,7 +688,7 @@ fun GenerateScreen(
                         text = if (ui.isActiveModelDownloaded) {
                             "Type a prompt or tap the dice icon, then press Generate."
                         } else {
-                            "Tap the Model card above to 1-tap download Realistic SD 1.5 (resumable)."
+                            "Tap the Model card above to 1-tap download AbsoluteReality NPU (~947 MB · resumable)."
                         },
                         fontSize = 13.sp,
                         color = DreamColors.MutedInk

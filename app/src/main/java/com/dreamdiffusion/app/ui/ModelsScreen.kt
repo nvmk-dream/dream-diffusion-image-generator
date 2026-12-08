@@ -125,7 +125,7 @@ fun ModelsScreen(
                     } else {
                         Icon(
                             imageVector = Icons.Filled.FolderOpen,
-                            contentDescription = "Import local GGUF model",
+                            contentDescription = "Import local QNN/MNN .zip model",
                             tint = DreamColors.DeepInk
                         )
                     }

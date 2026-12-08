@@ -18,7 +18,7 @@ import com.dreamdiffusion.app.data.PromptEnhancer
 import com.dreamdiffusion.app.data.SdModelSpec
 import com.dreamdiffusion.app.data.SettingsStore
 import com.dreamdiffusion.app.data.StudioSettings
-import com.dreamdiffusion.app.engine.NativeSdEngine
+import com.dreamdiffusion.app.engine.LocalDreamEngine
 import com.dreamdiffusion.app.engine.SdProgressListener
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -47,7 +47,10 @@ data class StudioUiState(
     val fastPackMissingMap: Map<String, String> = emptyMap(),
     val partialBytesMap: Map<String, Long> = emptyMap(),
     val storageUsedBytes: Long = 0L,
-    val detectedDevices: String = "Detecting GPU/CPU…",
+    val legacyGgufBytes: Long = 0L,
+    val detectedDevices: String = LocalDreamEngine.getDeviceSummary(),
+    val engineLogPreview: String = "",
+    val lastEngineError: String? = null,
     val settings: StudioSettings = StudioSettings(),
     val prompt: String = "",
     val mode: GenMode = GenMode.TXT2IMG,
@@ -88,38 +91,39 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     private var activeGenJob: Job? = null
     private var timerJob: Job? = null
-    private var loadedContextSig: String? = null
 
     init {
-        val defaultThreads = NativeSdEngine.getRecommendedThreads()
-        val loadedSettings = settingsStore.load(defaultThreads)
+        val loadedSettings = settingsStore.load()
         val savedGallery = galleryRepo.loadAll()
         _ui.update {
             it.copy(
+                detectedDevices = LocalDreamEngine.getDeviceSummary(),
+                engineLogPreview = LocalDreamEngine.getRecentLogs(appCtx),
                 settings = loadedSettings,
                 gallery = savedGallery,
                 latestResult = savedGallery.firstOrNull()
             )
         }
-        viewModelScope.launch(Dispatchers.IO) {
-            val devices = NativeSdEngine.listDevices()
-            _ui.update { it.copy(detectedDevices = devices) }
-        }
+
         refreshModels(preloadActive = true)
 
         viewModelScope.launch {
             ModelDownloader.state.collect { ds ->
                 _ui.update { it.copy(downloadState = ds) }
                 if (ds is DownloadState.Completed) {
-                    loadedContextSig = null
                     refreshModels(preloadActive = false)
                     selectModel(ds.modelId, preload = true)
-                    _toast.tryEmit("${ds.modelName} updated & ready!")
+                    _toast.tryEmit("${ds.modelName} ready!")
                 } else if (ds is DownloadState.Failed) {
                     refreshModels(preloadActive = false)
                 }
             }
         }
+    }
+
+    override fun onCleared() {
+        LocalDreamEngine.unload()
+        super.onCleared()
     }
 
     fun applyIncomingPrompt(incoming: String?) {
@@ -131,15 +135,11 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     fun refreshModels(preloadActive: Boolean = false) {
         viewModelScope.launch(Dispatchers.IO) {
             val all = ModelCatalog.getAllModels(appCtx)
-            all.forEach { ModelCatalog.cleanupLegacyLoraIfUpgraded(appCtx, it) }
             val usable = all.filter { ModelCatalog.isModelUsable(appCtx, it) }.map { it.id }.toSet()
-            val missingPack = buildMap {
-                all.forEach { spec ->
-                    ModelCatalog.missingFastPackLabel(appCtx, spec)?.let { put(spec.id, it) }
-                }
-            }
             val partials = all.associate { it.id to ModelCatalog.hasPartialDownload(appCtx, it) }
             val used = ModelCatalog.totalUsedBytes(appCtx)
+            val legacy = ModelCatalog.legacyGgufBytes(appCtx)
+
             _ui.update { cur ->
                 val safeSelected = if (all.any { it.id == cur.settings.selectedModelId }) {
                     cur.settings.selectedModelId
@@ -149,12 +149,14 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 cur.copy(
                     models = all,
                     downloadedIds = usable,
-                    fastPackMissingMap = missingPack,
+                    fastPackMissingMap = emptyMap(),
                     partialBytesMap = partials,
                     storageUsedBytes = used,
+                    legacyGgufBytes = legacy,
                     settings = cur.settings.copy(selectedModelId = safeSelected)
                 )
             }
+
             if (preloadActive) {
                 val cur = _ui.value
                 if (cur.isActiveModelDownloaded && !cur.isLoadingModel && !cur.isGenerating) {
@@ -164,32 +166,48 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun cleanLegacyGgufFiles() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val freed = ModelCatalog.deleteLegacyGgufFiles(appCtx)
+            refreshModels(preloadActive = false)
+            if (freed > 0L) {
+                _toast.tryEmit("Freed ${ModelCatalog.formatSize(freed)} of old GGUF models")
+            } else {
+                _toast.tryEmit("No old GGUF files found")
+            }
+        }
+    }
+
+    fun getFullEngineLog(): String {
+        val log = LocalDreamEngine.getRecentLogs(appCtx)
+        _ui.update { it.copy(engineLogPreview = log) }
+        return log.ifBlank { "No engine logs yet. Download a model and press Generate." }
+    }
+
     fun selectModel(modelId: String, preload: Boolean = true) {
         val target = _ui.value.models.firstOrNull { it.id == modelId } ?: return
+        val nextW = if (target.isNpu) 512 else _ui.value.settings.width
+        val nextH = if (target.isNpu) 512 else _ui.value.settings.height
         val updatedSettings = _ui.value.settings.copy(
             selectedModelId = target.id,
+            width = nextW,
+            height = nextH,
             steps = target.defaultSteps,
             cfgScale = target.defaultCfg,
-            sampler = target.defaultSampler,
-            scheduler = target.defaultScheduler,
-            loraStrength = target.defaultLoraStrength
+            scheduler = target.defaultScheduler
         )
         settingsStore.save(updatedSettings)
-        _ui.update { it.copy(settings = updatedSettings) }
+        _ui.update { it.copy(settings = updatedSettings, lastEngineError = null) }
         if (preload && target.id in _ui.value.downloadedIds && !_ui.value.isGenerating) {
             preloadModel(target)
         }
     }
 
     fun startModelDownload(spec: SdModelSpec) {
-        if (spec.isCustom || spec.modelUrl.isBlank()) return
+        if (spec.isCustom || spec.downloadUrl.isBlank()) return
         DownloadForegroundService.start(appCtx, spec.id)
-        val delta = ModelCatalog.missingFastPackLabel(appCtx, spec)
-        if (delta != null) {
-            _toast.tryEmit("Downloading Fast Pack ($delta) — reusing your .gguf model!")
-        } else {
-            _toast.tryEmit("Downloading ${spec.name} (resumable)…")
-        }
+        val kind = if (spec.isNpu) "NPU package" else "MNN CPU package"
+        _toast.tryEmit("Downloading ${spec.name} ($kind · resumable)…")
     }
 
     fun pauseModelDownload() {
@@ -199,8 +217,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     fun deleteModel(spec: SdModelSpec) {
         viewModelScope.launch(Dispatchers.IO) {
             if (_ui.value.loadedModelId == spec.id) {
-                NativeSdEngine.unload()
-                loadedContextSig = null
+                LocalDreamEngine.unload()
                 _ui.update { it.copy(loadedModelId = null) }
             }
             ModelCatalog.deleteModel(appCtx, spec)
@@ -212,80 +229,93 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     fun importLocalModel(uri: Uri) {
         viewModelScope.launch(Dispatchers.IO) {
             _ui.update { it.copy(isImportingModel = true) }
+            val tempZip = File(ModelCatalog.downloadsCacheDir(appCtx), "import_tmp.zip")
             try {
-                var displayName = "imported_model.gguf"
+                var displayName = "imported_model.zip"
                 appCtx.contentResolver.query(uri, null, null, null, null)?.use { c ->
                     val idx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
                     if (idx >= 0 && c.moveToFirst()) {
                         displayName = c.getString(idx) ?: displayName
                     }
                 }
-                if (!displayName.endsWith(".gguf", true) && !displayName.endsWith(".safetensors", true)) {
-                    _toast.tryEmit("Please select a .gguf or .safetensors model file")
+                if (!displayName.endsWith(".zip", true)) {
+                    _toast.tryEmit("Select a QNN / MNN .zip model package")
                     return@launch
                 }
-                val dest = File(ModelCatalog.modelsDir(appCtx), displayName)
                 appCtx.contentResolver.openInputStream(uri)?.use { input ->
-                    FileOutputStream(dest).use { output ->
+                    FileOutputStream(tempZip).use { output ->
                         input.copyTo(output, bufferSize = 256 * 1024)
                     }
                 }
+                val safeId = "custom_" + displayName.substringBeforeLast('.')
+                    .replace(Regex("[^a-zA-Z0-9_-]"), "_")
+                    .take(28)
+                val destDir = File(ModelCatalog.modelsRootDir(appCtx), safeId)
+                ModelDownloader.extractZipFlattened(tempZip, destDir)
+                val valid = File(destDir, "unet.bin").exists() || File(destDir, "unet.mnn").exists()
+                if (!valid) {
+                    destDir.deleteRecursively()
+                    _toast.tryEmit("Zip is missing unet.bin or unet.mnn")
+                    return@launch
+                }
                 refreshModels(preloadActive = false)
-                _toast.tryEmit("Imported $displayName")
+                _toast.tryEmit("Imported ${displayName.substringBeforeLast('.')}")
             } catch (t: Throwable) {
                 _toast.tryEmit("Import failed: ${t.message}")
             } finally {
+                tempZip.delete()
                 _ui.update { it.copy(isImportingModel = false) }
             }
         }
     }
 
-    private fun resolveTaesdPath(spec: SdModelSpec, settings: StudioSettings): String? {
-        if (!settings.fastVaeTaesd) return null
-        return ModelCatalog.getTaesdFile(appCtx, spec)
-            ?.takeIf { it.exists() && it.length() > 1_000_000L }
-            ?.absolutePath
-    }
-
-    private fun contextSignature(spec: SdModelSpec, settings: StudioSettings, taesdPath: String?): String {
-        return "${spec.id}|${taesdPath.orEmpty()}|${settings.backend}|${settings.threads}"
+    private fun resolveEffectiveSize(spec: SdModelSpec, settings: StudioSettings): Pair<Int, Int> {
+        if (!spec.isNpu) return settings.width to settings.height
+        val dir = ModelCatalog.getModelDir(appCtx, spec)
+        val w = settings.width
+        val h = settings.height
+        if (w == 512 && h == 512) return 512 to 512
+        val hasPatch = (w == h && File(dir, "$w.patch").exists()) || File(dir, "${w}x${h}.patch").exists()
+        return if (hasPatch) w to h else 512 to 512
     }
 
     private fun preloadModel(spec: SdModelSpec) {
         viewModelScope.launch(Dispatchers.IO) {
             if (_ui.value.isLoadingModel || _ui.value.isGenerating) return@launch
             val settings = _ui.value.settings
-            val taesdPath = resolveTaesdPath(spec, settings)
-            val sig = contextSignature(spec, settings, taesdPath)
-            if (loadedContextSig == sig && _ui.value.loadedModelId == spec.id) return@launch
-
+            val (w, h) = resolveEffectiveSize(spec, settings)
             _ui.update {
                 it.copy(
                     isLoadingModel = true,
-                    statusLabel = "Getting the model ready…"
+                    lastEngineError = null,
+                    statusLabel = if (spec.isNpu) "Starting Hexagon NPU…" else "Starting MNN CPU…"
                 )
             }
-            val modelFile = ModelCatalog.getModelFile(appCtx, spec)
             val ok = try {
-                NativeSdEngine.loadModel(
-                    modelPath = modelFile.absolutePath,
-                    taesdPath = taesdPath,
-                    backend = settings.backend,
-                    threads = settings.threads,
-                    convDirect = true,
+                LocalDreamEngine.loadModel(
+                    context = appCtx,
+                    modelDir = ModelCatalog.getModelDir(appCtx, spec),
+                    backendType = spec.backendType,
+                    width = w,
+                    height = h,
                     listener = null
                 )
             } catch (t: Throwable) {
-                _toast.tryEmit(t.message ?: "Model load error")
+                _toast.tryEmit(t.message ?: "Engine start failed")
                 false
             }
-            if (ok) loadedContextSig = sig
+            val err = if (ok) null else LocalDreamEngine.getLastError().ifBlank { "Engine failed to start" }
             _ui.update {
                 it.copy(
                     isLoadingModel = false,
-                    loadedModelId = if (ok) spec.id else it.loadedModelId,
-                    statusLabel = if (ok) "" else "Failed to ready model"
+                    loadedModelId = if (ok) spec.id else null,
+                    lastEngineError = err,
+                    engineLogPreview = LocalDreamEngine.getRecentLogs(appCtx),
+                    statusLabel = ""
                 )
+            }
+            if (!ok && err != null) {
+                _toast.tryEmit(err.take(120))
             }
         }
     }
@@ -299,7 +329,12 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun enhancePromptNow() {
-        _ui.update { it.copy(prompt = PromptEnhancer.enhance(it.prompt)) }
+        val current = _ui.value.prompt.trim()
+        if (current.isEmpty()) {
+            _toast.tryEmit("Type a short idea first, then tap ✨")
+            return
+        }
+        _ui.update { it.copy(prompt = PromptEnhancer.enhance(current)) }
         _toast.tryEmit("Prompt enhanced offline!")
     }
 
@@ -324,34 +359,31 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun updateSettings(transform: (StudioSettings) -> StudioSettings) {
-        val prev = _ui.value.settings
-        val next = transform(prev)
+        val next = transform(_ui.value.settings)
         settingsStore.save(next)
         _ui.update { it.copy(settings = next) }
-        if (prev.fastVaeTaesd != next.fastVaeTaesd || prev.backend != next.backend || prev.threads != next.threads) {
-            loadedContextSig = null
-        }
     }
 
     fun generate(onNeedModelDownload: () -> Unit = {}) {
         val cur = _ui.value
         if (cur.isGenerating) return
-
         val spec = cur.activeModel
         if (!cur.isActiveModelDownloaded) {
             _toast.tryEmit("Download ${spec.name} first!")
             onNeedModelDownload()
             return
         }
-
         val rawPrompt = cur.prompt.trim()
         if (rawPrompt.isEmpty()) {
             _toast.tryEmit("Please enter a prompt or tap the dice icon")
             return
         }
-
         if (cur.mode == GenMode.IMG2IMG && cur.sourceImageUri == null) {
             _toast.tryEmit("Select a source photo for Img2Img")
+            return
+        }
+        if (cur.mode == GenMode.IMG2IMG && !ModelCatalog.hasImg2ImgSupport(appCtx, spec)) {
+            _toast.tryEmit("Selected model package does not include Img2Img encoder")
             return
         }
 
@@ -365,15 +397,21 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         timerJob?.cancel()
 
         val startMs = System.currentTimeMillis()
-        val taesdPath = resolveTaesdPath(spec, cur.settings)
-        val sig = contextSignature(spec, cur.settings, taesdPath)
+        val (effW, effH) = resolveEffectiveSize(spec, cur.settings)
         _ui.update {
             it.copy(
                 isGenerating = true,
+                lastEngineError = null,
                 elapsedSec = 0,
                 stepCompleted = 0,
                 stepTotal = cur.settings.steps,
-                statusLabel = if (loadedContextSig == sig) "Preparing prompt…" else "Getting the model ready…"
+                statusLabel = if (cur.loadedModelId == spec.id) {
+                    "Encoding prompt…"
+                } else if (spec.isNpu) {
+                    "Starting Hexagon NPU…"
+                } else {
+                    "Starting MNN CPU…"
+                }
             )
         }
 
@@ -390,16 +428,12 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             try {
                 val listener = object : SdProgressListener {
                     override fun onProgress(stage: String, detail: String, completed: Long, total: Long) {
-                        val label = when {
-                            stage.contains("load", true) -> "Getting the model ready…"
-                            stage.contains("sampl", true) -> {
-                                if (total > 0) "Sampling step $completed / $total" else "Sampling…"
-                            }
-                            stage.contains("vae", true) || stage.contains("decod", true) -> {
-                                if (taesdPath != null) "Fast TAESD decode…" else "Decoding image…"
-                            }
-                            stage.contains("cond", true) || stage.contains("encod", true) -> "Encoding prompt…"
-                            else -> detail.ifBlank { stage.replaceFirstChar { c -> c.uppercase() } }
+                        val label = when (stage) {
+                            "loading" -> detail.ifBlank { "Starting engine…" }
+                            "encoding" -> "Encoding prompt…"
+                            "decoding" -> "Decoding high-detail image…"
+                            "sampling" -> if (total > 0) "Step $completed / $total" else "Sampling…"
+                            else -> detail.ifBlank { "Generating…" }
                         }
                         _ui.update {
                             it.copy(
@@ -411,38 +445,10 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     }
                 }
 
-                if (loadedContextSig != sig) {
-                    val modelFile = ModelCatalog.getModelFile(appCtx, spec)
-                    val ok = NativeSdEngine.loadModel(
-                        modelPath = modelFile.absolutePath,
-                        taesdPath = taesdPath,
-                        backend = cur.settings.backend,
-                        threads = cur.settings.threads,
-                        convDirect = true,
-                        listener = listener
-                    )
-                    if (!ok) {
-                        throw IllegalStateException(NativeSdEngine.getLastError().ifBlank { "Model failed to load" })
-                    }
-                    loadedContextSig = sig
-                    _ui.update { it.copy(loadedModelId = spec.id) }
-                }
-
                 if (cur.mode == GenMode.IMG2IMG && cur.sourceImageUri != null) {
                     initBmp = decodeBitmapFromUri(cur.sourceImageUri)
                         ?: throw IllegalStateException("Could not read selected source photo")
                 }
-
-                // Prefer smooth LCM LoRA; if user hasn't downloaded the +137 MB update yet, fall back cleanly to legacy Hyper-SD LoRA with safer tcd + 0.72 strength
-                val newLora = ModelCatalog.getLoraFile(appCtx, spec)?.takeIf { it.exists() && it.length() > 10_000_000L }
-                val legacyLora = if (newLora == null) {
-                    ModelCatalog.getLegacyLoraFile(appCtx, spec)?.takeIf { it.exists() && it.length() > 10_000_000L }
-                } else null
-
-                val activeLoraFile = newLora ?: legacyLora
-                val effectiveSampler = if (legacyLora != null && cur.settings.sampler == "lcm") "tcd" else cur.settings.sampler
-                val effectiveScheduler = if (legacyLora != null && cur.settings.scheduler == "lcm") "sgm_uniform" else cur.settings.scheduler
-                val effectiveLoraMul = if (legacyLora != null) 0.72f else cur.settings.loraStrength
 
                 val actualSeed = if (cur.settings.parsedSeed < 0L) {
                     (1L..Int.MAX_VALUE.toLong()).random()
@@ -450,37 +456,42 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     cur.settings.parsedSeed
                 }
 
-                // Avoid 9-minute tiled VAE overhead on 512x512 unless user explicitly toggled VAE Tiling ON
-                val useTiling = cur.settings.vaeTiling && taesdPath == null
-
-                val outBmp = NativeSdEngine.generateImage(
+                val outBmp = LocalDreamEngine.generateImage(
+                    context = appCtx,
+                    modelDir = ModelCatalog.getModelDir(appCtx, spec),
+                    backendType = spec.backendType,
                     prompt = finalPrompt,
                     negativePrompt = cur.settings.negativePrompt.trim(),
-                    width = cur.settings.width,
-                    height = cur.settings.height,
+                    width = effW,
+                    height = effH,
                     steps = cur.settings.steps,
                     cfgScale = cur.settings.cfgScale,
                     seed = actualSeed,
-                    sampler = effectiveSampler,
-                    scheduler = effectiveScheduler,
-                    vaeTiling = useTiling,
-                    loraPath = activeLoraFile?.absolutePath,
-                    loraMultiplier = effectiveLoraMul,
+                    scheduler = cur.settings.scheduler,
+                    useOpenCl = cur.settings.useOpenCl,
                     initBitmap = initBmp,
                     strength = cur.settings.img2ImgStrength,
                     listener = listener
                 )
 
                 if (outBmp == null) {
-                    val err = NativeSdEngine.getLastError()
+                    val err = LocalDreamEngine.getLastError()
                     if (err == "CANCELLED") {
                         _toast.tryEmit("Generation stopped")
                     } else {
-                        _toast.tryEmit(err.ifBlank { "Generation failed" })
+                        val msg = err.ifBlank { "Generation failed — check Engine Log in Settings" }
+                        _ui.update {
+                            it.copy(
+                                lastEngineError = msg,
+                                engineLogPreview = LocalDreamEngine.getRecentLogs(appCtx)
+                            )
+                        }
+                        _toast.tryEmit(msg.take(140))
                     }
                     return@launch
                 }
 
+                _ui.update { it.copy(loadedModelId = spec.id) }
                 val totalSec = ((System.currentTimeMillis() - startMs) / 1000L).toInt().coerceAtLeast(1)
                 val saved = galleryRepo.saveGenerated(
                     bitmap = outBmp,
@@ -493,17 +504,24 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     isImg2Img = cur.mode == GenMode.IMG2IMG
                 )
                 outBmp.recycle()
-
                 val updatedGallery = galleryRepo.loadAll()
                 _ui.update {
                     it.copy(
                         latestResult = saved,
-                        gallery = updatedGallery
+                        gallery = updatedGallery,
+                        engineLogPreview = LocalDreamEngine.getRecentLogs(appCtx)
                     )
                 }
                 _toast.tryEmit("Done in ${saved.formattedElapsed()}!")
             } catch (t: Throwable) {
-                _toast.tryEmit(t.message ?: "Generation error")
+                val msg = t.message ?: "Generation error"
+                _ui.update {
+                    it.copy(
+                        lastEngineError = msg,
+                        engineLogPreview = LocalDreamEngine.getRecentLogs(appCtx)
+                    )
+                }
+                _toast.tryEmit(msg.take(140))
             } finally {
                 initBmp?.recycle()
                 timerJob?.cancel()
@@ -520,7 +538,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun cancelGeneration() {
-        NativeSdEngine.cancel()
+        LocalDreamEngine.cancel()
         _ui.update { it.copy(statusLabel = "Stopping…") }
     }
 
@@ -596,12 +614,5 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         } catch (_: Throwable) {
             null
         }
-    }
-
-    override fun onCleared() {
-        timerJob?.cancel()
-        activeGenJob?.cancel()
-        NativeSdEngine.cancel()
-        super.onCleared()
     }
 }

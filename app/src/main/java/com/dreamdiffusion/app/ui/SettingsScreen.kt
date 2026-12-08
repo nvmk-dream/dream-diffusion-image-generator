@@ -24,13 +24,20 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CloudQueue
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Memory
+import androidx.compose.material.icons.filled.Terminal
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Slider
@@ -43,7 +50,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -62,361 +72,106 @@ fun SettingsScreen(
     showBackButton: Boolean,
     onBack: () -> Unit,
     onOpenModels: () -> Unit,
-    onUpdateSettings: ((StudioSettings) -> StudioSettings) -> Unit
+    onUpdateSettings: ((StudioSettings) -> StudioSettings) -> Unit,
+    onCleanLegacyGguf: () -> Unit = {},
+    onGetEngineLog: () -> String = { ui.engineLogPreview },
+    onToast: (String) -> Unit = {}
 ) {
     if (showBackButton) {
         BackHandler(onBack = onBack)
     }
 
     val s = ui.settings
+    val clipboard = LocalClipboardManager.current
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        Surface(
-            color = DreamColors.GlassSurfaceStrong,
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        // Header
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (showBackButton) {
+                IconButton(
+                    onClick = onBack,
+                    modifier = Modifier.testTag("settings_back_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Back",
+                        tint = DreamColors.DeepInk
+                    )
+                }
+            }
+            Text(
+                text = if (showBackButton) "Advanced Settings" else "Settings",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                color = DreamColors.DeepInk
+            )
+        }
+
+        // Card 1: Hardware Engine & Active Model
+        GlassCard(
+            goldAccentBorder = true,
+            cornerRadius = 22.dp,
+            contentPadding = PaddingValues(16.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = if (showBackButton) 8.dp else 18.dp, vertical = 12.dp),
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (showBackButton) {
-                    IconButton(onClick = onBack, modifier = Modifier.testTag("settings_back_button")) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
-                            tint = DreamColors.DeepInk
-                        )
-                    }
-                }
+                Icon(
+                    imageVector = Icons.Filled.Bolt,
+                    contentDescription = null,
+                    tint = DreamColors.RoyalGold,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(Modifier.width(8.dp))
                 Text(
-                    text = if (showBackButton) "Advanced Settings" else "Settings",
-                    style = MaterialTheme.typography.headlineSmall,
+                    text = "QNN NPU & MNN Engine",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.5.sp,
                     color = DreamColors.DeepInk
                 )
             }
-        }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "Device: ${ui.detectedDevices}",
+                fontSize = 12.sp,
+                color = DreamColors.SuccessTeal,
+                fontWeight = FontWeight.SemiBold
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "Runs in an isolated local engine process so native errors never force-stop the app.",
+                fontSize = 11.5.sp,
+                color = DreamColors.MutedInk
+            )
 
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            // Quick Models Management Card
-            if (!showBackButton) {
-                GlassCard(
-                    onClick = onOpenModels,
-                    goldAccentBorder = true,
-                    cornerRadius = 20.dp,
-                    contentPadding = PaddingValues(16.dp),
+            Spacer(Modifier.height(12.dp))
+            HorizontalDivider(color = DreamColors.GlassBorder)
+            Spacer(Modifier.height(12.dp))
+
+            Surface(
+                onClick = onOpenModels,
+                shape = RoundedCornerShape(14.dp),
+                color = Color(0xAAFFFFFF),
+                border = BorderStroke(1.dp, DreamColors.GlassBorder),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("settings_models_row")
+            ) {
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testTag("settings_open_models_card")
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Memory,
-                            contentDescription = null,
-                            tint = DreamColors.RoyalIndigo,
-                            modifier = Modifier.size(28.dp)
-                        )
-                        Spacer(Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Offline Models",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 15.5.sp,
-                                color = DreamColors.DeepInk
-                            )
-                            Text(
-                                text = "${ui.activeModel.name} · ${ui.downloadedIds.size} installed (${ModelCatalog.formatSize(ui.storageUsedBytes)})",
-                                fontSize = 12.5.sp,
-                                color = DreamColors.MutedInk
-                            )
-                        }
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = "Manage models",
-                            tint = DreamColors.SlateInk
-                        )
-                    }
-                }
-            }
-
-            // Card 1: Speed & Hardware Acceleration (Vulkan GPU + Fast TAESD + VAE Tiling)
-            GlassCard(
-                goldAccentBorder = true,
-                cornerRadius = 22.dp,
-                contentPadding = PaddingValues(16.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Filled.Bolt,
-                        contentDescription = null,
-                        tint = DreamColors.RoyalGold,
-                        modifier = Modifier.size(22.dp)
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = "Speed & GPU Acceleration",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 15.5.sp,
-                        color = DreamColors.DeepInk
-                    )
-                }
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = "Detected: ${ui.detectedDevices.replace("\n", " · ")}",
-                    fontSize = 11.5.sp,
-                    color = DreamColors.PeacockBlue,
-                    fontWeight = FontWeight.Medium
-                )
-
-                Spacer(Modifier.height(10.dp))
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    SettingsStore.backendPresets.forEach { (key, label) ->
-                        val selected = s.backend == key
-                        FilterChip(
-                            selected = selected,
-                            onClick = { onUpdateSettings { it.copy(backend = key) } },
-                            label = {
-                                Text(
-                                    label,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                                )
-                            },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = DreamColors.SoftLavender,
-                                selectedLabelColor = DreamColors.RoyalIndigo
-                            )
-                        )
-                    }
-                }
-
-                Spacer(Modifier.height(10.dp))
-                HorizontalDivider(color = Color(0x559EBAC7))
-                Spacer(Modifier.height(10.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Fast VAE (TAESD · 9 MB)",
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 14.5.sp,
-                            color = DreamColors.DeepInk
-                        )
-                        Text(
-                            text = "Decodes 512×512 in ~1 sec instead of minutes",
-                            fontSize = 11.5.sp,
-                            color = DreamColors.SuccessTeal
-                        )
-                    }
-                    Switch(
-                        checked = s.fastVaeTaesd,
-                        onCheckedChange = { enabled ->
-                            onUpdateSettings { it.copy(fastVaeTaesd = enabled) }
-                        },
-                        colors = SwitchDefaults.colors(checkedTrackColor = DreamColors.RoyalIndigo)
-                    )
-                }
-
-                Spacer(Modifier.height(10.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "VAE Tiling (Low-RAM mode)",
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 14.5.sp,
-                            color = DreamColors.DeepInk
-                        )
-                        Text(
-                            text = "Keep OFF for speed; enable only if app crashes with OOM",
-                            fontSize = 11.5.sp,
-                            color = DreamColors.MutedInk
-                        )
-                    }
-                    Switch(
-                        checked = s.vaeTiling,
-                        onCheckedChange = { enabled ->
-                            onUpdateSettings { it.copy(vaeTiling = enabled) }
-                        },
-                        colors = SwitchDefaults.colors(checkedTrackColor = DreamColors.PeacockBlue)
-                    )
-                }
-            }
-
-            // Card 2: Resolution, Steps, Guidance Scale, Seed
-            GlassCard(
-                cornerRadius = 22.dp,
-                contentPadding = PaddingValues(16.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    text = "Resolution",
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 15.sp,
-                    color = DreamColors.DeepInk
-                )
-                Spacer(Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    SettingsStore.resolutionPresets.forEach { preset ->
-                        val selected = s.width == preset.width && s.height == preset.height
-                        FilterChip(
-                            selected = selected,
-                            onClick = {
-                                onUpdateSettings { it.copy(width = preset.width, height = preset.height) }
-                            },
-                            label = {
-                                Text(
-                                    preset.label,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                                )
-                            },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = DreamColors.SoftLavender,
-                                selectedLabelColor = DreamColors.RoyalIndigo
-                            )
-                        )
-                    }
-                }
-
-                Spacer(Modifier.height(14.dp))
-
-                Text(
-                    text = "Sampling Steps",
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 15.sp,
-                    color = DreamColors.DeepInk
-                )
-                Spacer(Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SettingsStore.stepPresets.forEach { st ->
-                        val selected = s.steps == st
-                        FilterChip(
-                            selected = selected,
-                            onClick = { onUpdateSettings { it.copy(steps = st) } },
-                            label = { Text("$st") },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = DreamColors.SoftLavender,
-                                selectedLabelColor = DreamColors.RoyalIndigo
-                            )
-                        )
-                    }
-                }
-                Text(
-                    text = "4–6 steps recommended for LCM SD 1.5 & SDXL Lightning",
-                    fontSize = 11.5.sp,
-                    color = DreamColors.MutedInk
-                )
-
-                Spacer(Modifier.height(16.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Guidance Scale",
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 15.sp,
-                        color = DreamColors.DeepInk
-                    )
-                    Text(
-                        text = String.format("%.1f", s.cfgScale),
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp,
-                        color = DreamColors.RoyalIndigo
-                    )
-                }
-                Slider(
-                    value = s.cfgScale,
-                    onValueChange = { raw ->
-                        val snapped = (raw * 2f).roundToInt() / 2f
-                        onUpdateSettings { it.copy(cfgScale = snapped) }
-                    },
-                    valueRange = 1.0f..10.0f,
-                    steps = 17,
-                    colors = SliderDefaults.colors(
-                        thumbColor = DreamColors.RoyalIndigo,
-                        activeTrackColor = DreamColors.RoyalIndigo
-                    )
-                )
-                Text(
-                    text = "Keep 1.0–2.0 for LCM / Lightning smooth natural portraits",
-                    fontSize = 11.5.sp,
-                    color = DreamColors.MutedInk
-                )
-
-                Spacer(Modifier.height(14.dp))
-
-                OutlinedTextField(
-                    value = s.seedText,
-                    onValueChange = { txt ->
-                        if (txt.isEmpty() || txt == "-" || txt.matches(Regex("^-?\\d{0,12}$"))) {
-                            onUpdateSettings { it.copy(seedText = txt) }
-                        }
-                    },
-                    label = { Text("Seed (-1 = random)") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = Color(0xCCFFFFFF),
-                        unfocusedContainerColor = Color(0x99FFFFFF)
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("seed_input")
-                )
-
-                Spacer(Modifier.height(12.dp))
-
-                OutlinedTextField(
-                    value = s.negativePrompt,
-                    onValueChange = { txt -> onUpdateSettings { it.copy(negativePrompt = txt) } },
-                    label = { Text("Negative Prompt (optional)") },
-                    minLines = 2,
-                    maxLines = 3,
-                    shape = RoundedCornerShape(14.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = Color(0xCCFFFFFF),
-                        unfocusedContainerColor = Color(0x99FFFFFF)
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-
-            // Card 3: Built-in Zero-MB Offline Prompt Helper
-            GlassCard(
-                cornerRadius = 22.dp,
-                contentPadding = PaddingValues(16.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
+                        .padding(horizontal = 12.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
@@ -425,175 +180,465 @@ fun SettingsScreen(
                         modifier = Modifier.weight(1f)
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.AutoFixHigh,
+                            imageVector = Icons.Filled.Memory,
                             contentDescription = null,
-                            tint = DreamColors.RoyalGold,
-                            modifier = Modifier.size(24.dp)
+                            tint = DreamColors.RoyalIndigo,
+                            modifier = Modifier.size(20.dp)
                         )
                         Spacer(Modifier.width(10.dp))
                         Column {
                             Text(
-                                text = "Smart Prompt Helper",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 15.sp,
+                                text = ui.activeModel.name,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 14.5.sp,
                                 color = DreamColors.DeepInk
                             )
                             Text(
-                                text = "Built-in · 0 MB download · Instant DSLR detail boost",
-                                fontSize = 12.sp,
-                                color = DreamColors.SuccessTeal,
-                                fontWeight = FontWeight.Medium
+                                text = "${if (ui.activeModel.isNpu) "Hexagon NPU" else "MNN CPU"} · Storage: ${ModelCatalog.formatSize(ui.storageUsedBytes)}",
+                                fontSize = 11.5.sp,
+                                color = DreamColors.MutedInk
                             )
                         }
                     }
-                    Switch(
-                        checked = s.autoEnhancePrompt,
-                        onCheckedChange = { enabled ->
-                            onUpdateSettings { it.copy(autoEnhancePrompt = enabled) }
-                        },
-                        colors = SwitchDefaults.colors(checkedTrackColor = DreamColors.RoyalIndigo)
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = "Manage models",
+                        tint = DreamColors.MutedInk
                     )
                 }
             }
 
-            // Card 4: Sampler, LoRA Strength, CPU Threads & Cloudinary
-            GlassCard(
-                cornerRadius = 22.dp,
-                contentPadding = PaddingValues(16.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    text = "Sampler",
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 15.sp,
-                    color = DreamColors.DeepInk
-                )
-                Spacer(Modifier.height(6.dp))
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    SettingsStore.samplerPresets.forEach { method ->
-                        val selected = s.sampler == method
-                        FilterChip(
-                            selected = selected,
-                            onClick = {
-                                val matchingScheduler = if (method == "lcm") "lcm" else "sgm_uniform"
-                                onUpdateSettings { it.copy(sampler = method, scheduler = matchingScheduler) }
-                            },
-                            label = { Text(method) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = DreamColors.SoftLavender,
-                                selectedLabelColor = DreamColors.RoyalIndigo
-                            )
-                        )
-                    }
-                }
-
-                Spacer(Modifier.height(14.dp))
-
+            if (!ui.activeModel.isNpu) {
+                Spacer(Modifier.height(12.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text(
-                        text = "LoRA Strength (SD 1.5)",
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 15.sp,
-                        color = DreamColors.DeepInk
-                    )
-                    Text(
-                        text = String.format("%.2f", s.loraStrength),
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp,
-                        color = DreamColors.RoyalIndigo
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "OpenCL GPU (MNN models)",
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 14.sp,
+                            color = DreamColors.DeepInk
+                        )
+                        Text(
+                            text = "Optional GPU acceleration for MNN CPU packages",
+                            fontSize = 11.5.sp,
+                            color = DreamColors.MutedInk
+                        )
+                    }
+                    Switch(
+                        checked = s.useOpenCl,
+                        onCheckedChange = { enabled ->
+                            onUpdateSettings { it.copy(useOpenCl = enabled) }
+                        },
+                        colors = SwitchDefaults.colors(checkedTrackColor = DreamColors.PeacockBlue)
                     )
                 }
-                Slider(
-                    value = s.loraStrength,
-                    onValueChange = { v ->
-                        val snapped = (v * 20f).roundToInt() / 20f
-                        onUpdateSettings { it.copy(loraStrength = snapped.coerceIn(0.4f, 1.0f)) }
-                    },
-                    valueRange = 0.4f..1.0f,
-                    colors = SliderDefaults.colors(
-                        thumbColor = DreamColors.RoyalIndigo,
-                        activeTrackColor = DreamColors.RoyalIndigo
+            }
+
+            // Optional 1-tap cleanup of old v1.x .gguf models to reclaim storage
+            if (ui.legacyGgufBytes > 10_000_000L) {
+                Spacer(Modifier.height(12.dp))
+                Button(
+                    onClick = onCleanLegacyGguf,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFFFEF3C7),
+                        contentColor = Color(0xFF92400E)
+                    ),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("clean_legacy_gguf_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.DeleteSweep,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
                     )
-                )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = "Free ${ModelCatalog.formatSize(ui.legacyGgufBytes)} old v1 GGUF files",
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 13.sp
+                    )
+                }
+            }
+        }
+
+        // Card 2: Resolution, Steps, CFG, Scheduler, Seed, Negative Prompt
+        GlassCard(
+            cornerRadius = 22.dp,
+            contentPadding = PaddingValues(16.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                text = "Generation Quality",
+                fontWeight = FontWeight.Bold,
+                fontSize = 15.5.sp,
+                color = DreamColors.DeepInk
+            )
+            Spacer(Modifier.height(10.dp))
+
+            // Resolution
+            Text(
+                text = "Resolution",
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 14.sp,
+                color = DreamColors.DeepInk
+            )
+            Spacer(Modifier.height(6.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                SettingsStore.resolutionPresets.forEach { preset ->
+                    val selected = s.width == preset.width && s.height == preset.height
+                    FilterChip(
+                        selected = selected,
+                        onClick = {
+                            onUpdateSettings { it.copy(width = preset.width, height = preset.height) }
+                        },
+                        label = { Text(preset.label) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = DreamColors.SoftLavender,
+                            selectedLabelColor = DreamColors.RoyalIndigo
+                        )
+                    )
+                }
+            }
+            if (ui.activeModel.isNpu) {
                 Text(
-                    text = "0.80–0.85 keeps skin smooth without harsh over-sharpening.",
+                    text = "NPU packages run natively at 512×512 (unless a resolution .patch is present).",
                     fontSize = 11.5.sp,
                     color = DreamColors.MutedInk
                 )
+            }
 
-                Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(14.dp))
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = "CPU Threads (fallback)",
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 15.sp,
-                        color = DreamColors.DeepInk
-                    )
-                    Text(
-                        text = "${s.threads} threads",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp,
-                        color = DreamColors.PeacockBlue
+            // Steps
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = "Steps",
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 14.sp,
+                    color = DreamColors.DeepInk
+                )
+                Text(
+                    text = "${s.steps}",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp,
+                    color = DreamColors.RoyalIndigo
+                )
+            }
+            Slider(
+                value = s.steps.toFloat(),
+                onValueChange = { v -> onUpdateSettings { it.copy(steps = v.roundToInt().coerceIn(4, 40)) } },
+                valueRange = 4f..40f,
+                colors = SliderDefaults.colors(
+                    thumbColor = DreamColors.RoyalIndigo,
+                    activeTrackColor = DreamColors.RoyalIndigo
+                )
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                SettingsStore.stepPresets.forEach { st ->
+                    FilterChip(
+                        selected = s.steps == st,
+                        onClick = { onUpdateSettings { it.copy(steps = st) } },
+                        label = { Text("$st") },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = DreamColors.SoftLavender,
+                            selectedLabelColor = DreamColors.RoyalIndigo
+                        )
                     )
                 }
-                Slider(
-                    value = s.threads.toFloat(),
-                    onValueChange = { v -> onUpdateSettings { it.copy(threads = v.roundToInt().coerceIn(2, 8)) } },
-                    valueRange = 2f..8f,
-                    steps = 5,
-                    colors = SliderDefaults.colors(
-                        thumbColor = DreamColors.PeacockBlue,
-                        activeTrackColor = DreamColors.PeacockBlue
-                    )
+            }
+            Text(
+                text = "16–20 steps gives full smooth DSLR quality on Hexagon NPU (~20–35s).",
+                fontSize = 11.5.sp,
+                color = DreamColors.MutedInk
+            )
+
+            Spacer(Modifier.height(14.dp))
+
+            // Guidance Scale (CFG)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = "Guidance Scale (CFG)",
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 14.sp,
+                    color = DreamColors.DeepInk
                 )
+                Text(
+                    text = String.format("%.1f", s.cfgScale),
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp,
+                    color = DreamColors.RoyalIndigo
+                )
+            }
+            Slider(
+                value = s.cfgScale,
+                onValueChange = { v ->
+                    val snapped = (v * 2f).roundToInt() / 2f
+                    onUpdateSettings { it.copy(cfgScale = snapped.coerceIn(1.0f, 15.0f)) }
+                },
+                valueRange = 1.0f..15.0f,
+                colors = SliderDefaults.colors(
+                    thumbColor = DreamColors.RoyalIndigo,
+                    activeTrackColor = DreamColors.RoyalIndigo
+                )
+            )
+            Text(
+                text = "Recommended: 6.5–7.5 for DPM++ / Euler A (1.5–2.0 for LCM).",
+                fontSize = 11.5.sp,
+                color = DreamColors.MutedInk
+            )
 
-                Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(14.dp))
 
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = Color(0x99E0F2FE),
-                    border = BorderStroke(1.dp, Color(0x997DD3FC)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier.padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.CloudQueue,
-                            contentDescription = null,
-                            tint = DreamColors.CloudBlue,
-                            modifier = Modifier.size(22.dp)
+            // Scheduler
+            Text(
+                text = "Sampler / Scheduler",
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 14.sp,
+                color = DreamColors.DeepInk
+            )
+            Spacer(Modifier.height(6.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                SettingsStore.schedulerPresets.forEach { (id, label) ->
+                    FilterChip(
+                        selected = s.scheduler == id,
+                        onClick = { onUpdateSettings { it.copy(scheduler = id) } },
+                        label = { Text(label) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = DreamColors.SoftLavender,
+                            selectedLabelColor = DreamColors.RoyalIndigo
                         )
-                        Spacer(Modifier.width(10.dp))
-                        Column {
-                            Text(
-                                text = "1-Tap Cloudinary Backup Ready",
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = DreamColors.DeepInk
-                            )
-                            Text(
-                                text = "Folder: my-girls/offline-dream (online only when tapped)",
-                                fontSize = 11.5.sp,
-                                color = DreamColors.SlateInk
-                            )
-                        }
-                    }
+                    )
                 }
             }
 
             Spacer(Modifier.height(14.dp))
+
+            // Seed
+            OutlinedTextField(
+                value = s.seedText,
+                onValueChange = { v -> onUpdateSettings { it.copy(seedText = v) } },
+                label = { Text("Seed (-1 = Random)") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                shape = RoundedCornerShape(14.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = DreamColors.RoyalIndigo,
+                    unfocusedBorderColor = DreamColors.GlassBorder,
+                    focusedContainerColor = Color(0xAAFFFFFF),
+                    unfocusedContainerColor = Color(0x88FFFFFF)
+                ),
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Spacer(Modifier.height(12.dp))
+
+            // Negative prompt
+            OutlinedTextField(
+                value = s.negativePrompt,
+                onValueChange = { v -> onUpdateSettings { it.copy(negativePrompt = v) } },
+                label = { Text("Negative Prompt") },
+                minLines = 2,
+                maxLines = 4,
+                shape = RoundedCornerShape(14.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = DreamColors.RoyalIndigo,
+                    unfocusedBorderColor = DreamColors.GlassBorder,
+                    focusedContainerColor = Color(0xAAFFFFFF),
+                    unfocusedContainerColor = Color(0x88FFFFFF)
+                ),
+                modifier = Modifier.fillMaxWidth()
+            )
         }
+
+        // Card 3: Built-in Zero-MB Offline Prompt Helper
+        GlassCard(
+            cornerRadius = 22.dp,
+            contentPadding = PaddingValues(16.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.AutoFixHigh,
+                        contentDescription = null,
+                        tint = DreamColors.RoyalIndigo,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Column {
+                        Text(
+                            text = "Auto Prompt Enhancer",
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 14.5.sp,
+                            color = DreamColors.DeepInk
+                        )
+                        Text(
+                            text = "Built-in · 0 MB download · Offline DSLR detail boost",
+                            fontSize = 11.5.sp,
+                            color = DreamColors.SuccessTeal,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                }
+                Switch(
+                    checked = s.autoEnhancePrompt,
+                    onCheckedChange = { enabled ->
+                        onUpdateSettings { it.copy(autoEnhancePrompt = enabled) }
+                    },
+                    colors = SwitchDefaults.colors(checkedTrackColor = DreamColors.RoyalIndigo)
+                )
+            }
+        }
+
+        // Card 4: Live Engine Log & Diagnostics
+        GlassCard(
+            cornerRadius = 22.dp,
+            contentPadding = PaddingValues(16.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Filled.Terminal,
+                        contentDescription = null,
+                        tint = DreamColors.PeacockBlue,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = "Engine Log",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp,
+                        color = DreamColors.DeepInk
+                    )
+                }
+                OutlinedButton(
+                    onClick = {
+                        val txt = onGetEngineLog()
+                        clipboard.setText(AnnotatedString(txt))
+                        onToast("Engine log copied!")
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                    modifier = Modifier.testTag("copy_engine_log_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.ContentCopy,
+                        contentDescription = "Copy log",
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text("Copy Log", fontSize = 12.sp)
+                }
+            }
+            if (!ui.lastEngineError.isNullOrBlank()) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = "Last Error: ${ui.lastEngineError}",
+                    fontSize = 11.5.sp,
+                    color = DreamColors.DangerRed,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+            val snippet = ui.engineLogPreview.lines().takeLast(6).joinToString("\n")
+            if (snippet.isNotBlank()) {
+                Spacer(Modifier.height(8.dp))
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = Color(0xCC0F172A),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = snippet,
+                        fontSize = 10.5.sp,
+                        lineHeight = 14.sp,
+                        fontFamily = FontFamily.Monospace,
+                        color = Color(0xFFE2E8F0),
+                        modifier = Modifier.padding(10.dp)
+                    )
+                }
+            }
+        }
+
+        // Card 5: Cloud Upload Info & Open-Source Attribution
+        GlassCard(
+            cornerRadius = 22.dp,
+            contentPadding = PaddingValues(16.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Filled.CloudQueue,
+                    contentDescription = null,
+                    tint = DreamColors.CloudBlue,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = "Cloudinary · my-girls/offline-dream",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = DreamColors.DeepInk
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            HorizontalDivider(color = DreamColors.GlassBorder)
+            Spacer(Modifier.height(10.dp))
+            Row(verticalAlignment = Alignment.Top) {
+                Icon(
+                    imageVector = Icons.Filled.Info,
+                    contentDescription = null,
+                    tint = DreamColors.MutedInk,
+                    modifier = Modifier
+                        .size(16.dp)
+                        .padding(top = 2.dp)
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = "Dream Diffusion v2.0 · Offline inference core powered by open-source xororz/local-dream v2.8.1 (CC-BY-NC-4.0), Alibaba MNN & Qualcomm QNN Runtime (non-commercial personal use).",
+                    fontSize = 11.sp,
+                    lineHeight = 15.sp,
+                    color = DreamColors.MutedInk
+                )
+            }
+        }
+
+        Spacer(Modifier.height(24.dp))
     }
 }

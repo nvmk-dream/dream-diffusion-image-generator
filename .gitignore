@@ -13,3 +13,7 @@ captures/
 *.jks
 *.keystore
 !app/debug.keystore
+
+app/src/main/jniLibs/
+app/src/main/assets/qnnlibs/
+app/src/main/assets/licenses/

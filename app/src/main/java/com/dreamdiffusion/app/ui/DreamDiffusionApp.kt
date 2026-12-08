@@ -221,7 +221,10 @@ fun DreamDiffusionApp(viewModel: StudioViewModel) {
                         showBackButton = true,
                         onBack = { subScreen = SubScreen.NONE },
                         onOpenModels = { subScreen = SubScreen.MODELS },
-                        onUpdateSettings = { viewModel.updateSettings(it) }
+                        onUpdateSettings = { viewModel.updateSettings(it) },
+                        onCleanLegacyGguf = { viewModel.cleanLegacyGgufFiles() },
+                        onGetEngineLog = { viewModel.getFullEngineLog() },
+                        onToast = { showToast(it) }
                     )
 
                     SubScreen.NONE -> when (currentTab) {
@@ -272,7 +275,10 @@ fun DreamDiffusionApp(viewModel: StudioViewModel) {
                             showBackButton = false,
                             onBack = {},
                             onOpenModels = { subScreen = SubScreen.MODELS },
-                            onUpdateSettings = { viewModel.updateSettings(it) }
+                            onUpdateSettings = { viewModel.updateSettings(it) },
+                            onCleanLegacyGguf = { viewModel.cleanLegacyGgufFiles() },
+                            onGetEngineLog = { viewModel.getFullEngineLog() },
+                            onToast = { showToast(it) }
                         )
                     }
                 }

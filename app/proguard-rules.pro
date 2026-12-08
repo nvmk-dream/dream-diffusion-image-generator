@@ -1,2 +1,1 @@
--keep class com.dreamdiffusion.app.engine.NativeSdEngine { *; }
--keep interface com.dreamdiffusion.app.engine.SdProgressListener { *; }
+# No JNI native classes needed — LocalDreamEngine communicates via local loopback HTTP.

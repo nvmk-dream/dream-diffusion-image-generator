@@ -65,10 +65,10 @@ class DownloadForegroundService : Service() {
                             lastNotifyMs = now
                             val pct = (p.fraction * 100f).toInt().coerceIn(0, 100)
                             val speedMb = p.speedBytesPerSec / (1024.0 * 1024.0)
-                            val subtitle = if (p.isRetrying) {
-                                "Reconnecting… (${ModelCatalog.formatSize(p.downloadedBytes)} saved)"
-                            } else {
-                                "${ModelCatalog.formatSize(p.downloadedBytes)} / ${ModelCatalog.formatSize(p.totalBytes)} · ${String.format("%.1f", speedMb)} MB/s"
+                            val subtitle = when {
+                                p.stepLabel.startsWith("Extracting") -> p.stepLabel
+                                p.isRetrying -> "Reconnecting… (${ModelCatalog.formatSize(p.downloadedBytes)} saved)"
+                                else -> "${ModelCatalog.formatSize(p.downloadedBytes)} / ${ModelCatalog.formatSize(p.totalBytes)} · ${String.format("%.1f", speedMb)} MB/s"
                             }
                             updateNotification(
                                 buildNotification("Downloading ${p.modelName}", subtitle, pct, false)
