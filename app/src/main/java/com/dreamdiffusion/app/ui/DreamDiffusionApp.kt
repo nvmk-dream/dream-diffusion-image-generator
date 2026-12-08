@@ -253,6 +253,7 @@ fun DreamDiffusionApp(viewModel: StudioViewModel) {
                             onUpgradeFastPack = { triggerDownload(ui.activeModel) },
                             onOpenAdvancedSettings = { subScreen = SubScreen.ADVANCED_SETTINGS },
                             onOpenPromptEditor = { subScreen = SubScreen.PROMPT_EDITOR },
+                            onPromptChange = { viewModel.updatePrompt(it) },
                             onModeChange = { viewModel.setMode(it) },
                             onSourceImagePicked = { viewModel.setSourceImageUri(it) },
                             onStrengthChange = { v -> viewModel.updateSettings { it.copy(img2ImgStrength = v) } },

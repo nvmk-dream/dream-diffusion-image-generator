@@ -85,6 +85,7 @@ fun GenerateScreen(
     onUpgradeFastPack: () -> Unit,
     onOpenAdvancedSettings: () -> Unit,
     onOpenPromptEditor: () -> Unit,
+    onPromptChange: (String) -> Unit,
     onModeChange: (GenMode) -> Unit,
     onSourceImagePicked: (android.net.Uri?) -> Unit,
     onStrengthChange: (Float) -> Unit,
