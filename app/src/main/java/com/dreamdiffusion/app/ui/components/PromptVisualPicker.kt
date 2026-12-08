@@ -969,7 +969,7 @@ fun PromptVisualPickerCard(
     deleteGroupTarget?.let { sec ->
         AlertDialog(
             onDismissRequest = { deleteGroupTarget = null },
-            title = { Text("Delete "${sec.title}"?", fontWeight = FontWeight.Bold, fontSize = 17.sp) },
+            title = { Text("Delete '${sec.title}'?", fontWeight = FontWeight.Bold, fontSize = 17.sp) },
             text = {
                 Text("இந்த group மற்றும் அதனுள் சேர்த்த tags/photos அனைத்தும் நீக்கப்படும்.", fontSize = 13.sp)
             },
