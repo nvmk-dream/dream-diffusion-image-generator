@@ -18,11 +18,19 @@ import java.io.FileOutputStream
  *
  * Uses app-private filesDir so picked images stay available offline with zero storage permissions.
  */
+data class UserSectionDef(
+    val id: String,
+    val title: String,
+    val isPillMode: Boolean,
+    val multiSelect: Boolean
+)
+
 object CustomChipStore {
     private const val PREFS_NAME = "dream_custom_chips_v1"
     private const val KEY_CUSTOM_OPTIONS = "custom_options_json"
     private const val KEY_GROUP_OPTIONS = "group_options_json"
     private const val KEY_HIDDEN_IDS = "hidden_option_ids_json"
+    private const val KEY_USER_SECTIONS = "user_sections_json"
     private const val THUMBS_DIR = "custom_chip_thumbs"
     private const val MAX_DIM_PX = 360
 
@@ -212,6 +220,76 @@ object CustomChipStore {
         val updated = loadHiddenIds(context) - optionIds.toSet()
         saveHiddenIds(context, updated)
         return updated
+    }
+
+    // --- User-created top-level Sections / Groups ("+ Group" button) ---
+    fun loadUserSections(context: Context): List<UserSectionDef> {
+        val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_USER_SECTIONS, null) ?: return emptyList()
+        return try {
+            val arr = JSONArray(raw)
+            buildList {
+                for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    val id = o.optString("id").trim()
+                    val title = o.optString("title").trim()
+                    if (id.isNotEmpty() && title.isNotEmpty()) {
+                        add(
+                            UserSectionDef(
+                                id = id,
+                                title = title,
+                                isPillMode = o.optBoolean("isPillMode", false),
+                                multiSelect = o.optBoolean("multiSelect", false)
+                            )
+                        )
+                    }
+                }
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    private fun saveUserSections(context: Context, list: List<UserSectionDef>) {
+        val arr = JSONArray()
+        list.forEach { s ->
+            arr.put(
+                JSONObject()
+                    .put("id", s.id)
+                    .put("title", s.title)
+                    .put("isPillMode", s.isPillMode)
+                    .put("multiSelect", s.multiSelect)
+            )
+        }
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_USER_SECTIONS, arr.toString())
+            .apply()
+    }
+
+    fun addUserSection(
+        context: Context,
+        title: String,
+        isPillMode: Boolean,
+        multiSelect: Boolean
+    ): Pair<UserSectionDef, List<UserSectionDef>> {
+        val clean = title.trim()
+        val id = "usec_${System.currentTimeMillis()}"
+        val def = UserSectionDef(id = id, title = clean, isPillMode = isPillMode, multiSelect = multiSelect)
+        val updated = loadUserSections(context) + def
+        saveUserSections(context, updated)
+        return def to updated
+    }
+
+    fun deleteUserSection(context: Context, sectionId: String): Pair<List<UserSectionDef>, Map<String, List<PromptChipOption>>> {
+        val groupId = "ugrp_$sectionId"
+        val currentMap = loadAllGroupOptions(context).toMutableMap()
+        currentMap[groupId].orEmpty().forEach { opt -> removeCustomThumb(context, opt.id) }
+        currentMap.remove(groupId)
+        saveAllGroupOptions(context, currentMap)
+        val updatedSections = loadUserSections(context).filterNot { it.id == sectionId }
+        saveUserSections(context, updatedSections)
+        return updatedSections to currentMap
     }
 
     private fun parseOptionArray(raw: String): List<PromptChipOption> {

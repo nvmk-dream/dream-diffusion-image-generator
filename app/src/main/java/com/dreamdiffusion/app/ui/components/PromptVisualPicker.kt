@@ -106,6 +106,7 @@ fun PromptVisualPickerCard(
 
     var expanded by remember { mutableStateOf(true) }
     var customOptions by remember { mutableStateOf(CustomChipStore.loadCustomOptions(context)) }
+    var userSections by remember { mutableStateOf(CustomChipStore.loadUserSections(context)) }
     var groupAddedOptions by remember { mutableStateOf(CustomChipStore.loadAllGroupOptions(context)) }
     var hiddenIds by remember { mutableStateOf(CustomChipStore.loadHiddenIds(context)) }
     var customThumbs by remember { mutableStateOf(CustomChipStore.getAllCustomThumbPaths(context)) }
@@ -116,6 +117,8 @@ fun PromptVisualPickerCard(
     var infoDialogOption by remember { mutableStateOf<PromptChipOption?>(null) }
     var addTagTargetGroup by remember { mutableStateOf<Pair<String, String>?>(null) }
     var pendingPickOptionId by remember { mutableStateOf<String?>(null) }
+    var showAddGroupDialog by remember { mutableStateOf(false) }
+    var deleteGroupTarget by remember { mutableStateOf<PromptChipSection?>(null) }
 
     val thumbPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
@@ -131,7 +134,30 @@ fun PromptVisualPickerCard(
         }
     }
 
-    val allSections = remember(customOptions) {
+    val allSections = remember(customOptions, userSections) {
+        val mappedUserSections = userSections.map { def ->
+            val grpId = "ugrp_${def.id}"
+            PromptChipSection(
+                id = def.id,
+                code = "+",
+                title = def.title,
+                groups = listOf(
+                    PromptChipGroup(
+                        id = grpId,
+                        title = def.title,
+                        subtitle = if (def.isPillMode) {
+                            "${def.title} · Tap + Add New Tags"
+                        } else {
+                            "${def.title} · Long-press any card to add photo"
+                        },
+                        options = emptyList(),
+                        thumbnailAspectRatio = 0.85f,
+                        multiSelect = def.multiSelect,
+                        isPillMode = def.isPillMode
+                    )
+                )
+            )
+        }
         val customSection = PromptChipSection(
             id = CUSTOM_SECTION_ID,
             code = "★",
@@ -147,7 +173,7 @@ fun PromptVisualPickerCard(
                 )
             )
         )
-        PromptChipCatalog.sections + customSection
+        PromptChipCatalog.sections + mappedUserSections + customSection
     }
 
     var selectedSectionId by remember { mutableStateOf(allSections.first().id) }
@@ -159,6 +185,8 @@ fun PromptVisualPickerCard(
     val activeGroupId = selectedGroupBySection[activeSection.id] ?: activeSection.groups.first().id
     val activeGroup = activeSection.groups.firstOrNull { it.id == activeGroupId } ?: activeSection.groups.first()
     val isCustomSection = activeSection.id == CUSTOM_SECTION_ID
+    val isUserSection = remember(activeSection.id, userSections) { userSections.any { it.id == activeSection.id } }
+    val isSwatchGroup = activeGroup.options.firstOrNull()?.swatchColors != null
 
     val extraInActiveGroup = if (isCustomSection) emptyList() else groupAddedOptions[activeGroup.id].orEmpty()
     val visibleOptions = remember(activeGroup, extraInActiveGroup, hiddenIds) {
@@ -172,8 +200,16 @@ fun PromptVisualPickerCard(
         else extraInActiveGroup.map { it.id }.toSet()
     }
 
-    val activeBuiltInSelections = remember(currentPrompt, groupAddedOptions) {
-        PromptChipCatalog.allSelected(currentPrompt, groupAddedOptions)
+    val activeBuiltInSelections = remember(currentPrompt, groupAddedOptions, allSections) {
+        val base = PromptChipCatalog.allSelected(currentPrompt, groupAddedOptions)
+        val userPicked = allSections
+            .filter { sec -> userSections.any { it.id == sec.id } }
+            .flatMap { it.groups }
+            .flatMap { g ->
+                PromptChipCatalog.findAllSelected(currentPrompt, g, groupAddedOptions[g.id].orEmpty())
+                    .map { g to it }
+            }
+        base + userPicked
     }
     val activeCustomSelections = remember(currentPrompt, customOptions) {
         customOptions.filter { PromptChipCatalog.isTagSelected(currentPrompt, it) }
@@ -333,10 +369,15 @@ fun PromptVisualPickerCard(
 
             AnimatedVisibility(visible = expanded) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    // Section Tabs (A..Z + ★ Custom)
+                    // Section Tabs (A..Z + user groups + ★ Custom) + pinned "+ Group" button
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
                     LazyRow(
                         horizontalArrangement = Arrangement.spacedBy(7.dp),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.weight(1f)
                     ) {
                         items(allSections, key = { it.id }) { section ->
                             val isSelected = section.id == activeSection.id
@@ -391,6 +432,33 @@ fun PromptVisualPickerCard(
                                 }
                             }
                         }
+                    }
+                    Surface(
+                        onClick = { showAddGroupDialog = true },
+                        shape = RoundedCornerShape(12.dp),
+                        color = DreamColors.PeacockBlue.copy(alpha = 0.14f),
+                        border = BorderStroke(1.2.dp, DreamColors.PeacockBlue),
+                        modifier = Modifier.testTag("add_new_group_tab")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Add,
+                                contentDescription = "Add new group",
+                                tint = DreamColors.PeacockBlue,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Text(
+                                text = "Group",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = DreamColors.PeacockBlue
+                            )
+                        }
+                    }
                     }
 
                     // Sub-category pills
@@ -489,7 +557,6 @@ fun PromptVisualPickerCard(
                         }
                     }
 
-                    val isSwatchGroup = activeGroup.options.firstOrNull()?.swatchColors != null
 
                     if (visibleOptions.isEmpty()) {
                         Surface(
@@ -598,11 +665,13 @@ fun PromptVisualPickerCard(
                     GroupTagActionRow(
                         removeMode = removeMode,
                         hiddenCount = hiddenInActiveGroup.size,
+                        canDeleteGroup = isUserSection,
                         onAddTag = { addTagTargetGroup = activeGroup.id to activeGroup.title },
                         onToggleRemove = { removeMode = !removeMode },
                         onRestoreHidden = {
                             hiddenIds = CustomChipStore.restoreOptions(context, hiddenInActiveGroup)
-                        }
+                        },
+                        onDeleteGroup = { deleteGroupTarget = activeSection }
                     )
                 }
             }
@@ -775,6 +844,165 @@ fun PromptVisualPickerCard(
             }
         )
     }
+
+    // Create New Top-Level Group / Section Dialog
+    if (showAddGroupDialog) {
+        var groupName by remember { mutableStateOf("") }
+        var pillStyle by remember { mutableStateOf(false) }
+        var allowMulti by remember { mutableStateOf(false) }
+        AlertDialog(
+            onDismissRequest = { showAddGroupDialog = false },
+            title = { Text("Create New Group", fontWeight = FontWeight.Bold, fontSize = 17.sp) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedTextField(
+                        value = groupName,
+                        onValueChange = { groupName = it },
+                        label = { Text("Group Name (e.g. Footwear, Saree Color)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Card Style", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = DreamColors.DeepInk)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Surface(
+                                onClick = { pillStyle = false },
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (!pillStyle) DreamColors.RoyalIndigo else Color(0xFFF1F5F9),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(
+                                    "Photo Cards",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (!pillStyle) Color.White else DreamColors.DeepInk,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.padding(vertical = 8.dp)
+                                )
+                            }
+                            Surface(
+                                onClick = { pillStyle = true },
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (pillStyle) DreamColors.RoyalIndigo else Color(0xFFF1F5F9),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(
+                                    "Text Pills",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (pillStyle) Color.White else DreamColors.DeepInk,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.padding(vertical = 8.dp)
+                                )
+                            }
+                        }
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Selection Mode", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = DreamColors.DeepInk)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Surface(
+                                onClick = { allowMulti = false },
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (!allowMulti) DreamColors.PeacockBlue else Color(0xFFF1F5F9),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(
+                                    "Single Select",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (!allowMulti) Color.White else DreamColors.DeepInk,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.padding(vertical = 8.dp)
+                                )
+                            }
+                            Surface(
+                                onClick = { allowMulti = true },
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (allowMulti) DreamColors.PeacockBlue else Color(0xFFF1F5F9),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(
+                                    "Multi Select",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (allowMulti) Color.White else DreamColors.DeepInk,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.padding(vertical = 8.dp)
+                                )
+                            }
+                        }
+                    }
+                    Text(
+                        text = "உருவாக்கியதும் உள்ளே Add New Tags அழுத்தி tags & long-press செய்து photos சேர்க்கலாம்.",
+                        fontSize = 11.sp,
+                        color = DreamColors.MutedInk
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = groupName.trim().isNotEmpty(),
+                    onClick = {
+                        val (created, list) = CustomChipStore.addUserSection(
+                            context = context,
+                            title = groupName,
+                            isPillMode = pillStyle,
+                            multiSelect = allowMulti
+                        )
+                        userSections = list
+                        selectedSectionId = created.id
+                        removeMode = false
+                        showAddGroupDialog = false
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = DreamColors.RoyalIndigo)
+                ) {
+                    Text("Create")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAddGroupDialog = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    // Confirm Delete Custom Group Dialog
+    deleteGroupTarget?.let { sec ->
+        AlertDialog(
+            onDismissRequest = { deleteGroupTarget = null },
+            title = { Text("Delete "${sec.title}"?", fontWeight = FontWeight.Bold, fontSize = 17.sp) },
+            text = {
+                Text("இந்த group மற்றும் அதனுள் சேர்த்த tags/photos அனைத்தும் நீக்கப்படும்.", fontSize = 13.sp)
+            },
+            confirmButton = {
+                Button(
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626)),
+                    onClick = {
+                        val grpId = "ugrp_${sec.id}"
+                        var cleaned = currentPrompt
+                        groupAddedOptions[grpId].orEmpty().forEach { opt ->
+                            if (PromptChipCatalog.isTagSelected(cleaned, opt)) {
+                                cleaned = PromptChipCatalog.toggleMultiSelect(cleaned, opt)
+                            }
+                        }
+                        if (cleaned != currentPrompt) onPromptChange(cleaned)
+                        val (newSecs, newMap) = CustomChipStore.deleteUserSection(context, sec.id)
+                        userSections = newSecs
+                        groupAddedOptions = newMap
+                        customThumbs = CustomChipStore.getAllCustomThumbPaths(context)
+                        thumbVersion++
+                        selectedSectionId = PromptChipCatalog.sections.first().id
+                        removeMode = false
+                        deleteGroupTarget = null
+                    }
+                ) {
+                    Text("Delete")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteGroupTarget = null }) { Text("Cancel") }
+            }
+        )
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -782,9 +1010,11 @@ fun PromptVisualPickerCard(
 private fun GroupTagActionRow(
     removeMode: Boolean,
     hiddenCount: Int,
+    canDeleteGroup: Boolean,
     onAddTag: () -> Unit,
     onToggleRemove: () -> Unit,
-    onRestoreHidden: () -> Unit
+    onRestoreHidden: () -> Unit,
+    onDeleteGroup: () -> Unit
 ) {
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -851,6 +1081,25 @@ private fun GroupTagActionRow(
                 ) {
                     Icon(Icons.Filled.RestartAlt, contentDescription = null, tint = DreamColors.PeacockBlue, modifier = Modifier.size(14.dp))
                     Text("Restore ($hiddenCount)", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = DreamColors.PeacockBlue)
+                }
+            }
+        }
+
+        if (canDeleteGroup) {
+            Surface(
+                onClick = onDeleteGroup,
+                shape = RoundedCornerShape(20.dp),
+                color = Color(0x1ADC2626),
+                border = BorderStroke(1.dp, Color(0x66DC2626)),
+                modifier = Modifier.testTag("delete_group_button")
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Icon(Icons.Filled.DeleteOutline, contentDescription = null, tint = Color(0xFFDC2626), modifier = Modifier.size(14.dp))
+                    Text("Delete Group", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFDC2626))
                 }
             }
         }
