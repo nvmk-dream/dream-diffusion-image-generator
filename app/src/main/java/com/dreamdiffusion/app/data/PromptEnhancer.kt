@@ -2,14 +2,12 @@ package com.dreamdiffusion.app.data
 
 object PromptEnhancer {
     private val samplePrompts = listOf(
-        "photorealistic DSLR portrait, natural skin texture, cinematic soft bokeh lighting, 85mm lens, portrait of a 28-year-old Tamil South Indian woman, luminous olive brown skin, warm brown eyes, wavy dark hair, gentle smile, silk saree in peacock blue and gold",
-        "cinematic golden hour portrait of a graceful Indian woman by a sunlit temple veranda, jasmine flowers in hair, warm rim light, shallow depth of field, 85mm f/1.4, ultra-detailed film grain",
-        "editorial fashion photograph, modern South Indian model in emerald green gown, soft studio key lighting, crisp catchlights in eyes, luxury magazine cover aesthetic, sharp focus",
-        "serene misty morning over Kerala backwaters with a wooden houseboat, golden sunrise reflections on calm water, lush coconut palms, National Geographic landscape photography, 35mm lens",
-        "cozy rainy Chennai cafe window at dusk, warm amber fairy lights, steaming filter coffee brass davara tumbler, soft bokeh droplets on glass, photorealistic mood shot",
-        "cute golden retriever puppy sitting in a sunlit wildflower meadow, soft pastel bokeh background, crisp fur detail, warm morning light, DSLR 85mm photograph",
-        "dreamy royal peacock with iridescent turquoise and gold feathers unfolding in a sunlit palace courtyard, baroque filigree shadows, ultra sharp wildlife photography",
-        "futuristic neo-tokyo night street after rain, glowing cyan and gold neon reflections on wet asphalt, cinematic blade runner color grading, 24mm wide angle"
+        "RAW candid photograph of a 28-year-old Tamil South Indian woman standing outdoors in soft morning daylight, wearing a teal cotton silk saree, natural olive brown skin with visible pores, subtle smile, fine stray dark hair strands, shot on Sony A7IV 50mm f/1.8, unedited real photo, slight film grain, Kodak Portra 400",
+        "unedited candid portrait photograph of a graceful Indian woman near a stone temple veranda in natural shade, jasmine flowers tucked in hair, authentic skin texture, natural lighting, shot on Canon EOS R5 85mm f/2, true-to-life colors, sharp eyes, natural depth of field",
+        "natural street fashion photograph, young South Indian woman in an emerald green kurta walking outside a sunlit balcony, realistic fabric folds, natural shadows, shot on Nikon Z6 50mm lens, authentic skin tone, documentary photography style",
+        "candid morning photograph of Kerala backwaters with a traditional wooden houseboat, soft overcast daylight, realistic water ripples, coconut palms, shot on Fujifilm X-T5 35mm lens, unedited travel photo, natural colors",
+        "real documentary photograph of a rainy Chennai cafe table by the window, brass filter coffee davara tumbler with steam, raindrops on glass, natural moody daylight, shot on Leica Q2 28mm, subtle film grain",
+        "natural daylight photograph of a golden retriever puppy sitting in green grass, crisp realistic fur strands, candid moment, shot on Sony A7III 85mm f/2.0, soft natural background blur, true colors"
     )
 
     private var lastIndex = -1
@@ -21,21 +19,25 @@ object PromptEnhancer {
     }
 
     /**
-     * Zero-MB instant offline prompt expander — turns a short idea into a rich DSLR prompt
-     * without requiring a 1 GB LLM download.
+     * Zero-MB instant offline RAW camera prompt expander — avoids painterly buzzwords
+     * like "masterpiece" or "cinematic" so SD 1.5 renders genuine photographic textures.
      */
     fun enhance(raw: String): String {
         val clean = raw.trim()
         if (clean.isEmpty()) return randomPrompt()
         val lower = clean.lowercase()
-        val hasPhotoCue = listOf("photoreal", "dslr", "85mm", "cinematic", "anime", "illustration", "painting").any { it in lower }
-        if (hasPhotoCue && clean.length > 110) return clean
+        val hasCameraCue = listOf("raw candid", "sony a7", "canon eos", "kodak portra", "unedited", "anime", "illustration", "painting").any { it in lower }
+        if (hasCameraCue && clean.length > 120) return clean
 
-        val isPortrait = listOf("woman", "girl", "man", "boy", "portrait", "face", "lady", "tamil", "indian", "saree", "smile", "bride", "model").any { it in lower }
+        val isPortrait = listOf(
+            "woman", "girl", "man", "boy", "portrait", "face", "lady",
+            "tamil", "indian", "saree", "smile", "bride", "model", "selfie", "person"
+        ).any { it in lower }
+
         return if (isPortrait) {
-            "photorealistic DSLR portrait, natural skin texture, warm soft bokeh lighting, 85mm f/1.4 lens, sharp catchlights in eyes, $clean, ultra detailed, authentic film tones, masterpiece"
+            "RAW candid photograph, $clean, visible skin pores, natural skin texture, fine stray hairs, soft natural daylight, shot on Sony A7IV 50mm f/1.8, unedited real photo, true-to-life colors, slight Kodak Portra 400 film grain"
         } else {
-            "photorealistic high-resolution photograph, cinematic golden lighting, rich textures, sharp focus, balanced composition, $clean, 35mm lens, crisp detail, stunning atmosphere"
+            "RAW unedited photograph, $clean, natural daylight, authentic textures, realistic shadows, sharp lens focus, shot on Canon EOS R5 35mm f/2.8, true-to-life colors, subtle natural film grain"
         }
     }
 }

@@ -15,9 +15,9 @@ data class SdModelSpec(
     val zipFileName: String,
     val downloadUrl: String,
     val isNpu: Boolean,
-    val defaultSteps: Int = 20,
-    val defaultCfg: Float = 7.0f,
-    val defaultScheduler: String = "dpm_karras",
+    val defaultSteps: Int = 22,
+    val defaultCfg: Float = 5.0f,
+    val defaultScheduler: String = "dpm_sde_karras",
     @DrawableRes val thumbRes: Int = R.drawable.thumb_realistic_sd15,
     val isCustom: Boolean = false
 ) {
@@ -26,6 +26,8 @@ data class SdModelSpec(
 }
 
 object ModelCatalog {
+    const val ID_REALISIAN_V6_NPU = "realisian_v6_npu"
+    const val ID_RV_HYPER_NPU = "realistic_vision_hyper_npu"
     const val ID_ABS_REALITY_NPU = "abs_reality_npu"
     const val ID_MAJICMIX_NPU = "majicmix_v7_npu"
     const val ID_CHILLOUT_NPU = "chilloutmix_npu"
@@ -44,6 +46,34 @@ object ModelCatalog {
         val npuBadge = "NPU ($suffix)"
         listOf(
             SdModelSpec(
+                id = ID_RV_HYPER_NPU,
+                name = "RealisticVision Hyper NPU",
+                subtitle = "⚡ $npuBadge · Raw DSLR photo (~22s · 10 steps)",
+                sizeLabel = "959 MB",
+                expectedTotalBytes = 1_005_957_458L,
+                zipFileName = "RealisticVisionHyper_qnn2.28_$suffix.zip",
+                downloadUrl = "$HF_QNN/RealisticVisionHyper_qnn2.28_$suffix.zip",
+                isNpu = true,
+                defaultSteps = 10,
+                defaultCfg = 2.0f,
+                defaultScheduler = "dpm_sde_karras",
+                thumbRes = R.drawable.thumb_realistic_sd15
+            ),
+            SdModelSpec(
+                id = ID_REALISIAN_V6_NPU,
+                name = "Realisian V6 NPU",
+                subtitle = "⚡ $npuBadge · True candid camera · zero painting",
+                sizeLabel = "1.09 GB",
+                expectedTotalBytes = 1_166_389_677L,
+                zipFileName = "RealisianV6_qnn2.28_$suffix.zip",
+                downloadUrl = "$HF_QNN/RealisianV6_qnn2.28_$suffix.zip",
+                isNpu = true,
+                defaultSteps = 22,
+                defaultCfg = 5.0f,
+                defaultScheduler = "dpm_sde_karras",
+                thumbRes = R.drawable.thumb_realistic_sd15
+            ),
+            SdModelSpec(
                 id = ID_ABS_REALITY_NPU,
                 name = "AbsoluteReality NPU",
                 subtitle = "⚡ $npuBadge · DSLR photoreal (~25s)",
@@ -53,8 +83,8 @@ object ModelCatalog {
                 downloadUrl = "$HF_QNN/AbsoluteReality_qnn2.28_$suffix.zip",
                 isNpu = true,
                 defaultSteps = 20,
-                defaultCfg = 7.0f,
-                defaultScheduler = "dpm_karras",
+                defaultCfg = 5.0f,
+                defaultScheduler = "dpm_sde_karras",
                 thumbRes = R.drawable.thumb_realistic_sd15
             ),
             SdModelSpec(
@@ -67,8 +97,8 @@ object ModelCatalog {
                 downloadUrl = "$HF_QNN/MajicmixRealisticV7_qnn2.28_$suffix.zip",
                 isNpu = true,
                 defaultSteps = 20,
-                defaultCfg = 7.0f,
-                defaultScheduler = "dpm_karras",
+                defaultCfg = 5.0f,
+                defaultScheduler = "dpm_sde_karras",
                 thumbRes = R.drawable.thumb_realistic_sd15
             ),
             SdModelSpec(
@@ -81,8 +111,8 @@ object ModelCatalog {
                 downloadUrl = "$HF_QNN/ChilloutMix_qnn2.28_$suffix.zip",
                 isNpu = true,
                 defaultSteps = 20,
-                defaultCfg = 7.0f,
-                defaultScheduler = "dpm_karras",
+                defaultCfg = 5.0f,
+                defaultScheduler = "dpm_sde_karras",
                 thumbRes = R.drawable.thumb_sdxl_lightning
             ),
             SdModelSpec(
@@ -95,8 +125,8 @@ object ModelCatalog {
                 downloadUrl = "$HF_QNN/DreamShaperV8_qnn2.28_$suffix.zip",
                 isNpu = true,
                 defaultSteps = 20,
-                defaultCfg = 7.0f,
-                defaultScheduler = "dpm_karras",
+                defaultCfg = 5.0f,
+                defaultScheduler = "dpm_sde_karras",
                 thumbRes = R.drawable.thumb_sdxl_lightning
             ),
             SdModelSpec(
@@ -109,8 +139,8 @@ object ModelCatalog {
                 downloadUrl = "$HF_MNN/AbsoluteReality.zip",
                 isNpu = false,
                 defaultSteps = 16,
-                defaultCfg = 7.0f,
-                defaultScheduler = "dpm_karras",
+                defaultCfg = 5.0f,
+                defaultScheduler = "dpm_sde_karras",
                 thumbRes = R.drawable.thumb_realistic_sd15
             ),
             SdModelSpec(
@@ -123,8 +153,8 @@ object ModelCatalog {
                 downloadUrl = "$HF_MNN/ChilloutMix.zip",
                 isNpu = false,
                 defaultSteps = 16,
-                defaultCfg = 7.0f,
-                defaultScheduler = "dpm_karras",
+                defaultCfg = 5.0f,
+                defaultScheduler = "dpm_sde_karras",
                 thumbRes = R.drawable.thumb_sdxl_lightning
             )
         )
