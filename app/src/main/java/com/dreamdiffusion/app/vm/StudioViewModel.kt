@@ -18,6 +18,7 @@ import com.dreamdiffusion.app.data.PromptEnhancer
 import com.dreamdiffusion.app.data.SdModelSpec
 import com.dreamdiffusion.app.data.SettingsStore
 import com.dreamdiffusion.app.data.StudioSettings
+import com.dreamdiffusion.app.data.TamilPromptTranslator
 import com.dreamdiffusion.app.engine.LocalDreamEngine
 import com.dreamdiffusion.app.engine.SdProgressListener
 import kotlinx.coroutines.Dispatchers
@@ -53,6 +54,10 @@ data class StudioUiState(
     val lastEngineError: String? = null,
     val settings: StudioSettings = StudioSettings(),
     val prompt: String = "",
+    val lastTranslatedPrompt: String? = null,
+    val isTamilPackReady: Boolean = false,
+    val isTamilPackDownloading: Boolean = false,
+    val isTranslatingPrompt: Boolean = false,
     val mode: GenMode = GenMode.TXT2IMG,
     val sourceImageUri: Uri? = null,
     val loadedModelId: String? = null,
@@ -106,6 +111,10 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }
 
         refreshModels(preloadActive = true)
+        viewModelScope.launch(Dispatchers.IO) {
+            val taReady = TamilPromptTranslator.isModelDownloaded()
+            _ui.update { it.copy(isTamilPackReady = taReady) }
+        }
 
         viewModelScope.launch {
             ModelDownloader.state.collect { ds ->
@@ -123,6 +132,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     override fun onCleared() {
         LocalDreamEngine.unload()
+        TamilPromptTranslator.close()
         super.onCleared()
     }
 
@@ -321,17 +331,102 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun updatePrompt(value: String) {
-        _ui.update { it.copy(prompt = value) }
+        _ui.update {
+            it.copy(
+                prompt = value,
+                lastTranslatedPrompt = if (value.isBlank()) null else it.lastTranslatedPrompt
+            )
+        }
     }
 
     fun applyRandomPrompt() {
-        _ui.update { it.copy(prompt = PromptEnhancer.randomPrompt()) }
+        _ui.update { it.copy(prompt = PromptEnhancer.randomPrompt(), lastTranslatedPrompt = null) }
+    }
+
+    fun translatePromptNow() {
+        val current = _ui.value.prompt.trim()
+        if (current.isEmpty()) {
+            _toast.tryEmit("Type a Tamil prompt first")
+            return
+        }
+        if (!TamilPromptTranslator.containsTamil(current)) {
+            _toast.tryEmit("Prompt is already in English")
+            return
+        }
+        if (_ui.value.isTranslatingPrompt) return
+        viewModelScope.launch(Dispatchers.IO) {
+            _ui.update { it.copy(isTranslatingPrompt = true) }
+            try {
+                val en = TamilPromptTranslator.translateToEnglish(current) { st ->
+                    _toast.tryEmit(st)
+                }
+                _ui.update {
+                    it.copy(
+                        prompt = en,
+                        lastTranslatedPrompt = en,
+                        isTamilPackReady = true
+                    )
+                }
+                _toast.tryEmit("Translated to English!")
+            } catch (t: Throwable) {
+                _toast.tryEmit("Connect internet once to download offline Tamil pack (~30 MB)")
+            } finally {
+                _ui.update { it.copy(isTranslatingPrompt = false) }
+            }
+        }
+    }
+
+    fun downloadTamilPack() {
+        if (_ui.value.isTamilPackDownloading) return
+        viewModelScope.launch(Dispatchers.IO) {
+            _ui.update { it.copy(isTamilPackDownloading = true) }
+            try {
+                TamilPromptTranslator.downloadModelIfNeeded()
+                _ui.update { it.copy(isTamilPackReady = true) }
+                _toast.tryEmit("Offline Tamil → English pack ready (~30 MB)!")
+            } catch (_: Throwable) {
+                _toast.tryEmit("Download failed — check internet connection")
+            } finally {
+                _ui.update { it.copy(isTamilPackDownloading = false) }
+            }
+        }
+    }
+
+    fun deleteTamilPack() {
+        viewModelScope.launch(Dispatchers.IO) {
+            TamilPromptTranslator.deleteModel()
+            _ui.update { it.copy(isTamilPackReady = false) }
+            _toast.tryEmit("Removed offline Tamil pack")
+        }
     }
 
     fun enhancePromptNow() {
         val current = _ui.value.prompt.trim()
         if (current.isEmpty()) {
             _toast.tryEmit("Type a short idea first, then tap ✨")
+            return
+        }
+        if (TamilPromptTranslator.containsTamil(current)) {
+            viewModelScope.launch(Dispatchers.IO) {
+                _ui.update { it.copy(isTranslatingPrompt = true) }
+                try {
+                    val en = TamilPromptTranslator.translateToEnglish(current) { st ->
+                        _toast.tryEmit(st)
+                    }
+                    _ui.update {
+                        it.copy(
+                            prompt = PromptEnhancer.enhance(en),
+                            lastTranslatedPrompt = en,
+                            isTamilPackReady = true
+                        )
+                    }
+                    _toast.tryEmit("Translated & enhanced offline!")
+                } catch (_: Throwable) {
+                    _toast.tryEmit("Connect internet once to download offline Tamil pack (~30 MB)")
+                } finally {
+                    _ui.update { it.copy(isTranslatingPrompt = false) }
+                }
+            }
             return
         }
         _ui.update { it.copy(prompt = PromptEnhancer.enhance(current)) }
@@ -387,11 +482,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             return
         }
 
-        val finalPrompt = if (cur.settings.autoEnhancePrompt) {
-            PromptEnhancer.enhance(rawPrompt)
-        } else {
-            rawPrompt
-        }
+        val hasTamil = TamilPromptTranslator.containsTamil(rawPrompt)
 
         activeGenJob?.cancel()
         timerJob?.cancel()
@@ -405,7 +496,9 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 elapsedSec = 0,
                 stepCompleted = 0,
                 stepTotal = cur.settings.steps,
-                statusLabel = if (cur.loadedModelId == spec.id) {
+                statusLabel = if (hasTamil) {
+                    "Translating Tamil → English…"
+                } else if (cur.loadedModelId == spec.id) {
                     "Encoding prompt…"
                 } else if (spec.isNpu) {
                     "Starting Hexagon NPU…"
@@ -448,6 +541,32 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 if (cur.mode == GenMode.IMG2IMG && cur.sourceImageUri != null) {
                     initBmp = decodeBitmapFromUri(cur.sourceImageUri)
                         ?: throw IllegalStateException("Could not read selected source photo")
+                }
+
+                val englishPrompt = if (hasTamil) {
+                    try {
+                        val translated = TamilPromptTranslator.translateToEnglish(rawPrompt) { st ->
+                            _ui.update { it.copy(statusLabel = st) }
+                        }
+                        _ui.update {
+                            it.copy(
+                                lastTranslatedPrompt = translated,
+                                isTamilPackReady = true,
+                                statusLabel = if (cur.loadedModelId == spec.id) "Encoding prompt…" else if (spec.isNpu) "Starting Hexagon NPU…" else "Starting MNN CPU…"
+                            )
+                        }
+                        translated
+                    } catch (_: Throwable) {
+                        throw IllegalStateException("Connect internet once to download offline Tamil pack (~30 MB)")
+                    }
+                } else {
+                    _ui.update { it.copy(lastTranslatedPrompt = null) }
+                    rawPrompt
+                }
+                val finalPrompt = if (cur.settings.autoEnhancePrompt) {
+                    PromptEnhancer.enhance(englishPrompt)
+                } else {
+                    englishPrompt
                 }
 
                 val actualSeed = if (cur.settings.parsedSeed < 0L) {

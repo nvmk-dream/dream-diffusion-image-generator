@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Terminal
+import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
@@ -74,6 +75,8 @@ fun SettingsScreen(
     onOpenModels: () -> Unit,
     onUpdateSettings: ((StudioSettings) -> StudioSettings) -> Unit,
     onCleanLegacyGguf: () -> Unit = {},
+    onDownloadTamilPack: () -> Unit = {},
+    onDeleteTamilPack: () -> Unit = {},
     onGetEngineLog: () -> String = { ui.engineLogPreview },
     onToast: (String) -> Unit = {}
 ) {
@@ -519,6 +522,63 @@ fun SettingsScreen(
                     },
                     colors = SwitchDefaults.colors(checkedTrackColor = DreamColors.RoyalIndigo)
                 )
+            }
+            Spacer(Modifier.height(12.dp))
+            HorizontalDivider(color = DreamColors.GlassBorder)
+            Spacer(Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Translate,
+                        contentDescription = null,
+                        tint = DreamColors.PeacockBlue,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Column {
+                        Text(
+                            text = "Offline தமிழ் → English",
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 14.5.sp,
+                            color = DreamColors.DeepInk
+                        )
+                        Text(
+                            text = when {
+                                ui.isTamilPackDownloading -> "Downloading ~30 MB pack…"
+                                ui.isTamilPackReady -> "✓ Ready · 100% offline auto-translate"
+                                else -> "~30 MB one-time ML Kit download"
+                            },
+                            fontSize = 11.5.sp,
+                            color = if (ui.isTamilPackReady) DreamColors.SuccessTeal else DreamColors.MutedInk,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                }
+                OutlinedButton(
+                    onClick = {
+                        if (ui.isTamilPackReady) onDeleteTamilPack() else onDownloadTamilPack()
+                    },
+                    enabled = !ui.isTamilPackDownloading,
+                    shape = RoundedCornerShape(12.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                    modifier = Modifier.testTag("tamil_pack_button")
+                ) {
+                    Text(
+                        text = when {
+                            ui.isTamilPackDownloading -> "…"
+                            ui.isTamilPackReady -> "Remove"
+                            else -> "Download"
+                        },
+                        fontSize = 12.sp
+                    )
+                }
             }
         }
 

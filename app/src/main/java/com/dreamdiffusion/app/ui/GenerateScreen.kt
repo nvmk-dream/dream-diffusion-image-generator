@@ -88,6 +88,7 @@ fun GenerateScreen(
     onPromptChange: (String) -> Unit,
     onRandomPrompt: () -> Unit,
     onEnhancePrompt: () -> Unit,
+    onTranslatePrompt: () -> Unit = {},
     onModeChange: (GenMode) -> Unit,
     onSourceImagePicked: (android.net.Uri?) -> Unit,
     onStrengthChange: (Float) -> Unit,
@@ -491,7 +492,7 @@ fun GenerateScreen(
                 onValueChange = onPromptChange,
                 placeholder = {
                     Text(
-                        "photorealistic DSLR portrait, natural skin texture, soft golden bokeh…",
+                        "Type in English or தமிழ் (auto-translates offline)…",
                         color = DreamColors.MutedInk.copy(alpha = 0.78f),
                         fontSize = 14.sp
                     )
@@ -512,6 +513,55 @@ fun GenerateScreen(
                     .heightIn(min = 126.dp)
                     .testTag("prompt_input")
             )
+
+            val promptHasTamil = TamilPromptTranslator.containsTamil(ui.prompt)
+            if (promptHasTamil || !ui.lastTranslatedPrompt.isNullOrBlank()) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color(0xCCEEF2FF),
+                    border = BorderStroke(1.dp, DreamColors.RoyalIndigo.copy(alpha = 0.35f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = if (promptHasTamil) {
+                                if (ui.isTamilPackReady) "தமிழ் → EN · Auto-translates offline"
+                                else "தமிழ் detected · Downloads ~30 MB offline pack once"
+                            } else {
+                                "EN: ${ui.lastTranslatedPrompt.orEmpty()}"
+                            },
+                            fontSize = 11.5.sp,
+                            color = DreamColors.DeepInk,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (promptHasTamil) {
+                            Spacer(Modifier.width(8.dp))
+                            Surface(
+                                onClick = onTranslatePrompt,
+                                shape = RoundedCornerShape(8.dp),
+                                color = DreamColors.RoyalIndigo,
+                                modifier = Modifier.testTag("translate_tamil_button")
+                            ) {
+                                Text(
+                                    text = if (ui.isTranslatingPrompt) "…" else "Translate",
+                                    color = Color.White,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
 
             // Quick settings summary pill row
             Row(

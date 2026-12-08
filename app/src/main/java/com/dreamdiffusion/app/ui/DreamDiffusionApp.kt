@@ -223,6 +223,8 @@ fun DreamDiffusionApp(viewModel: StudioViewModel) {
                         onOpenModels = { subScreen = SubScreen.MODELS },
                         onUpdateSettings = { viewModel.updateSettings(it) },
                         onCleanLegacyGguf = { viewModel.cleanLegacyGgufFiles() },
+                        onDownloadTamilPack = { viewModel.downloadTamilPack() },
+                        onDeleteTamilPack = { viewModel.deleteTamilPack() },
                         onGetEngineLog = { viewModel.getFullEngineLog() },
                         onToast = { showToast(it) }
                     )
@@ -236,6 +238,7 @@ fun DreamDiffusionApp(viewModel: StudioViewModel) {
                             onPromptChange = { viewModel.updatePrompt(it) },
                             onRandomPrompt = { viewModel.applyRandomPrompt() },
                             onEnhancePrompt = { viewModel.enhancePromptNow() },
+                            onTranslatePrompt = { viewModel.translatePromptNow() },
                             onModeChange = { viewModel.setMode(it) },
                             onSourceImagePicked = { viewModel.setSourceImageUri(it) },
                             onStrengthChange = { v -> viewModel.updateSettings { it.copy(img2ImgStrength = v) } },
@@ -277,6 +280,10 @@ fun DreamDiffusionApp(viewModel: StudioViewModel) {
                             onOpenModels = { subScreen = SubScreen.MODELS },
                             onUpdateSettings = { viewModel.updateSettings(it) },
                             onCleanLegacyGguf = { viewModel.cleanLegacyGgufFiles() },
+                            onDownloadTamilPack = { viewModel.downloadTamilPack() },
+                            onDeleteTamilPack = { viewModel.deleteTamilPack() },
+                        onDownloadTamilPack = { viewModel.downloadTamilPack() },
+                        onDeleteTamilPack = { viewModel.deleteTamilPack() },
                             onGetEngineLog = { viewModel.getFullEngineLog() },
                             onToast = { showToast(it) }
                         )
