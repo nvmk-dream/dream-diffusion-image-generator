@@ -55,7 +55,8 @@ private enum class BottomTab {
 private enum class SubScreen {
     NONE,
     MODELS,
-    ADVANCED_SETTINGS
+    ADVANCED_SETTINGS,
+    PROMPT_EDITOR
 }
 
 @Composable
@@ -229,16 +230,29 @@ fun DreamDiffusionApp(viewModel: StudioViewModel) {
                         onToast = { showToast(it) }
                     )
 
+                    SubScreen.PROMPT_EDITOR -> PromptEditorScreen(
+                        ui = ui,
+                        onBack = { subScreen = SubScreen.NONE },
+                        onPromptChange = { viewModel.updatePrompt(it) },
+                        onNegativePromptChange = { neg ->
+                            viewModel.updateSettings { it.copy(negativePrompt = neg) }
+                        },
+                        onRandomPrompt = { viewModel.applyRandomPrompt() },
+                        onEnhancePrompt = { viewModel.enhancePromptNow() },
+                        onTranslatePrompt = { viewModel.translatePromptNow() },
+                        onSaveAndGenerate = {
+                            subScreen = SubScreen.NONE
+                            viewModel.generate(onNeedModelDownload = { subScreen = SubScreen.MODELS })
+                        }
+                    )
+
                     SubScreen.NONE -> when (currentTab) {
                         BottomTab.GENERATE -> GenerateScreen(
                             ui = ui,
                             onOpenModels = { subScreen = SubScreen.MODELS },
                             onUpgradeFastPack = { triggerDownload(ui.activeModel) },
                             onOpenAdvancedSettings = { subScreen = SubScreen.ADVANCED_SETTINGS },
-                            onPromptChange = { viewModel.updatePrompt(it) },
-                            onRandomPrompt = { viewModel.applyRandomPrompt() },
-                            onEnhancePrompt = { viewModel.enhancePromptNow() },
-                            onTranslatePrompt = { viewModel.translatePromptNow() },
+                            onOpenPromptEditor = { subScreen = SubScreen.PROMPT_EDITOR },
                             onModeChange = { viewModel.setMode(it) },
                             onSourceImagePicked = { viewModel.setSourceImageUri(it) },
                             onStrengthChange = { v -> viewModel.updateSettings { it.copy(img2ImgStrength = v) } },

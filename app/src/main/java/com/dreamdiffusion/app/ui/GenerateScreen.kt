@@ -28,9 +28,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.AddPhotoAlternate
-import androidx.compose.material.icons.filled.AutoFixHigh
-import androidx.compose.material.icons.filled.Casino
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudDone
@@ -45,8 +45,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
@@ -86,10 +84,7 @@ fun GenerateScreen(
     onOpenModels: () -> Unit,
     onUpgradeFastPack: () -> Unit,
     onOpenAdvancedSettings: () -> Unit,
-    onPromptChange: (String) -> Unit,
-    onRandomPrompt: () -> Unit,
-    onEnhancePrompt: () -> Unit,
-    onTranslatePrompt: () -> Unit = {},
+    onOpenPromptEditor: () -> Unit,
     onModeChange: (GenMode) -> Unit,
     onSourceImagePicked: (android.net.Uri?) -> Unit,
     onStrengthChange: (Float) -> Unit,
@@ -424,143 +419,116 @@ fun GenerateScreen(
             }
         }
 
-        // Prompt Section (Mindix layout + Enhance + Random Dice)
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = "Prompt",
-                    fontSize = 15.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = DreamColors.DeepInk
-                )
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Surface(
-                        onClick = onEnhancePrompt,
-                        shape = RoundedCornerShape(12.dp),
-                        color = DreamColors.GlassSurfaceStrong,
-                        border = BorderStroke(1.dp, DreamColors.SoftGoldBorder),
-                        modifier = Modifier.testTag("enhance_prompt_button")
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.AutoFixHigh,
-                                contentDescription = "Enhance prompt offline",
-                                tint = DreamColors.RoyalGold,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(Modifier.width(4.dp))
-                            Text(
-                                text = "Enhance",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = DreamColors.DeepInk
-                            )
-                        }
-                    }
-                    Surface(
-                        onClick = onRandomPrompt,
-                        shape = RoundedCornerShape(12.dp),
-                        color = DreamColors.GlassSurfaceStrong,
-                        border = BorderStroke(1.dp, DreamColors.GlassBorder),
-                        modifier = Modifier
-                            .size(36.dp)
-                            .testTag("random_prompt_button")
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Filled.Casino,
-                                contentDescription = "Random prompt",
-                                tint = DreamColors.DeepInk,
-                                modifier = Modifier.size(21.dp)
-                            )
-                        }
-                    }
-                }
-            }
+        // Prompt Button (opens dedicated Positive & Negative Prompt Studio page)
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val promptHasTamil = TamilPromptTranslator.containsTamil(ui.prompt)
+            val hasPositive = ui.prompt.isNotBlank()
+            val hasNegative = ui.settings.negativePrompt.isNotBlank()
 
-            OutlinedTextField(
-                value = ui.prompt,
-                onValueChange = onPromptChange,
-                placeholder = {
-                    Text(
-                        "Type in English or தமிழ் (auto-translates offline)…",
-                        color = DreamColors.MutedInk.copy(alpha = 0.78f),
-                        fontSize = 14.sp
-                    )
-                },
-                minLines = 4,
-                maxLines = 7,
+            Surface(
+                onClick = onOpenPromptEditor,
                 shape = RoundedCornerShape(18.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = Color(0xE0FFFFFF),
-                    unfocusedContainerColor = Color(0xCCFFFFFF),
-                    focusedBorderColor = DreamColors.RoyalIndigo,
-                    unfocusedBorderColor = Color(0xB39BC4D4),
-                    focusedTextColor = DreamColors.DeepInk,
-                    unfocusedTextColor = DreamColors.DeepInk
+                color = DreamColors.GlassSurfaceStrong,
+                border = BorderStroke(
+                    width = 1.2.dp,
+                    color = if (hasPositive) DreamColors.RoyalIndigo.copy(alpha = 0.45f) else DreamColors.SoftGoldBorder
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 126.dp)
-                    .testTag("prompt_input")
-            )
-
-            val promptHasTamil = TamilPromptTranslator.containsTamil(ui.prompt)
-            if (promptHasTamil || !ui.lastTranslatedPrompt.isNullOrBlank()) {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = Color(0xCCEEF2FF),
-                    border = BorderStroke(1.dp, DreamColors.RoyalIndigo.copy(alpha = 0.35f)),
-                    modifier = Modifier.fillMaxWidth()
+                    .testTag("open_prompt_editor_button")
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Row(
+                    Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 10.dp, vertical = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = if (promptHasTamil) {
-                                if (ui.isTamilPackReady) "தமிழ் → EN · Auto-translates offline"
-                                else "தமிழ் detected · Downloads ~30 MB offline pack once"
-                            } else {
-                                "EN: ${ui.lastTranslatedPrompt.orEmpty()}"
-                            },
-                            fontSize = 11.5.sp,
-                            color = DreamColors.DeepInk,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
-                        )
-                        if (promptHasTamil) {
-                            Spacer(Modifier.width(8.dp))
-                            Surface(
-                                onClick = onTranslatePrompt,
-                                shape = RoundedCornerShape(8.dp),
-                                color = DreamColors.RoyalIndigo,
-                                modifier = Modifier.testTag("translate_tamil_button")
-                            ) {
-                                Text(
-                                    text = if (ui.isTranslatingPrompt) "…" else "Translate",
-                                    color = Color.White,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                            .size(42.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(
+                                        DreamColors.RoyalIndigo.copy(alpha = 0.16f),
+                                        DreamColors.PeacockBlue.copy(alpha = 0.14f)
+                                    )
                                 )
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.EditNote,
+                            contentDescription = "Open Prompt Editor",
+                            tint = DreamColors.RoyalIndigo,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = "Prompt",
+                                fontSize = 15.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = DreamColors.DeepInk
+                            )
+                            if (promptHasTamil) {
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = DreamColors.RoyalIndigo.copy(alpha = 0.14f)
+                                ) {
+                                    Text(
+                                        text = "தமிழ்",
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = DreamColors.RoyalIndigo,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                                    )
+                                }
+                            }
+                            if (hasNegative) {
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = DreamColors.PeacockBlue.copy(alpha = 0.13f)
+                                ) {
+                                    Text(
+                                        text = "NEG ✓",
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = DreamColors.PeacockBlue,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                                    )
+                                }
                             }
                         }
+
+                        Text(
+                            text = if (hasPositive) {
+                                ui.prompt.trim().replace("\n", " ")
+                            } else {
+                                "Tap to write Positive & Negative prompt…"
+                            },
+                            fontSize = 12.5.sp,
+                            color = if (hasPositive) DreamColors.DeepInk.copy(alpha = 0.80f) else DreamColors.MutedInk,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
+
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = DreamColors.MutedInk,
+                        modifier = Modifier.size(22.dp)
+                    )
                 }
             }
 
