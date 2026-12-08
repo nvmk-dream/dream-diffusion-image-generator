@@ -282,8 +282,6 @@ fun DreamDiffusionApp(viewModel: StudioViewModel) {
                             onCleanLegacyGguf = { viewModel.cleanLegacyGgufFiles() },
                             onDownloadTamilPack = { viewModel.downloadTamilPack() },
                             onDeleteTamilPack = { viewModel.deleteTamilPack() },
-                        onDownloadTamilPack = { viewModel.downloadTamilPack() },
-                        onDeleteTamilPack = { viewModel.deleteTamilPack() },
                             onGetEngineLog = { viewModel.getFullEngineLog() },
                             onToast = { showToast(it) }
                         )

@@ -70,6 +70,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.dreamdiffusion.app.data.GalleryItem
+import com.dreamdiffusion.app.data.TamilPromptTranslator
 import com.dreamdiffusion.app.ui.components.ActionChipButton
 import com.dreamdiffusion.app.ui.components.FullscreenImageDialog
 import com.dreamdiffusion.app.ui.components.GlassCard
