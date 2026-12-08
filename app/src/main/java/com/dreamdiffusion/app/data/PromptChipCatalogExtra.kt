@@ -29,10 +29,12 @@ object PromptChipCatalogExtra {
 
     val eyesGroup = PromptChipGroup(
         id = "eye_shape",
-        title = "Eyes",
-        subtitle = "கண் வடிவம் (8 eye shapes)",
-        thumbnailAspectRatio = 1.65f,
-        fitFullImage = false,
+        title = "Eye Shape",
+        subtitle = "கண் வடிவம் (8 full-width eye shapes)",
+        thumbnailAspectRatio = 2.85f,
+        fitFullImage = true,
+        centerImage = true,
+        columns = 2,
         options = listOf(
             PromptChipOption("eye_almond", "Almond Eyes", "almond-shaped eyes", drawableRes = R.drawable.eye_almond),
             PromptChipOption("eye_siren", "Siren Eyes", "siren elongated lifted eyes", drawableRes = R.drawable.eye_siren),
@@ -93,8 +95,10 @@ object PromptChipCatalogExtra {
         id = "mouth_teeth",
         title = "Teeth & Mouth",
         subtitle = "வாய் & பற்கள் அமைப்பு",
-        thumbnailAspectRatio = 1.75f,
-        fitFullImage = false,
+        thumbnailAspectRatio = 2.15f,
+        fitFullImage = true,
+        centerImage = true,
+        columns = 2,
         options = listOf(
             PromptChipOption("mouth_normal_teeth", "Normal Teeth", "neat straight teeth natural smile", drawableRes = R.drawable.mouth_normal_teeth),
             PromptChipOption("mouth_protruding", "Protruding", "slightly protruding front teeth", drawableRes = R.drawable.mouth_protruding),
@@ -321,24 +325,76 @@ object PromptChipCatalogExtra {
         )
     )
 
-    val bustGroup = PromptChipGroup(
-        id = "bust_proportion",
-        title = "Bust Size",
-        subtitle = "மார்பு அமைப்பு · Long-press any card to add your own photo",
-        thumbnailAspectRatio = 0.85f,
+    val bustSizeGroup = PromptChipGroup(
+        id = "bust_size",
+        title = "Size",
+        subtitle = "மார்பக அளவுகள் (6 sizes)",
+        thumbnailAspectRatio = 0.96f,
         options = listOf(
-            PromptChipOption("bust_petite", "Petite", "petite flat chest proportion", drawableRes = null),
-            PromptChipOption("bust_small", "Small", "small bust proportion", drawableRes = null),
-            PromptChipOption("bust_medium", "Medium", "medium bust proportion", drawableRes = null),
-            PromptChipOption("bust_full", "Full", "full bust curvy proportion", drawableRes = null),
-            PromptChipOption("bust_large", "Large", "large voluptuous bust proportion", drawableRes = null),
-            PromptChipOption("bust_natural", "Natural", "natural proportionate bust", drawableRes = null)
+            PromptChipOption("bust_size_xs", "Extra Small", "extra small petite bust", drawableRes = R.drawable.bust_size_xs),
+            PromptChipOption("bust_size_s", "Small", "small bust size", drawableRes = R.drawable.bust_size_s),
+            PromptChipOption("bust_size_avg", "Average", "average medium bust size", drawableRes = R.drawable.bust_size_avg),
+            PromptChipOption("bust_size_l", "Large", "large full bust size", drawableRes = R.drawable.bust_size_l),
+            PromptChipOption("bust_size_xl", "Extra Large", "extra large heavy bust size", drawableRes = R.drawable.bust_size_xl),
+            PromptChipOption("bust_size_xxl", "Very Large", "very large voluptuous bust size", drawableRes = R.drawable.bust_size_xxl)
+        )
+    )
+
+    val bustShapeGroup = PromptChipGroup(
+        id = "bust_shape",
+        title = "Shapes",
+        subtitle = "மார்பக அமைப்புகள் (6 shapes)",
+        thumbnailAspectRatio = 1.02f,
+        options = listOf(
+            PromptChipOption("bust_shape_round", "Round", "round full bust shape", drawableRes = R.drawable.bust_shape_round),
+            PromptChipOption("bust_shape_teardrop", "Teardrop", "natural teardrop bust shape", drawableRes = R.drawable.bust_shape_teardrop),
+            PromptChipOption("bust_shape_symmetric", "Symmetric", "symmetric balanced bust shape", drawableRes = R.drawable.bust_shape_symmetric),
+            PromptChipOption("bust_shape_side_set", "Side Set", "wide side-set bust shape", drawableRes = R.drawable.bust_shape_side_set),
+            PromptChipOption("bust_shape_upward", "Upward", "lifted upward perky bust shape", drawableRes = R.drawable.bust_shape_upward),
+            PromptChipOption("bust_shape_ptosis", "Ptosis", "natural relaxed downward-sloping bust shape", drawableRes = R.drawable.bust_shape_ptosis)
+        )
+    )
+
+    val bustStructureGroup = PromptChipGroup(
+        id = "bust_structure",
+        title = "Structure",
+        subtitle = "மார்பக கட்டமைப்பு (4 types)",
+        thumbnailAspectRatio = 1.02f,
+        options = listOf(
+            PromptChipOption("bust_struct_firm", "Firm", "firm lifted bust silhouette", drawableRes = R.drawable.bust_struct_firm),
+            PromptChipOption("bust_struct_soft", "Soft", "soft natural bust silhouette", drawableRes = R.drawable.bust_struct_soft),
+            PromptChipOption("bust_struct_dense", "Dense", "dense shapely bust silhouette", drawableRes = R.drawable.bust_struct_dense),
+            PromptChipOption("bust_struct_fatty", "Fatty / Plush", "plush fuller soft bust silhouette", drawableRes = R.drawable.bust_struct_fatty)
+        )
+    )
+
+    val bustFullnessGroup = PromptChipGroup(
+        id = "bust_fullness",
+        title = "Fullness",
+        subtitle = "மார்பக பூர்த்தி நிலை (3 levels)",
+        thumbnailAspectRatio = 0.96f,
+        options = listOf(
+            PromptChipOption("bust_full_less", "Less Full", "subtle less-full upper bust", drawableRes = R.drawable.bust_full_less),
+            PromptChipOption("bust_full_moderate", "Moderate", "moderate balanced bust fullness", drawableRes = R.drawable.bust_full_moderate),
+            PromptChipOption("bust_full_full", "Full", "rich full bust contour", drawableRes = R.drawable.bust_full_full)
+        )
+    )
+
+    val bustVarGroup = PromptChipGroup(
+        id = "bust_variations",
+        title = "Variations",
+        subtitle = "மார்பக வடிவ மாற்றங்கள் (3 variations)",
+        thumbnailAspectRatio = 0.98f,
+        options = listOf(
+            PromptChipOption("bust_var_high_set", "High Set", "high-set bust placement", drawableRes = R.drawable.bust_var_high_set),
+            PromptChipOption("bust_var_low_set", "Low Set", "low-set natural bust placement", drawableRes = R.drawable.bust_var_low_set),
+            PromptChipOption("bust_var_wide_base", "Wide Base", "wide-base full bust contour", drawableRes = R.drawable.bust_var_wide_base)
         )
     )
 
     val extraSections: List<PromptChipSection> = listOf(
         PromptChipSection("sec_region", "F", "Region", listOf(regionGroup)),
-        PromptChipSection("sec_eyes", "G", "Eyes", listOf(eyesGroup)),
+        PromptChipSection("sec_eyes", "G", "Eyes", listOf(eyesGroup, PromptChipCatalogStudio.eyeColourGroup)),
         PromptChipSection("sec_nose", "H", "Nose", listOf(noseGroup)),
         PromptChipSection("sec_lips", "I", "Lips", listOf(lipsGroup)),
         PromptChipSection("sec_mouth", "J", "Mouth", listOf(mouthTeethGroup, mouthPoseGroup)),
@@ -357,6 +413,9 @@ object PromptChipCatalogExtra {
                 shoulderSideGroup, shoulderWidthGroup, shoulderFeatGroup
             )
         ),
-        PromptChipSection("sec_bust", "N", "Bust", listOf(bustGroup))
+        PromptChipSection(
+            "sec_bust", "N", "Bust",
+            listOf(bustSizeGroup, bustShapeGroup, bustStructureGroup, bustFullnessGroup, bustVarGroup)
+        )
     )
 }

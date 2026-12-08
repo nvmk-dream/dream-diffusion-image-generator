@@ -12,7 +12,8 @@ data class PromptChipOption(
     val label: String,
     val promptTag: String,
     @DrawableRes val drawableRes: Int? = null,
-    val swatchColors: List<Long>? = null
+    val swatchColors: List<Long>? = null,
+    val info: String? = null
 )
 
 /**
@@ -24,7 +25,11 @@ data class PromptChipGroup(
     val subtitle: String,
     val options: List<PromptChipOption>,
     val thumbnailAspectRatio: Float = 0.80f,
-    val fitFullImage: Boolean = false
+    val fitFullImage: Boolean = false,
+    val centerImage: Boolean = false,
+    val columns: Int = 3,
+    val multiSelect: Boolean = false,
+    val isPillMode: Boolean = false
 )
 
 /**
@@ -423,7 +428,7 @@ object PromptChipCatalog {
             title = "Skin Tone",
             groups = listOf(skinToneGroup)
         )
-    ) + PromptChipCatalogExtra.extraSections
+    ) + PromptChipCatalogExtra.extraSections + PromptChipCatalogStudio.studioSections
 
     val allGroups: List<PromptChipGroup>
         get() = sections.flatMap { it.groups }
@@ -442,16 +447,53 @@ object PromptChipCatalog {
         return group.options.firstOrNull { it.promptTag.lowercase() in tokensLower }
     }
 
-    /** Counts how many groups inside [section] have an active selection in [prompt]. */
-    fun countSelectedInSection(prompt: String, section: PromptChipSection): Int {
-        return section.groups.count { findSelected(prompt, it) != null }
+    /** Returns all currently selected options in [group] (supports both single and multi select). */
+    fun findAllSelected(
+        prompt: String,
+        group: PromptChipGroup,
+        extraOptions: List<PromptChipOption> = emptyList()
+    ): List<PromptChipOption> {
+        if (prompt.isBlank()) return emptyList()
+        val tokensLower = splitTokens(prompt).map { it.lowercase() }.toSet()
+        return (group.options + extraOptions).filter { it.promptTag.lowercase() in tokensLower }
+    }
+
+    /** Counts active selected options inside [section] in [prompt]. */
+    fun countSelectedInSection(
+        prompt: String,
+        section: PromptChipSection,
+        extraByGroup: Map<String, List<PromptChipOption>> = emptyMap()
+    ): Int {
+        return section.groups.sumOf { g -> findAllSelected(prompt, g, extraByGroup[g.id].orEmpty()).size }
     }
 
     /** Returns all active (group, option) pairs across all sections in [prompt]. */
-    fun allSelected(prompt: String): List<Pair<PromptChipGroup, PromptChipOption>> {
+    fun allSelected(
+        prompt: String,
+        extraByGroup: Map<String, List<PromptChipOption>> = emptyMap()
+    ): List<Pair<PromptChipGroup, PromptChipOption>> {
         if (prompt.isBlank()) return emptyList()
-        return allGroups.mapNotNull { group ->
-            findSelected(prompt, group)?.let { group to it }
+        return allGroups.flatMap { group ->
+            findAllSelected(prompt, group, extraByGroup[group.id].orEmpty()).map { group to it }
+        }
+    }
+
+    /** Smart toggle respecting group.multiSelect (and extra user-added options inside the group). */
+    fun toggleInGroup(
+        currentPrompt: String,
+        group: PromptChipGroup,
+        option: PromptChipOption,
+        extraOptions: List<PromptChipOption> = emptyList()
+    ): String {
+        return if (group.multiSelect) {
+            toggleMultiSelect(currentPrompt, option)
+        } else {
+            val tokens = splitTokens(currentPrompt)
+            val groupTagsLower = (group.options + extraOptions).map { it.promptTag.lowercase() }.toSet()
+            val targetLower = option.promptTag.lowercase()
+            val wasSelected = tokens.any { it.lowercase() == targetLower }
+            val cleaned = tokens.filterNot { it.lowercase() in groupTagsLower }
+            (if (wasSelected) cleaned else cleaned + option.promptTag).joinToString(", ")
         }
     }
 

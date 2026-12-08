@@ -14,6 +14,8 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,6 +25,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -33,8 +36,10 @@ import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.RemoveCircleOutline
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Style
 import androidx.compose.material3.AlertDialog
@@ -84,9 +89,11 @@ private const val CUSTOM_GROUP_ID = "custom_chips"
 
 /**
  * Interactive Visual Option Picker card for Prompt Studio.
- * - Single-select per built-in sub-category group (A–N).
- * - Multi-select user-created tags in O. Custom.
- * - Long-press ANY photo/placeholder card to set or replace its thumbnail offline via Photo Picker.
+ * - Photo Thumbnail Grids (2-col wide for Eyes/Teeth, 3-col for Hair/Body/Face/Bust/Lighting/etc.)
+ * - Color Swatch Circles (Hair Colour, Skin Tone, Eye Colour)
+ * - Pill Chips with (i) info tooltip (Age, Arm Pose, Body Pose, Dress, Location, Distance, Cam Angle)
+ * - Universal "Add New Tags" & "Remove Tags" inside EVERY group
+ * - Long-press ANY photo/placeholder card to set or replace its thumbnail offline via Photo Picker
  */
 @Composable
 fun PromptVisualPickerCard(
@@ -99,12 +106,16 @@ fun PromptVisualPickerCard(
 
     var expanded by remember { mutableStateOf(true) }
     var customOptions by remember { mutableStateOf(CustomChipStore.loadCustomOptions(context)) }
+    var groupAddedOptions by remember { mutableStateOf(CustomChipStore.loadAllGroupOptions(context)) }
+    var hiddenIds by remember { mutableStateOf(CustomChipStore.loadHiddenIds(context)) }
     var customThumbs by remember { mutableStateOf(CustomChipStore.getAllCustomThumbPaths(context)) }
     var thumbVersion by remember { mutableIntStateOf(0) }
 
-    var longPressedOption by remember { mutableStateOf<Pair<PromptChipOption, Boolean>?>(null) }
+    var removeMode by remember { mutableStateOf(false) }
+    var longPressedInfo by remember { mutableStateOf<Triple<PromptChipOption, String, Boolean>?>(null) }
+    var infoDialogOption by remember { mutableStateOf<PromptChipOption?>(null) }
+    var addTagTargetGroup by remember { mutableStateOf<Pair<String, String>?>(null) }
     var pendingPickOptionId by remember { mutableStateOf<String?>(null) }
-    var showAddCustomDialog by remember { mutableStateOf(false) }
 
     val thumbPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
@@ -123,15 +134,16 @@ fun PromptVisualPickerCard(
     val allSections = remember(customOptions) {
         val customSection = PromptChipSection(
             id = CUSTOM_SECTION_ID,
-            code = "O",
+            code = "★",
             title = "Custom",
             groups = listOf(
                 PromptChipGroup(
                     id = CUSTOM_GROUP_ID,
                     title = "My Chips",
-                    subtitle = "உங்கள் சொந்த prompt chips · Long-press செய்து photo மாற்றலாம்",
+                    subtitle = "உங்கள் சொந்த prompt chips · Long-press = photo",
                     options = customOptions,
-                    thumbnailAspectRatio = 0.85f
+                    thumbnailAspectRatio = 0.85f,
+                    multiSelect = true
                 )
             )
         )
@@ -148,13 +160,40 @@ fun PromptVisualPickerCard(
     val activeGroup = activeSection.groups.firstOrNull { it.id == activeGroupId } ?: activeSection.groups.first()
     val isCustomSection = activeSection.id == CUSTOM_SECTION_ID
 
-    val activeBuiltInSelections = remember(currentPrompt) {
-        PromptChipCatalog.allSelected(currentPrompt)
+    val extraInActiveGroup = if (isCustomSection) emptyList() else groupAddedOptions[activeGroup.id].orEmpty()
+    val visibleOptions = remember(activeGroup, extraInActiveGroup, hiddenIds) {
+        (activeGroup.options + extraInActiveGroup).filterNot { it.id in hiddenIds }
+    }
+    val hiddenInActiveGroup = remember(activeGroup, hiddenIds) {
+        activeGroup.options.filter { it.id in hiddenIds }.map { it.id }
+    }
+    val userAddedIdsInActive = remember(extraInActiveGroup, customOptions, isCustomSection) {
+        if (isCustomSection) customOptions.map { it.id }.toSet()
+        else extraInActiveGroup.map { it.id }.toSet()
+    }
+
+    val activeBuiltInSelections = remember(currentPrompt, groupAddedOptions) {
+        PromptChipCatalog.allSelected(currentPrompt, groupAddedOptions)
     }
     val activeCustomSelections = remember(currentPrompt, customOptions) {
         customOptions.filter { PromptChipCatalog.isTagSelected(currentPrompt, it) }
     }
     val totalSelectedCount = activeBuiltInSelections.size + activeCustomSelections.size
+
+    fun handleRemoveOrHide(opt: PromptChipOption) {
+        if (PromptChipCatalog.isTagSelected(currentPrompt, opt)) {
+            onPromptChange(PromptChipCatalog.toggleMultiSelect(currentPrompt, opt))
+        }
+        if (isCustomSection) {
+            customOptions = CustomChipStore.deleteCustomOption(context, opt.id)
+        } else if (opt.id in userAddedIdsInActive) {
+            groupAddedOptions = CustomChipStore.deleteGroupOption(context, activeGroup.id, opt.id)
+        } else {
+            hiddenIds = CustomChipStore.hideOption(context, opt.id)
+        }
+        customThumbs = CustomChipStore.getAllCustomThumbPaths(context)
+        thumbVersion++
+    }
 
     GlassCard(
         modifier = modifier.fillMaxWidth(),
@@ -233,7 +272,7 @@ fun PromptVisualPickerCard(
                         Surface(
                             onClick = {
                                 var cleaned = PromptChipCatalog.clearAllChipTags(currentPrompt)
-                                customOptions.forEach { opt ->
+                                (customOptions + groupAddedOptions.values.flatten()).forEach { opt ->
                                     if (PromptChipCatalog.isTagSelected(cleaned, opt)) {
                                         cleaned = PromptChipCatalog.toggleMultiSelect(cleaned, opt)
                                     }
@@ -263,7 +302,7 @@ fun PromptVisualPickerCard(
                 }
             }
 
-            // Active selected chips strip
+            // Active selected pills strip
             if (totalSelectedCount > 0) {
                 LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -273,7 +312,11 @@ fun PromptVisualPickerCard(
                         SelectedPill(
                             option = option,
                             onRemove = {
-                                onPromptChange(PromptChipCatalog.toggleSingleSelect(currentPrompt, group, option))
+                                onPromptChange(
+                                    PromptChipCatalog.toggleInGroup(
+                                        currentPrompt, group, option, groupAddedOptions[group.id].orEmpty()
+                                    )
+                                )
                             }
                         )
                     }
@@ -290,9 +333,9 @@ fun PromptVisualPickerCard(
 
             AnimatedVisibility(visible = expanded) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    // Top-level Section Tabs (A..O)
+                    // Section Tabs (A..Z + ★ Custom)
                     LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(7.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         items(allSections, key = { it.id }) { section ->
@@ -300,10 +343,13 @@ fun PromptVisualPickerCard(
                             val count = if (section.id == CUSTOM_SECTION_ID) {
                                 activeCustomSelections.size
                             } else {
-                                PromptChipCatalog.countSelectedInSection(currentPrompt, section)
+                                PromptChipCatalog.countSelectedInSection(currentPrompt, section, groupAddedOptions)
                             }
                             Surface(
-                                onClick = { selectedSectionId = section.id },
+                                onClick = {
+                                    selectedSectionId = section.id
+                                    removeMode = false
+                                },
                                 shape = RoundedCornerShape(12.dp),
                                 color = if (isSelected) DreamColors.RoyalIndigo else DreamColors.GlassSurfaceStrong,
                                 border = BorderStroke(
@@ -355,10 +401,15 @@ fun PromptVisualPickerCard(
                         ) {
                             items(activeSection.groups, key = { it.id }) { group ->
                                 val isGroupActive = group.id == activeGroup.id
-                                val hasPick = PromptChipCatalog.findSelected(currentPrompt, group) != null
+                                val extraCnt = groupAddedOptions[group.id].orEmpty().size
+                                val visibleCnt = (group.options.count { it.id !in hiddenIds }) + extraCnt
+                                val hasPick = PromptChipCatalog.findAllSelected(
+                                    currentPrompt, group, groupAddedOptions[group.id].orEmpty()
+                                ).isNotEmpty()
                                 Surface(
                                     onClick = {
                                         selectedGroupBySection = selectedGroupBySection + (activeSection.id to group.id)
+                                        removeMode = false
                                     },
                                     shape = RoundedCornerShape(20.dp),
                                     color = if (isGroupActive) {
@@ -386,7 +437,7 @@ fun PromptVisualPickerCard(
                                             )
                                         }
                                         Text(
-                                            text = "${group.title} (${group.options.size})",
+                                            text = "${group.title} ($visibleCnt)",
                                             fontSize = 11.5.sp,
                                             fontWeight = if (isGroupActive) FontWeight.Bold else FontWeight.Medium,
                                             color = if (isGroupActive) DreamColors.DeepInk else DreamColors.MutedInk
@@ -397,148 +448,213 @@ fun PromptVisualPickerCard(
                         }
                     }
 
-                    // Subtitle + Add Custom button for O. Custom
+                    // Group subtitle + selection mode badge
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = activeGroup.subtitle,
+                            text = if (removeMode) "Tap any tag to remove/hide it" else activeGroup.subtitle,
                             fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = DreamColors.MutedInk,
+                            fontWeight = if (removeMode) FontWeight.SemiBold else FontWeight.Medium,
+                            color = if (removeMode) Color(0xFFDC2626) else DreamColors.MutedInk,
                             modifier = Modifier.weight(1f)
                         )
-                        if (isCustomSection) {
-                            Surface(
-                                onClick = { showAddCustomDialog = true },
-                                shape = RoundedCornerShape(10.dp),
-                                color = DreamColors.RoyalIndigo,
-                                modifier = Modifier.testTag("add_custom_chip_button")
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Add,
-                                        contentDescription = "Add custom chip",
-                                        tint = Color.White,
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                    Text(
-                                        text = "Add Chip",
-                                        color = Color.White,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                }
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = if (activeGroup.multiSelect) {
+                                DreamColors.PeacockBlue.copy(alpha = 0.14f)
+                            } else {
+                                DreamColors.RoyalIndigo.copy(alpha = 0.10f)
                             }
+                        ) {
+                            Text(
+                                text = if (activeGroup.multiSelect) "Multi" else "Single",
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (activeGroup.multiSelect) DreamColors.PeacockBlue else DreamColors.RoyalIndigo,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+
+                    // Active selections IDs for this group
+                    val selectedIds = remember(currentPrompt, activeGroup.id, extraInActiveGroup, customOptions) {
+                        if (isCustomSection) {
+                            activeCustomSelections.map { it.id }.toSet()
+                        } else {
+                            PromptChipCatalog.findAllSelected(currentPrompt, activeGroup, extraInActiveGroup)
+                                .map { it.id }.toSet()
                         }
                     }
 
                     val isSwatchGroup = activeGroup.options.firstOrNull()?.swatchColors != null
-                    if (isCustomSection && customOptions.isEmpty()) {
+
+                    if (visibleOptions.isEmpty()) {
                         Surface(
-                            onClick = { showAddCustomDialog = true },
+                            onClick = { addTagTargetGroup = activeGroup.id to activeGroup.title },
                             shape = RoundedCornerShape(14.dp),
                             color = Color(0xAAFFFFFF),
                             border = BorderStroke(1.dp, DreamColors.RoyalIndigo.copy(alpha = 0.35f)),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(
-                                modifier = Modifier.padding(18.dp),
+                                modifier = Modifier.padding(16.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                verticalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Filled.AddPhotoAlternate,
                                     contentDescription = null,
                                     tint = DreamColors.RoyalIndigo,
-                                    modifier = Modifier.size(28.dp)
+                                    modifier = Modifier.size(26.dp)
                                 )
                                 Text(
-                                    text = "No custom chips yet — tap + Add Chip",
-                                    fontSize = 12.5.sp,
+                                    text = "No tags yet — tap Add New Tags",
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = DreamColors.DeepInk
                                 )
-                                Text(
-                                    text = "Add your own prompt tags & long-press to attach photos",
-                                    fontSize = 11.sp,
-                                    color = DreamColors.MutedInk,
-                                    textAlign = TextAlign.Center
-                                )
                             }
                         }
-                    } else if (isSwatchGroup) {
-                        val selectedInGroup = remember(currentPrompt, activeGroup.id) {
-                            PromptChipCatalog.findSelected(currentPrompt, activeGroup)
-                        }
-                        ColorSwatchGrid(
-                            group = activeGroup,
-                            selectedOptionId = selectedInGroup?.id,
-                            onSelect = { opt ->
-                                onPromptChange(PromptChipCatalog.toggleSingleSelect(currentPrompt, activeGroup, opt))
-                            }
-                        )
-                    } else {
-                        val selectedIds = remember(currentPrompt, activeGroup.id, customOptions) {
-                            if (isCustomSection) {
-                                activeCustomSelections.map { it.id }.toSet()
-                            } else {
-                                setOfNotNull(PromptChipCatalog.findSelected(currentPrompt, activeGroup)?.id)
-                            }
-                        }
-                        PhotoThumbnailGrid(
-                            group = activeGroup,
+                    } else if (activeGroup.isPillMode) {
+                        PillTagFlowGrid(
+                            options = visibleOptions,
                             selectedIds = selectedIds,
+                            removeMode = removeMode,
+                            onSelect = { opt ->
+                                if (removeMode) handleRemoveOrHide(opt)
+                                else onPromptChange(
+                                    PromptChipCatalog.toggleInGroup(currentPrompt, activeGroup, opt, extraInActiveGroup)
+                                )
+                            },
+                            onShowInfo = { opt -> infoDialogOption = opt }
+                        )
+                    } else if (isSwatchGroup) {
+                        val swatchItems = visibleOptions.filter { it.swatchColors != null }
+                        val extraTextItems = visibleOptions.filter { it.swatchColors == null }
+                        if (swatchItems.isNotEmpty()) {
+                            ColorSwatchGrid(
+                                options = swatchItems,
+                                selectedIds = selectedIds,
+                                removeMode = removeMode,
+                                onSelect = { opt ->
+                                    if (removeMode) handleRemoveOrHide(opt)
+                                    else onPromptChange(
+                                        PromptChipCatalog.toggleInGroup(currentPrompt, activeGroup, opt, extraInActiveGroup)
+                                    )
+                                }
+                            )
+                        }
+                        if (extraTextItems.isNotEmpty()) {
+                            PillTagFlowGrid(
+                                options = extraTextItems,
+                                selectedIds = selectedIds,
+                                removeMode = removeMode,
+                                onSelect = { opt ->
+                                    if (removeMode) handleRemoveOrHide(opt)
+                                    else onPromptChange(
+                                        PromptChipCatalog.toggleInGroup(currentPrompt, activeGroup, opt, extraInActiveGroup)
+                                    )
+                                },
+                                onShowInfo = { opt -> infoDialogOption = opt }
+                            )
+                        }
+                    } else {
+                        PhotoThumbnailGrid(
+                            options = visibleOptions,
+                            columns = activeGroup.columns,
+                            aspectRatio = activeGroup.thumbnailAspectRatio,
+                            fitFullImage = activeGroup.fitFullImage,
+                            centerImage = activeGroup.centerImage,
+                            selectedIds = selectedIds,
+                            removeMode = removeMode,
                             customThumbs = customThumbs,
                             thumbVersion = thumbVersion,
                             onSelect = { opt ->
-                                if (isCustomSection) {
+                                if (removeMode) {
+                                    handleRemoveOrHide(opt)
+                                } else if (isCustomSection) {
                                     onPromptChange(PromptChipCatalog.toggleMultiSelect(currentPrompt, opt))
                                 } else {
-                                    onPromptChange(PromptChipCatalog.toggleSingleSelect(currentPrompt, activeGroup, opt))
+                                    onPromptChange(
+                                        PromptChipCatalog.toggleInGroup(currentPrompt, activeGroup, opt, extraInActiveGroup)
+                                    )
                                 }
                             },
                             onLongPress = { opt ->
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                longPressedOption = opt to isCustomSection
+                                longPressedInfo = Triple(
+                                    opt,
+                                    activeGroup.id,
+                                    isCustomSection || opt.id in userAddedIdsInActive
+                                )
                             }
                         )
                     }
+
+                    // Universal Bottom Action Row: "+ Add New Tags" · "Remove Tags" · "Restore (N)"
+                    GroupTagActionRow(
+                        removeMode = removeMode,
+                        hiddenCount = hiddenInActiveGroup.size,
+                        onAddTag = { addTagTargetGroup = activeGroup.id to activeGroup.title },
+                        onToggleRemove = { removeMode = !removeMode },
+                        onRestoreHidden = {
+                            hiddenIds = CustomChipStore.restoreOptions(context, hiddenInActiveGroup)
+                        }
+                    )
                 }
             }
         }
     }
 
+    // (i) Info Tooltip Dialog
+    infoDialogOption?.let { opt ->
+        AlertDialog(
+            onDismissRequest = { infoDialogOption = null },
+            title = { Text(opt.label.replace("\n", " "), fontWeight = FontWeight.Bold, fontSize = 17.sp) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (!opt.info.isNullOrBlank()) {
+                        Text(opt.info, fontSize = 13.5.sp, color = DreamColors.DeepInk)
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = DreamColors.RoyalIndigo.copy(alpha = 0.08f)
+                    ) {
+                        Text(
+                            text = "Prompt tag: \"${opt.promptTag}\"",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = DreamColors.RoyalIndigo,
+                            modifier = Modifier.padding(10.dp)
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { infoDialogOption = null }) { Text("OK") }
+            }
+        )
+    }
+
     // Long-Press Thumbnail Action Dialog
-    longPressedOption?.let { (option, isCustom) ->
-        val safeKey = option.id.replace(Regex("[^a-zA-Z0-9_-]"), "_")
+    longPressedInfo?.let { (option, groupId, isUserCreated) ->
+        val safeKey = CustomChipStore.safeKey(option.id)
         val hasCustomThumb = customThumbs.containsKey(safeKey)
         AlertDialog(
-            onDismissRequest = { longPressedOption = null },
+            onDismissRequest = { longPressedInfo = null },
             title = {
-                Text(
-                    text = option.label.replace("\n", " "),
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 17.sp
-                )
+                Text(option.label.replace("\n", " "), fontWeight = FontWeight.Bold, fontSize = 17.sp)
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        text = "Tag: \"${option.promptTag}\"",
-                        fontSize = 12.sp,
-                        color = DreamColors.MutedInk
-                    )
+                    Text("Tag: \"${option.promptTag}\"", fontSize = 12.sp, color = DreamColors.MutedInk)
                     Button(
                         onClick = {
                             val id = option.id
-                            longPressedOption = null
+                            longPressedInfo = null
                             pendingPickOptionId = id
                             thumbPicker.launch(
                                 PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
@@ -548,7 +664,7 @@ fun PromptVisualPickerCard(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Icon(Icons.Filled.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.size(8.dp))
+                        Spacer(Modifier.width(8.dp))
                         Text(if (hasCustomThumb || option.drawableRes != null) "Change Thumbnail Photo" else "Pick Thumbnail Photo")
                     }
                     if (hasCustomThumb) {
@@ -557,51 +673,54 @@ fun PromptVisualPickerCard(
                                 CustomChipStore.removeCustomThumb(context, option.id)
                                 customThumbs = CustomChipStore.getAllCustomThumbPaths(context)
                                 thumbVersion++
-                                longPressedOption = null
+                                longPressedInfo = null
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Icon(Icons.Filled.RestartAlt, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.size(8.dp))
+                            Spacer(Modifier.width(8.dp))
                             Text(if (option.drawableRes != null) "Reset to Default Photo" else "Remove Photo")
                         }
                     }
-                    if (isCustom) {
-                        OutlinedButton(
-                            onClick = {
-                                if (PromptChipCatalog.isTagSelected(currentPrompt, option)) {
-                                    onPromptChange(PromptChipCatalog.toggleMultiSelect(currentPrompt, option))
-                                }
+                    OutlinedButton(
+                        onClick = {
+                            if (PromptChipCatalog.isTagSelected(currentPrompt, option)) {
+                                onPromptChange(PromptChipCatalog.toggleMultiSelect(currentPrompt, option))
+                            }
+                            if (groupId == CUSTOM_GROUP_ID) {
                                 customOptions = CustomChipStore.deleteCustomOption(context, option.id)
-                                customThumbs = CustomChipStore.getAllCustomThumbPaths(context)
-                                thumbVersion++
-                                longPressedOption = null
-                            },
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFDC2626)),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Icon(Icons.Filled.DeleteOutline, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.size(8.dp))
-                            Text("Delete Custom Chip")
-                        }
+                            } else if (isUserCreated) {
+                                groupAddedOptions = CustomChipStore.deleteGroupOption(context, groupId, option.id)
+                            } else {
+                                hiddenIds = CustomChipStore.hideOption(context, option.id)
+                            }
+                            customThumbs = CustomChipStore.getAllCustomThumbPaths(context)
+                            thumbVersion++
+                            longPressedInfo = null
+                        },
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFDC2626)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Filled.DeleteOutline, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(if (isUserCreated) "Delete Tag" else "Hide Tag")
                     }
                 }
             },
             confirmButton = {
-                TextButton(onClick = { longPressedOption = null }) {
-                    Text("Close")
-                }
+                TextButton(onClick = { longPressedInfo = null }) { Text("Close") }
             }
         )
     }
 
-    // Add Custom Chip Dialog
-    if (showAddCustomDialog) {
+    // Add New Tag Dialog (works for ANY group!)
+    addTagTargetGroup?.let { (groupId, groupTitle) ->
         var newLabel by remember { mutableStateOf("") }
         var newTag by remember { mutableStateOf("") }
+        var newInfo by remember { mutableStateOf("") }
         AlertDialog(
-            onDismissRequest = { showAddCustomDialog = false },
-            title = { Text("Add Custom Chip", fontWeight = FontWeight.Bold, fontSize = 17.sp) },
+            onDismissRequest = { addTagTargetGroup = null },
+            title = { Text("Add Tag to $groupTitle", fontWeight = FontWeight.Bold, fontSize = 17.sp) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(
@@ -619,19 +738,32 @@ fun PromptVisualPickerCard(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    Text(
-                        text = "Tip: சேர்த்த பிறகு அந்த card-ஐ long-press செய்து photo வைக்கலாம்.",
-                        fontSize = 11.sp,
-                        color = DreamColors.MutedInk
+                    OutlinedTextField(
+                        value = newInfo,
+                        onValueChange = { newInfo = it },
+                        label = { Text("Short Description (optional)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
                     )
+                    if (!activeGroup.isPillMode && !isSwatchGroup) {
+                        Text(
+                            text = "Tip: சேர்த்த பிறகு அந்த card-ஐ long-press செய்து photo வைக்கலாம்.",
+                            fontSize = 11.sp,
+                            color = DreamColors.MutedInk
+                        )
+                    }
                 }
             },
             confirmButton = {
                 Button(
                     enabled = newLabel.trim().isNotEmpty(),
                     onClick = {
-                        customOptions = CustomChipStore.addCustomOption(context, newLabel, newTag)
-                        showAddCustomDialog = false
+                        if (groupId == CUSTOM_GROUP_ID) {
+                            customOptions = CustomChipStore.addCustomOption(context, newLabel, newTag, newInfo)
+                        } else {
+                            groupAddedOptions = CustomChipStore.addGroupOption(context, groupId, newLabel, newTag, newInfo)
+                        }
+                        addTagTargetGroup = null
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = DreamColors.RoyalIndigo)
                 ) {
@@ -639,11 +771,179 @@ fun PromptVisualPickerCard(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showAddCustomDialog = false }) {
-                    Text("Cancel")
-                }
+                TextButton(onClick = { addTagTargetGroup = null }) { Text("Cancel") }
             }
         )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun GroupTagActionRow(
+    removeMode: Boolean,
+    hiddenCount: Int,
+    onAddTag: () -> Unit,
+    onToggleRemove: () -> Unit,
+    onRestoreHidden: () -> Unit
+) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 2.dp)
+    ) {
+        Surface(
+            onClick = onAddTag,
+            shape = RoundedCornerShape(20.dp),
+            color = DreamColors.RoyalIndigo.copy(alpha = 0.10f),
+            border = BorderStroke(1.dp, DreamColors.RoyalIndigo.copy(alpha = 0.40f)),
+            modifier = Modifier.testTag("add_new_tags_button")
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Icon(Icons.Filled.Add, contentDescription = null, tint = DreamColors.RoyalIndigo, modifier = Modifier.size(14.dp))
+                Text("Add New Tags", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = DreamColors.RoyalIndigo)
+            }
+        }
+
+        Surface(
+            onClick = onToggleRemove,
+            shape = RoundedCornerShape(20.dp),
+            color = if (removeMode) Color(0xFFDC2626) else Color(0xCCFFFFFF),
+            border = BorderStroke(1.dp, if (removeMode) Color(0xFFDC2626) else DreamColors.GlassBorder),
+            modifier = Modifier.testTag("remove_tags_button")
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Icon(
+                    imageVector = if (removeMode) Icons.Filled.Check else Icons.Filled.RemoveCircleOutline,
+                    contentDescription = null,
+                    tint = if (removeMode) Color.White else DreamColors.MutedInk,
+                    modifier = Modifier.size(14.dp)
+                )
+                Text(
+                    text = if (removeMode) "Done Removing" else "Remove Tags",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (removeMode) Color.White else DreamColors.MutedInk
+                )
+            }
+        }
+
+        if (hiddenCount > 0) {
+            Surface(
+                onClick = onRestoreHidden,
+                shape = RoundedCornerShape(20.dp),
+                color = DreamColors.PeacockBlue.copy(alpha = 0.12f),
+                border = BorderStroke(1.dp, DreamColors.PeacockBlue.copy(alpha = 0.4f))
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Icon(Icons.Filled.RestartAlt, contentDescription = null, tint = DreamColors.PeacockBlue, modifier = Modifier.size(14.dp))
+                    Text("Restore ($hiddenCount)", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = DreamColors.PeacockBlue)
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PillTagFlowGrid(
+    options: List<PromptChipOption>,
+    selectedIds: Set<String>,
+    removeMode: Boolean,
+    onSelect: (PromptChipOption) -> Unit,
+    onShowInfo: (PromptChipOption) -> Unit
+) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        options.forEach { option ->
+            val isSelected = option.id in selectedIds
+            val borderColor = when {
+                removeMode -> Color(0xFFEF4444)
+                isSelected -> DreamColors.RoyalIndigo
+                else -> Color(0x999BC4D4)
+            }
+            val bgColor = when {
+                removeMode -> Color(0x1FEF4444)
+                isSelected -> DreamColors.RoyalIndigo
+                else -> Color(0xEBFFFFFF)
+            }
+            val textColor = when {
+                removeMode -> Color(0xFFB91C1C)
+                isSelected -> Color.White
+                else -> DreamColors.DeepInk
+            }
+
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = bgColor,
+                border = BorderStroke(if (isSelected || removeMode) 1.5.dp else 1.dp, borderColor),
+                modifier = Modifier.testTag("chip_option_${option.id}")
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.clickable { onSelect(option) }
+                ) {
+                    Text(
+                        text = option.label.replace("\n", " "),
+                        fontSize = 12.sp,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        color = textColor,
+                        modifier = Modifier.padding(
+                            start = 12.dp,
+                            end = if (removeMode || option.info != null) 6.dp else 12.dp,
+                            top = 7.dp,
+                            bottom = 7.dp
+                        )
+                    )
+                    if (removeMode) {
+                        Icon(
+                            imageVector = Icons.Filled.Close,
+                            contentDescription = "Remove ${option.label}",
+                            tint = Color(0xFFDC2626),
+                            modifier = Modifier
+                                .padding(end = 9.dp)
+                                .size(15.dp)
+                        )
+                    } else if (option.info != null) {
+                        Box(
+                            modifier = Modifier
+                                .width(1.dp)
+                                .height(14.dp)
+                                .background(textColor.copy(alpha = 0.25f))
+                        )
+                        Box(
+                            modifier = Modifier
+                                .clickable { onShowInfo(option) }
+                                .padding(horizontal = 7.dp, vertical = 6.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Info,
+                                contentDescription = "Info about ${option.label}",
+                                tint = textColor.copy(alpha = 0.78f),
+                                modifier = Modifier.size(15.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -691,14 +991,20 @@ private fun SelectedPill(
 
 @Composable
 private fun PhotoThumbnailGrid(
-    group: PromptChipGroup,
+    options: List<PromptChipOption>,
+    columns: Int,
+    aspectRatio: Float,
+    fitFullImage: Boolean,
+    centerImage: Boolean,
     selectedIds: Set<String>,
+    removeMode: Boolean,
     customThumbs: Map<String, String>,
     thumbVersion: Int,
     onSelect: (PromptChipOption) -> Unit,
     onLongPress: (PromptChipOption) -> Unit
 ) {
-    val rows = remember(group.id, group.options) { group.options.chunked(3) }
+    val safeCols = columns.coerceIn(2, 4)
+    val rows = remember(options, safeCols) { options.chunked(safeCols) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         rows.forEach { rowItems ->
             Row(
@@ -706,12 +1012,14 @@ private fun PhotoThumbnailGrid(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 rowItems.forEach { option ->
-                    val safeKey = option.id.replace(Regex("[^a-zA-Z0-9_-]"), "_")
+                    val safeKey = CustomChipStore.safeKey(option.id)
                     ThumbnailOptionCard(
                         option = option,
                         isSelected = option.id in selectedIds,
-                        aspectRatio = group.thumbnailAspectRatio,
-                        fitFullImage = group.fitFullImage,
+                        removeMode = removeMode,
+                        aspectRatio = aspectRatio,
+                        fitFullImage = fitFullImage,
+                        centerImage = centerImage,
                         customThumbPath = customThumbs[safeKey],
                         thumbVersion = thumbVersion,
                         onClick = { onSelect(option) },
@@ -719,7 +1027,7 @@ private fun PhotoThumbnailGrid(
                         modifier = Modifier.weight(1f)
                     )
                 }
-                repeat(3 - rowItems.size) {
+                repeat(safeCols - rowItems.size) {
                     Spacer(modifier = Modifier.weight(1f))
                 }
             }
@@ -732,8 +1040,10 @@ private fun PhotoThumbnailGrid(
 private fun ThumbnailOptionCard(
     option: PromptChipOption,
     isSelected: Boolean,
+    removeMode: Boolean,
     aspectRatio: Float,
     fitFullImage: Boolean,
+    centerImage: Boolean,
     customThumbPath: String?,
     thumbVersion: Int,
     onClick: () -> Unit,
@@ -742,13 +1052,23 @@ private fun ThumbnailOptionCard(
 ) {
     val context = LocalContext.current
     val shape = RoundedCornerShape(14.dp)
+    val contentScale = if (fitFullImage) ContentScale.Fit else ContentScale.Crop
+    val alignment = when {
+        centerImage -> Alignment.Center
+        fitFullImage -> Alignment.BottomCenter
+        else -> Alignment.TopCenter
+    }
 
     Surface(
         shape = shape,
         color = if (isSelected) DreamColors.RoyalIndigo.copy(alpha = 0.14f) else Color(0xEBFFFFFF),
         border = BorderStroke(
-            width = if (isSelected) 2.2.dp else 1.dp,
-            color = if (isSelected) DreamColors.RoyalIndigo else Color(0x889BC4D4)
+            width = if (isSelected || removeMode) 2.2.dp else 1.dp,
+            color = when {
+                removeMode -> Color(0xFFEF4444)
+                isSelected -> DreamColors.RoyalIndigo
+                else -> Color(0x889BC4D4)
+            }
         ),
         shadowElevation = if (isSelected) 3.dp else 0.dp,
         modifier = modifier
@@ -779,41 +1099,54 @@ private fun ThumbnailOptionCard(
                     AsyncImage(
                         model = req,
                         contentDescription = option.label.replace("\n", " "),
-                        contentScale = if (fitFullImage) ContentScale.Fit else ContentScale.Crop,
-                        alignment = if (fitFullImage) Alignment.BottomCenter else Alignment.TopCenter,
+                        contentScale = contentScale,
+                        alignment = alignment,
                         modifier = Modifier.fillMaxSize()
                     )
                 } else if (option.drawableRes != null) {
                     Image(
                         painter = painterResource(id = option.drawableRes),
                         contentDescription = option.label.replace("\n", " "),
-                        contentScale = if (fitFullImage) ContentScale.Fit else ContentScale.Crop,
-                        alignment = if (fitFullImage) Alignment.BottomCenter else Alignment.TopCenter,
+                        contentScale = contentScale,
+                        alignment = alignment,
                         modifier = Modifier.fillMaxSize()
                     )
                 } else {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalArrangement = Arrangement.spacedBy(3.dp),
                         modifier = Modifier.padding(6.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Filled.AddPhotoAlternate,
                             contentDescription = "Hold to add photo",
                             tint = DreamColors.RoyalIndigo.copy(alpha = 0.65f),
-                            modifier = Modifier.size(22.dp)
+                            modifier = Modifier.size(20.dp)
                         )
                         Text(
                             text = "Hold to add\nphoto",
-                            fontSize = 9.sp,
-                            lineHeight = 10.5.sp,
+                            fontSize = 8.5.sp,
+                            lineHeight = 10.sp,
                             color = DreamColors.MutedInk,
                             textAlign = TextAlign.Center
                         )
                     }
                 }
 
-                if (isSelected) {
+                if (removeMode) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(5.dp)
+                            .size(21.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFFDC2626))
+                            .border(1.5.dp, Color.White, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Filled.Close, contentDescription = "Remove", tint = Color.White, modifier = Modifier.size(13.dp))
+                    }
+                } else if (isSelected) {
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
@@ -824,12 +1157,7 @@ private fun ThumbnailOptionCard(
                             .border(1.5.dp, Color.White, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.Check,
-                            contentDescription = "Selected",
-                            tint = Color.White,
-                            modifier = Modifier.size(13.dp)
-                        )
+                        Icon(Icons.Filled.Check, contentDescription = "Selected", tint = Color.White, modifier = Modifier.size(13.dp))
                     }
                 }
             }
@@ -838,7 +1166,7 @@ private fun ThumbnailOptionCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(34.dp)
-                    .background(if (isSelected) DreamColors.RoyalIndigo else Color(0xF5FFFFFF))
+                    .background(if (isSelected && !removeMode) DreamColors.RoyalIndigo else Color(0xF5FFFFFF))
                     .padding(horizontal = 4.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -847,7 +1175,7 @@ private fun ThumbnailOptionCard(
                     fontSize = 10.sp,
                     lineHeight = 11.5.sp,
                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                    color = if (isSelected) Color.White else DreamColors.DeepInk,
+                    color = if (isSelected && !removeMode) Color.White else DreamColors.DeepInk,
                     textAlign = TextAlign.Center,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
@@ -859,11 +1187,12 @@ private fun ThumbnailOptionCard(
 
 @Composable
 private fun ColorSwatchGrid(
-    group: PromptChipGroup,
-    selectedOptionId: String?,
+    options: List<PromptChipOption>,
+    selectedIds: Set<String>,
+    removeMode: Boolean,
     onSelect: (PromptChipOption) -> Unit
 ) {
-    val rows = remember(group.id) { group.options.chunked(4) }
+    val rows = remember(options) { options.chunked(4) }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         rows.forEach { rowItems ->
             Row(
@@ -873,7 +1202,8 @@ private fun ColorSwatchGrid(
                 rowItems.forEach { option ->
                     ColorSwatchCard(
                         option = option,
-                        isSelected = option.id == selectedOptionId,
+                        isSelected = option.id in selectedIds,
+                        removeMode = removeMode,
                         onClick = { onSelect(option) },
                         modifier = Modifier.weight(1f)
                     )
@@ -890,6 +1220,7 @@ private fun ColorSwatchGrid(
 private fun ColorSwatchCard(
     option: PromptChipOption,
     isSelected: Boolean,
+    removeMode: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -900,10 +1231,14 @@ private fun ColorSwatchCard(
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(14.dp),
-        color = if (isSelected) DreamColors.RoyalIndigo.copy(alpha = 0.14f) else Color(0xCCFFFFFF),
+        color = if (isSelected && !removeMode) DreamColors.RoyalIndigo.copy(alpha = 0.14f) else Color(0xCCFFFFFF),
         border = BorderStroke(
-            width = if (isSelected) 2.dp else 1.dp,
-            color = if (isSelected) DreamColors.RoyalIndigo else Color(0x709BC4D4)
+            width = if (isSelected || removeMode) 2.dp else 1.dp,
+            color = when {
+                removeMode -> Color(0xFFEF4444)
+                isSelected -> DreamColors.RoyalIndigo
+                else -> Color(0x709BC4D4)
+            }
         ),
         modifier = modifier.testTag("chip_option_${option.id}")
     ) {
@@ -918,10 +1253,7 @@ private fun ColorSwatchCard(
                 modifier = Modifier
                     .size(40.dp)
                     .clip(CircleShape)
-                    .background(
-                        brush = Brush.linearGradient(colors = colors),
-                        shape = CircleShape
-                    )
+                    .background(brush = Brush.linearGradient(colors = colors), shape = CircleShape)
                     .border(
                         width = if (isSelected) 2.2.dp else 1.2.dp,
                         color = if (isSelected) Color.White else Color(0x55000000),
@@ -929,13 +1261,10 @@ private fun ColorSwatchCard(
                     ),
                 contentAlignment = Alignment.Center
             ) {
-                if (isSelected) {
-                    Icon(
-                        imageVector = Icons.Filled.Check,
-                        contentDescription = "Selected ${option.label}",
-                        tint = checkTint,
-                        modifier = Modifier.size(19.dp)
-                    )
+                if (removeMode) {
+                    Icon(Icons.Filled.Close, contentDescription = "Remove", tint = Color(0xFFDC2626), modifier = Modifier.size(18.dp))
+                } else if (isSelected) {
+                    Icon(Icons.Filled.Check, contentDescription = "Selected ${option.label}", tint = checkTint, modifier = Modifier.size(19.dp))
                 }
             }
             Text(
@@ -943,7 +1272,7 @@ private fun ColorSwatchCard(
                 fontSize = 10.sp,
                 lineHeight = 11.5.sp,
                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                color = if (isSelected) DreamColors.RoyalIndigo else DreamColors.DeepInk,
+                color = if (isSelected && !removeMode) DreamColors.RoyalIndigo else DreamColors.DeepInk,
                 textAlign = TextAlign.Center,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis

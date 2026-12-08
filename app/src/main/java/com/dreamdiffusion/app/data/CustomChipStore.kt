@@ -12,13 +12,17 @@ import java.io.FileOutputStream
 /**
  * Local device-only store for:
  * 1. Custom thumbnail overrides assigned by long-pressing any visual picker card.
- * 2. User-created custom prompt chips ("O. Custom" tab).
+ * 2. Standalone user-created custom prompt chips ("★ Custom" tab).
+ * 3. Per-group user-added tags ("Add New Tags" inside ANY built-in section/group).
+ * 4. Hidden built-in tag IDs ("Remove Tags" inside ANY group, with one-tap Restore).
  *
  * Uses app-private filesDir so picked images stay available offline with zero storage permissions.
  */
 object CustomChipStore {
     private const val PREFS_NAME = "dream_custom_chips_v1"
     private const val KEY_CUSTOM_OPTIONS = "custom_options_json"
+    private const val KEY_GROUP_OPTIONS = "group_options_json"
+    private const val KEY_HIDDEN_IDS = "hidden_option_ids_json"
     private const val THUMBS_DIR = "custom_chip_thumbs"
     private const val MAX_DIM_PX = 360
 
@@ -28,13 +32,8 @@ object CustomChipStore {
         return dir
     }
 
-    private fun safeKey(optionId: String): String {
+    fun safeKey(optionId: String): String {
         return optionId.replace(Regex("[^a-zA-Z0-9_-]"), "_")
-    }
-
-    fun getCustomThumbFile(context: Context, optionId: String): File? {
-        val file = File(thumbsDir(context), "${safeKey(optionId)}.jpg")
-        return if (file.exists() && file.length() > 0L) file else null
     }
 
     fun getAllCustomThumbPaths(context: Context): Map<String, String> {
@@ -86,49 +85,27 @@ object CustomChipStore {
         File(thumbsDir(context), "${safeKey(optionId)}.jpg").delete()
     }
 
+    // --- Standalone ★ Custom tab ---
     fun loadCustomOptions(context: Context): List<PromptChipOption> {
         val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .getString(KEY_CUSTOM_OPTIONS, null) ?: return emptyList()
-        return try {
-            val arr = JSONArray(raw)
-            buildList {
-                for (i in 0 until arr.length()) {
-                    val obj = arr.getJSONObject(i)
-                    val id = obj.optString("id").trim()
-                    val label = obj.optString("label").trim()
-                    val tag = obj.optString("tag").trim()
-                    if (id.isNotEmpty() && label.isNotEmpty() && tag.isNotEmpty()) {
-                        add(PromptChipOption(id = id, label = label, promptTag = tag, drawableRes = null))
-                    }
-                }
-            }
-        } catch (_: Exception) {
-            emptyList()
-        }
+        return parseOptionArray(raw)
     }
 
     private fun saveCustomOptions(context: Context, list: List<PromptChipOption>) {
-        val arr = JSONArray()
-        list.forEach { opt ->
-            arr.put(
-                JSONObject()
-                    .put("id", opt.id)
-                    .put("label", opt.label)
-                    .put("tag", opt.promptTag)
-            )
-        }
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
-            .putString(KEY_CUSTOM_OPTIONS, arr.toString())
+            .putString(KEY_CUSTOM_OPTIONS, encodeOptionArray(list).toString())
             .apply()
     }
 
-    fun addCustomOption(context: Context, label: String, promptTag: String): List<PromptChipOption> {
+    fun addCustomOption(context: Context, label: String, promptTag: String, info: String? = null): List<PromptChipOption> {
         val cleanLabel = label.trim()
         val cleanTag = promptTag.trim().ifEmpty { cleanLabel }
+        val cleanInfo = info?.trim()?.takeIf { it.isNotEmpty() }
         val existing = loadCustomOptions(context)
         val id = "custom_${System.currentTimeMillis()}"
-        val updated = existing + PromptChipOption(id = id, label = cleanLabel, promptTag = cleanTag, drawableRes = null)
+        val updated = existing + PromptChipOption(id = id, label = cleanLabel, promptTag = cleanTag, info = cleanInfo)
         saveCustomOptions(context, updated)
         return updated
     }
@@ -138,5 +115,135 @@ object CustomChipStore {
         val updated = loadCustomOptions(context).filterNot { it.id == optionId }
         saveCustomOptions(context, updated)
         return updated
+    }
+
+    // --- Per-group "Add New Tags" (inside ANY built-in group) ---
+    fun loadAllGroupOptions(context: Context): Map<String, List<PromptChipOption>> {
+        val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_GROUP_OPTIONS, null) ?: return emptyMap()
+        return try {
+            val root = JSONObject(raw)
+            val result = mutableMapOf<String, List<PromptChipOption>>()
+            val keys = root.keys()
+            while (keys.hasNext()) {
+                val gId = keys.next()
+                val arr = root.optJSONArray(gId) ?: continue
+                result[gId] = parseOptionArray(arr.toString())
+            }
+            result
+        } catch (_: Exception) {
+            emptyMap()
+        }
+    }
+
+    private fun saveAllGroupOptions(context: Context, map: Map<String, List<PromptChipOption>>) {
+        val root = JSONObject()
+        map.forEach { (gId, list) ->
+            if (list.isNotEmpty()) {
+                root.put(gId, encodeOptionArray(list))
+            }
+        }
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_GROUP_OPTIONS, root.toString())
+            .apply()
+    }
+
+    fun addGroupOption(
+        context: Context,
+        groupId: String,
+        label: String,
+        promptTag: String,
+        info: String? = null
+    ): Map<String, List<PromptChipOption>> {
+        val cleanLabel = label.trim()
+        val cleanTag = promptTag.trim().ifEmpty { cleanLabel }
+        val cleanInfo = info?.trim()?.takeIf { it.isNotEmpty() }
+        val current = loadAllGroupOptions(context).toMutableMap()
+        val list = current[groupId].orEmpty()
+        val id = "usr_${safeKey(groupId)}_${System.currentTimeMillis()}"
+        current[groupId] = list + PromptChipOption(id = id, label = cleanLabel, promptTag = cleanTag, info = cleanInfo)
+        saveAllGroupOptions(context, current)
+        return current
+    }
+
+    fun deleteGroupOption(context: Context, groupId: String, optionId: String): Map<String, List<PromptChipOption>> {
+        removeCustomThumb(context, optionId)
+        val current = loadAllGroupOptions(context).toMutableMap()
+        val updated = current[groupId].orEmpty().filterNot { it.id == optionId }
+        if (updated.isEmpty()) current.remove(groupId) else current[groupId] = updated
+        saveAllGroupOptions(context, current)
+        return current
+    }
+
+    // --- Per-group "Remove Tags" (hide/restore built-in tags) ---
+    fun loadHiddenIds(context: Context): Set<String> {
+        val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_HIDDEN_IDS, null) ?: return emptySet()
+        return try {
+            val arr = JSONArray(raw)
+            buildSet {
+                for (i in 0 until arr.length()) {
+                    val v = arr.optString(i).trim()
+                    if (v.isNotEmpty()) add(v)
+                }
+            }
+        } catch (_: Exception) {
+            emptySet()
+        }
+    }
+
+    private fun saveHiddenIds(context: Context, ids: Set<String>) {
+        val arr = JSONArray()
+        ids.forEach { arr.put(it) }
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_HIDDEN_IDS, arr.toString())
+            .apply()
+    }
+
+    fun hideOption(context: Context, optionId: String): Set<String> {
+        val updated = loadHiddenIds(context) + optionId
+        saveHiddenIds(context, updated)
+        return updated
+    }
+
+    fun restoreOptions(context: Context, optionIds: Collection<String>): Set<String> {
+        val updated = loadHiddenIds(context) - optionIds.toSet()
+        saveHiddenIds(context, updated)
+        return updated
+    }
+
+    private fun parseOptionArray(raw: String): List<PromptChipOption> {
+        return try {
+            val arr = JSONArray(raw)
+            buildList {
+                for (i in 0 until arr.length()) {
+                    val obj = arr.getJSONObject(i)
+                    val id = obj.optString("id").trim()
+                    val label = obj.optString("label").trim()
+                    val tag = obj.optString("tag").trim()
+                    val info = obj.optString("info").trim().takeIf { it.isNotEmpty() }
+                    if (id.isNotEmpty() && label.isNotEmpty() && tag.isNotEmpty()) {
+                        add(PromptChipOption(id = id, label = label, promptTag = tag, info = info))
+                    }
+                }
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    private fun encodeOptionArray(list: List<PromptChipOption>): JSONArray {
+        val arr = JSONArray()
+        list.forEach { opt ->
+            val obj = JSONObject()
+                .put("id", opt.id)
+                .put("label", opt.label)
+                .put("tag", opt.promptTag)
+            if (!opt.info.isNullOrBlank()) obj.put("info", opt.info)
+            arr.put(obj)
+        }
+        return arr
     }
 }
