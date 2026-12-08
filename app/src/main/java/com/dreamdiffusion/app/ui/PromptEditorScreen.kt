@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.sp
 import com.dreamdiffusion.app.data.SettingsStore
 import com.dreamdiffusion.app.data.TamilPromptTranslator
 import com.dreamdiffusion.app.ui.components.GlassCard
+import com.dreamdiffusion.app.ui.components.PromptVisualPickerCard
 import com.dreamdiffusion.app.ui.theme.DreamColors
 import com.dreamdiffusion.app.vm.StudioUiState
 
@@ -302,9 +303,14 @@ fun PromptEditorScreen(
                     }
                 }
 
-                // TODO(v2.0.16): Quick Chips section will be added here in the next update
             }
         }
+
+        // Visual Option Picker (A. Hair Style, B. Hair Colour, ...)
+        PromptVisualPickerCard(
+            currentPrompt = ui.prompt,
+            onPromptChange = onPromptChange
+        )
 
         // Negative Prompt Card
         GlassCard(
