@@ -337,7 +337,7 @@ object LocalDreamEngine {
             while (System.currentTimeMillis() < deadline) {
                 if (!proc.isAlive) {
                     val code = try { proc.exitValue() } catch (_: Throwable) { -1 }
-                    val tail = synchronized(logLock) { logBuffer.takeLast(6).joinToString(" | ") }
+                    val tail = synchronized(logLock) { logBuffer.toList().takeLast(6).joinToString(" | ") }
                     lastError = "Engine stopped (code $code). ${tail.take(260)}"
                     flushLogToDisk()
                     serverProcess = null
@@ -494,7 +494,7 @@ object LocalDreamEngine {
                     lastError = if (cancelRequested) {
                         "CANCELLED"
                     } else if (serverProcess?.isAlive != true) {
-                        val tail = synchronized(logLock) { logBuffer.takeLast(4).joinToString(" | ") }
+                        val tail = synchronized(logLock) { logBuffer.toList().takeLast(4).joinToString(" | ") }
                         "Engine exited during generation. ${tail.take(240)}"
                     } else {
                         "Generation stream ended unexpectedly."
