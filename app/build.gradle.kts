@@ -13,8 +13,8 @@ android {
         applicationId = "com.dreamdiffusion.offline.studio"
         minSdk = 28
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = (System.getenv("VERSION_CODE")?.toIntOrNull() ?: 8).coerceAtLeast(8)
+        versionName = System.getenv("VERSION_NAME")?.takeIf { it.isNotBlank() } ?: "1.1.8"
 
         ndk {
             abiFilters += listOf("arm64-v8a")
@@ -45,6 +45,23 @@ android {
         }
     }
 
+    signingConfigs {
+        create("persistent") {
+            val envStore = System.getenv("RELEASE_STORE_FILE")?.takeIf { it.isNotBlank() }
+            if (envStore != null && file(envStore).exists()) {
+                storeFile = file(envStore)
+                storePassword = System.getenv("RELEASE_STORE_PASSWORD") ?: ""
+                keyAlias = System.getenv("RELEASE_KEY_ALIAS") ?: ""
+                keyPassword = System.getenv("RELEASE_KEY_PASSWORD") ?: ""
+            } else {
+                storeFile = file("debug.keystore")
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
@@ -52,10 +69,11 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("persistent")
         }
         debug {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("persistent")
         }
     }
 
