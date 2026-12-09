@@ -43,29 +43,33 @@ object PromptChipCatalogExtra {
     val lowerContourGroup = PromptChipGroup(
         id = "lower_contour",
         title = "Contour / Build",
-        subtitle = "உடல் அமைப்பு · Non-explicit style tags [Single Select]",
-        isPillMode = true,
+        subtitle = "கீழ் உடல் அமைப்பு (5 photo cards · Single Select)",
+        thumbnailAspectRatio = 0.88f,
+        fitFullImage = true,
+        centerImage = true,
         options = listOf(
-            PromptChipOption("lcon_petite", "Petite Slim", "petite slim lower torso proportion", info = "Slender narrow lower body silhouette"),
-            PromptChipOption("lcon_toned", "Toned Athletic", "toned athletic narrow lower silhouette", info = "Fit sculpted lower torso line"),
-            PromptChipOption("lcon_natural", "Natural Balanced", "natural balanced lower body silhouette", info = "Proportionate everyday natural build"),
-            PromptChipOption("lcon_soft_curvy", "Soft Curvy", "soft curvy lower pelvic proportion", info = "Soft feminine curved silhouette"),
-            PromptChipOption("lcon_full_plump", "Full Plump", "full plump curvy lower body contour", info = "Fuller voluptuous lower figure")
+            PromptChipOption("lcon_petite", "Petite Slim", "petite slim lower torso proportion", info = "Slender narrow lower body silhouette", drawableRes = R.drawable.lcon_petite),
+            PromptChipOption("lcon_toned", "Toned Athletic", "toned athletic narrow lower silhouette", info = "Fit sculpted lower torso line", drawableRes = R.drawable.lcon_toned),
+            PromptChipOption("lcon_natural", "Natural Balanced", "natural balanced lower body silhouette", info = "Proportionate everyday natural build", drawableRes = R.drawable.lcon_natural),
+            PromptChipOption("lcon_soft_curvy", "Soft Curvy", "soft curvy lower pelvic proportion", info = "Soft feminine curved silhouette", drawableRes = R.drawable.lcon_soft_curvy),
+            PromptChipOption("lcon_full_plump", "Full Plump", "full plump curvy lower body contour", info = "Fuller voluptuous lower figure", drawableRes = R.drawable.lcon_full_plump)
         )
     )
 
     val lowerGroomingGroup = PromptChipGroup(
         id = "lower_grooming",
         title = "Grooming / Trim",
-        subtitle = "முடி அளவு · Clean styling tags [Single Select]",
-        isPillMode = true,
+        subtitle = "Trim & Neatness Style (6 photo cards · Single Select)",
+        thumbnailAspectRatio = 0.90f,
+        fitFullImage = true,
+        centerImage = true,
         options = listOf(
-            PromptChipOption("lgrm_smooth", "Smooth Bare", "completely smooth clean-shaven bikini line", info = "No hair / smooth clean finish"),
-            PromptChipOption("lgrm_light_trim", "Lightly Trimmed", "neatly short-trimmed minimal bikini grooming", info = "Very short neat trim"),
-            PromptChipOption("lgrm_strip", "Narrow Strip", "neat narrow landing-strip bikini grooming", info = "Clean thin vertical trim"),
-            PromptChipOption("lgrm_triangle", "Small Triangle", "small tidy natural triangle grooming", info = "Compact natural shape"),
-            PromptChipOption("lgrm_moderate", "Moderate Natural", "moderate natural untrimmed body hair", info = "Natural everyday medium volume"),
-            PromptChipOption("lgrm_full", "Full Natural", "full natural unshaven body hair", info = "Untrimmed natural look")
+            PromptChipOption("lgrm_smooth", "Smooth Bare", "completely smooth clean-shaven bikini line", info = "No hair / smooth clean finish", drawableRes = R.drawable.lgrm_smooth),
+            PromptChipOption("lgrm_light_trim", "Lightly Trimmed", "neatly short-trimmed minimal bikini grooming", info = "Very short neat trim", drawableRes = R.drawable.lgrm_light_trim),
+            PromptChipOption("lgrm_strip", "Narrow Strip", "neat narrow landing-strip bikini grooming", info = "Clean thin vertical trim", drawableRes = R.drawable.lgrm_strip),
+            PromptChipOption("lgrm_triangle", "Small Triangle", "small tidy natural triangle grooming", info = "Compact natural shape", drawableRes = R.drawable.lgrm_triangle),
+            PromptChipOption("lgrm_moderate", "Moderate Natural", "moderate natural untrimmed body hair", info = "Natural everyday medium volume", drawableRes = R.drawable.lgrm_moderate),
+            PromptChipOption("lgrm_full", "Full Natural", "full natural unshaven body hair", info = "Untrimmed natural look", drawableRes = R.drawable.lgrm_full)
         )
     )
 
