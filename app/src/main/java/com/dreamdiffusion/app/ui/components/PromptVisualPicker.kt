@@ -26,6 +26,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -33,6 +35,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AddPhotoAlternate
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
@@ -42,6 +45,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.RemoveCircleOutline
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Style
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -81,6 +85,7 @@ import com.dreamdiffusion.app.data.PromptChipCatalog
 import com.dreamdiffusion.app.data.PromptChipGroup
 import com.dreamdiffusion.app.data.PromptChipOption
 import com.dreamdiffusion.app.data.PromptChipSection
+import com.dreamdiffusion.app.data.UserSectionDef
 import com.dreamdiffusion.app.ui.theme.DreamColors
 import java.io.File
 
@@ -95,6 +100,7 @@ private const val CUSTOM_GROUP_ID = "custom_chips"
  * - Universal "Add New Tags" & "Remove Tags" inside EVERY group
  * - Long-press ANY photo/placeholder card to set or replace its thumbnail offline via Photo Picker
  */
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun PromptVisualPickerCard(
     currentPrompt: String,
@@ -119,6 +125,7 @@ fun PromptVisualPickerCard(
     var pendingPickOptionId by remember { mutableStateOf<String?>(null) }
     var showAddGroupDialog by remember { mutableStateOf(false) }
     var deleteGroupTarget by remember { mutableStateOf<PromptChipSection?>(null) }
+    var priorityEditTarget by remember { mutableStateOf<UserSectionDef?>(null) }
 
     val thumbPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
@@ -134,34 +141,17 @@ fun PromptVisualPickerCard(
         }
     }
 
-    val allSections = remember(customOptions, userSections) {
-        val mappedUserSections = userSections.map { def ->
-            val grpId = "ugrp_${def.id}"
-            PromptChipSection(
-                id = def.id,
-                code = "+",
-                title = def.title,
-                groups = listOf(
-                    PromptChipGroup(
-                        id = grpId,
-                        title = def.title,
-                        subtitle = if (def.isPillMode) {
-                            "${def.title} · Tap + Add New Tags"
-                        } else {
-                            "${def.title} · Long-press any card to add photo"
-                        },
-                        options = emptyList(),
-                        thumbnailAspectRatio = 0.85f,
-                        multiSelect = def.multiSelect,
-                        isPillMode = def.isPillMode
-                    )
-                )
-            )
-        }
+    val orderedSections = remember(userSections) {
+        val mappedUserSections = userSections.map { def -> CustomChipStore.toUserChipSection(def) }
+        (PromptChipCatalog.sections + mappedUserSections).sortedBy { it.priorityOrder }
+    }
+    val userSectionIds = remember(userSections) { userSections.map { it.id }.toSet() }
+    val allSections = remember(customOptions, orderedSections) {
         val customSection = PromptChipSection(
             id = CUSTOM_SECTION_ID,
             code = "★",
             title = "Custom",
+            priorityOrder = 999,
             groups = listOf(
                 PromptChipGroup(
                     id = CUSTOM_GROUP_ID,
@@ -173,7 +163,7 @@ fun PromptVisualPickerCard(
                 )
             )
         )
-        PromptChipCatalog.sections + mappedUserSections + customSection
+        orderedSections + customSection
     }
 
     var selectedSectionId by remember { mutableStateOf(allSections.first().id) }
@@ -200,16 +190,13 @@ fun PromptVisualPickerCard(
         else extraInActiveGroup.map { it.id }.toSet()
     }
 
-    val activeBuiltInSelections = remember(currentPrompt, groupAddedOptions, allSections) {
-        val base = PromptChipCatalog.allSelected(currentPrompt, groupAddedOptions)
-        val userPicked = allSections
-            .filter { sec -> userSections.any { it.id == sec.id } }
-            .flatMap { it.groups }
-            .flatMap { g ->
+    val activeBuiltInSelections = remember(currentPrompt, groupAddedOptions, orderedSections) {
+        orderedSections.flatMap { sec ->
+            sec.groups.flatMap { g ->
                 PromptChipCatalog.findAllSelected(currentPrompt, g, groupAddedOptions[g.id].orEmpty())
                     .map { g to it }
             }
-        base + userPicked
+        }
     }
     val activeCustomSelections = remember(currentPrompt, customOptions) {
         customOptions.filter { PromptChipCatalog.isTagSelected(currentPrompt, it) }
@@ -350,7 +337,12 @@ fun PromptVisualPickerCard(
                             onRemove = {
                                 onPromptChange(
                                     PromptChipCatalog.toggleInGroup(
-                                        currentPrompt, group, option, groupAddedOptions[group.id].orEmpty()
+                                        currentPrompt = currentPrompt,
+                                        group = group,
+                                        option = option,
+                                        extraOptions = groupAddedOptions[group.id].orEmpty(),
+                                        orderedSections = orderedSections,
+                                        extraByGroup = groupAddedOptions
                                     )
                                 )
                             }
@@ -386,18 +378,30 @@ fun PromptVisualPickerCard(
                             } else {
                                 PromptChipCatalog.countSelectedInSection(currentPrompt, section, groupAddedOptions)
                             }
+                            val tabShape = RoundedCornerShape(12.dp)
+                            val isTabUser = section.id in userSectionIds
                             Surface(
-                                onClick = {
-                                    selectedSectionId = section.id
-                                    removeMode = false
-                                },
-                                shape = RoundedCornerShape(12.dp),
+                                shape = tabShape,
                                 color = if (isSelected) DreamColors.RoyalIndigo else DreamColors.GlassSurfaceStrong,
                                 border = BorderStroke(
                                     width = 1.dp,
                                     color = if (isSelected) DreamColors.RoyalIndigo else DreamColors.GlassBorder
                                 ),
-                                modifier = Modifier.testTag("section_tab_${section.id}")
+                                modifier = Modifier
+                                    .clip(tabShape)
+                                    .combinedClickable(
+                                        onClick = {
+                                            selectedSectionId = section.id
+                                            removeMode = false
+                                        },
+                                        onLongClick = {
+                                            if (isTabUser) {
+                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                priorityEditTarget = userSections.firstOrNull { it.id == section.id }
+                                            }
+                                        }
+                                    )
+                                    .testTag("section_tab_${section.id}")
                             ) {
                                 Row(
                                     modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
@@ -578,7 +582,7 @@ fun PromptVisualPickerCard(
                                     modifier = Modifier.size(26.dp)
                                 )
                                 Text(
-                                    text = "No tags yet — tap Add New Tags",
+                                    text = "No tags yet — tap Add New Tags or Size Tags",
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = DreamColors.DeepInk
@@ -593,7 +597,14 @@ fun PromptVisualPickerCard(
                             onSelect = { opt ->
                                 if (removeMode) handleRemoveOrHide(opt)
                                 else onPromptChange(
-                                    PromptChipCatalog.toggleInGroup(currentPrompt, activeGroup, opt, extraInActiveGroup)
+                                    PromptChipCatalog.toggleInGroup(
+                                            currentPrompt = currentPrompt,
+                                            group = activeGroup,
+                                            option = opt,
+                                            extraOptions = extraInActiveGroup,
+                                            orderedSections = orderedSections,
+                                            extraByGroup = groupAddedOptions
+                                        )
                                 )
                             },
                             onShowInfo = { opt -> infoDialogOption = opt }
@@ -609,7 +620,14 @@ fun PromptVisualPickerCard(
                                 onSelect = { opt ->
                                     if (removeMode) handleRemoveOrHide(opt)
                                     else onPromptChange(
-                                        PromptChipCatalog.toggleInGroup(currentPrompt, activeGroup, opt, extraInActiveGroup)
+                                        PromptChipCatalog.toggleInGroup(
+                                            currentPrompt = currentPrompt,
+                                            group = activeGroup,
+                                            option = opt,
+                                            extraOptions = extraInActiveGroup,
+                                            orderedSections = orderedSections,
+                                            extraByGroup = groupAddedOptions
+                                        )
                                     )
                                 }
                             )
@@ -622,7 +640,14 @@ fun PromptVisualPickerCard(
                                 onSelect = { opt ->
                                     if (removeMode) handleRemoveOrHide(opt)
                                     else onPromptChange(
-                                        PromptChipCatalog.toggleInGroup(currentPrompt, activeGroup, opt, extraInActiveGroup)
+                                        PromptChipCatalog.toggleInGroup(
+                                            currentPrompt = currentPrompt,
+                                            group = activeGroup,
+                                            option = opt,
+                                            extraOptions = extraInActiveGroup,
+                                            orderedSections = orderedSections,
+                                            extraByGroup = groupAddedOptions
+                                        )
                                     )
                                 },
                                 onShowInfo = { opt -> infoDialogOption = opt }
@@ -646,7 +671,14 @@ fun PromptVisualPickerCard(
                                     onPromptChange(PromptChipCatalog.toggleMultiSelect(currentPrompt, opt))
                                 } else {
                                     onPromptChange(
-                                        PromptChipCatalog.toggleInGroup(currentPrompt, activeGroup, opt, extraInActiveGroup)
+                                        PromptChipCatalog.toggleInGroup(
+                                            currentPrompt = currentPrompt,
+                                            group = activeGroup,
+                                            option = opt,
+                                            extraOptions = extraInActiveGroup,
+                                            orderedSections = orderedSections,
+                                            extraByGroup = groupAddedOptions
+                                        )
                                     )
                                 }
                             },
@@ -661,12 +693,27 @@ fun PromptVisualPickerCard(
                         )
                     }
 
-                    // Universal Bottom Action Row: "+ Add New Tags" · "Remove Tags" · "Restore (N)"
+                    val activeUserDef = remember(activeSection.id, userSections) {
+                        userSections.firstOrNull { it.id == activeSection.id }
+                    }
+                    // Universal Bottom Action Row: "+ Add New Tags" · "Remove Tags" · "Size Tags" · "Priority" · "Delete"
                     GroupTagActionRow(
                         removeMode = removeMode,
                         hiddenCount = hiddenInActiveGroup.size,
                         canDeleteGroup = isUserSection,
+                        showSizePresetButton = isUserSection || visibleOptions.isEmpty(),
+                        priorityLabel = activeUserDef?.let { CustomChipStore.tierLabelFor(it.priorityOrder) },
                         onAddTag = { addTagTargetGroup = activeGroup.id to activeGroup.title },
+                        onFillSizeTags = {
+                            groupAddedOptions = CustomChipStore.addSizePresetToGroup(
+                                context = context,
+                                groupId = activeGroup.id,
+                                groupTitle = activeSection.title
+                            )
+                        },
+                        onEditPriority = {
+                            if (activeUserDef != null) priorityEditTarget = activeUserDef
+                        },
                         onToggleRemove = { removeMode = !removeMode },
                         onRestoreHidden = {
                             hiddenIds = CustomChipStore.restoreOptions(context, hiddenInActiveGroup)
@@ -850,11 +897,16 @@ fun PromptVisualPickerCard(
         var groupName by remember { mutableStateOf("") }
         var pillStyle by remember { mutableStateOf(false) }
         var allowMulti by remember { mutableStateOf(false) }
+        var selectedPriority by remember { mutableIntStateOf(95) }
+        var autoAddSizeTags by remember { mutableStateOf(true) }
         AlertDialog(
             onDismissRequest = { showAddGroupDialog = false },
             title = { Text("Create New Group", fontWeight = FontWeight.Bold, fontSize = 17.sp) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.verticalScroll(rememberScrollState())
+                ) {
                     OutlinedTextField(
                         value = groupName,
                         onValueChange = { groupName = it },
@@ -932,6 +984,75 @@ fun PromptVisualPickerCard(
                             }
                         }
                     }
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            "Smart Prompt Priority Tier",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = DreamColors.DeepInk
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            CustomChipStore.PRIORITY_TIERS.forEach { tier ->
+                                val picked = selectedPriority == tier.priorityOrder
+                                Surface(
+                                    onClick = { selectedPriority = tier.priorityOrder },
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = if (picked) DreamColors.RoyalIndigo else Color(0xFFF1F5F9),
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (picked) DreamColors.RoyalIndigo else Color(0xFFCBD5E1)
+                                    )
+                                ) {
+                                    Text(
+                                        text = tier.label,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (picked) Color.White else DreamColors.DeepInk,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    Surface(
+                        onClick = { autoAddSizeTags = !autoAddSizeTags },
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (autoAddSizeTags) DreamColors.PeacockBlue.copy(alpha = 0.14f) else Color(0xFFF8FAFC),
+                        border = BorderStroke(
+                            1.dp,
+                            if (autoAddSizeTags) DreamColors.PeacockBlue else Color(0xFFCBD5E1)
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.AutoAwesome,
+                                contentDescription = null,
+                                tint = if (autoAddSizeTags) DreamColors.PeacockBlue else DreamColors.MutedInk,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = "Auto-add Size / பருமன் Tags (6: XS → Extra Full)",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = DreamColors.DeepInk,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                text = if (autoAddSizeTags) "ON" else "OFF",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (autoAddSizeTags) DreamColors.PeacockBlue else DreamColors.MutedInk
+                            )
+                        }
+                    }
                     Text(
                         text = "உருவாக்கியதும் உள்ளே Add New Tags அழுத்தி tags & long-press செய்து photos சேர்க்கலாம்.",
                         fontSize = 11.sp,
@@ -947,8 +1068,16 @@ fun PromptVisualPickerCard(
                             context = context,
                             title = groupName,
                             isPillMode = pillStyle,
-                            multiSelect = allowMulti
+                            multiSelect = allowMulti,
+                            priorityOrder = selectedPriority
                         )
+                        if (autoAddSizeTags) {
+                            groupAddedOptions = CustomChipStore.addSizePresetToGroup(
+                                context = context,
+                                groupId = "ugrp_${created.id}",
+                                groupTitle = created.title
+                            )
+                        }
                         userSections = list
                         selectedSectionId = created.id
                         removeMode = false
@@ -961,6 +1090,70 @@ fun PromptVisualPickerCard(
             },
             dismissButton = {
                 TextButton(onClick = { showAddGroupDialog = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    // Edit Priority Tier Dialog for User-Created Groups
+    priorityEditTarget?.let { targetSec ->
+        var chosenPriority by remember(targetSec.id) { mutableIntStateOf(targetSec.priorityOrder) }
+        AlertDialog(
+            onDismissRequest = { priorityEditTarget = null },
+            title = { Text("Priority Order: ${targetSec.title}", fontWeight = FontWeight.Bold, fontSize = 17.sp) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Prompt & Tab வரிசையில் இந்த group எங்கே வர வேண்டும் என்பதைத் தேர்வு செய்யவும்:",
+                        fontSize = 12.sp,
+                        color = DreamColors.MutedInk
+                    )
+                    CustomChipStore.PRIORITY_TIERS.forEach { tier ->
+                        val picked = chosenPriority == tier.priorityOrder
+                        Surface(
+                            onClick = { chosenPriority = tier.priorityOrder },
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (picked) DreamColors.RoyalIndigo.copy(alpha = 0.14f) else Color(0xFFF8FAFC),
+                            border = BorderStroke(
+                                1.2.dp,
+                                if (picked) DreamColors.RoyalIndigo else Color(0xFFE2E8F0)
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column {
+                                    Text(tier.label, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = DreamColors.DeepInk)
+                                    Text(tier.hint, fontSize = 11.sp, color = DreamColors.MutedInk)
+                                }
+                                if (picked) {
+                                    Icon(Icons.Filled.Check, contentDescription = "Selected", tint = DreamColors.RoyalIndigo, modifier = Modifier.size(18.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val updated = CustomChipStore.updateUserSectionPriority(context, targetSec.id, chosenPriority)
+                        userSections = updated
+                        val newOrdered = (PromptChipCatalog.sections + updated.map { CustomChipStore.toUserChipSection(it) })
+                            .sortedBy { it.priorityOrder }
+                        val reordered = PromptChipCatalog.reorderPromptByPriority(currentPrompt, newOrdered, groupAddedOptions)
+                        if (reordered != currentPrompt) onPromptChange(reordered)
+                        priorityEditTarget = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = DreamColors.RoyalIndigo)
+                ) {
+                    Text("Save Order")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { priorityEditTarget = null }) { Text("Cancel") }
             }
         )
     }
@@ -1011,7 +1204,11 @@ private fun GroupTagActionRow(
     removeMode: Boolean,
     hiddenCount: Int,
     canDeleteGroup: Boolean,
+    showSizePresetButton: Boolean,
+    priorityLabel: String?,
     onAddTag: () -> Unit,
+    onFillSizeTags: () -> Unit,
+    onEditPriority: () -> Unit,
     onToggleRemove: () -> Unit,
     onRestoreHidden: () -> Unit,
     onDeleteGroup: () -> Unit
@@ -1037,6 +1234,44 @@ private fun GroupTagActionRow(
             ) {
                 Icon(Icons.Filled.Add, contentDescription = null, tint = DreamColors.RoyalIndigo, modifier = Modifier.size(14.dp))
                 Text("Add New Tags", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = DreamColors.RoyalIndigo)
+            }
+        }
+
+        if (showSizePresetButton) {
+            Surface(
+                onClick = onFillSizeTags,
+                shape = RoundedCornerShape(20.dp),
+                color = DreamColors.PeacockBlue.copy(alpha = 0.12f),
+                border = BorderStroke(1.dp, DreamColors.PeacockBlue.copy(alpha = 0.45f)),
+                modifier = Modifier.testTag("fill_size_tags_button")
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = DreamColors.PeacockBlue, modifier = Modifier.size(14.dp))
+                    Text("Add Size Tags", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = DreamColors.PeacockBlue)
+                }
+            }
+        }
+
+        if (priorityLabel != null) {
+            Surface(
+                onClick = onEditPriority,
+                shape = RoundedCornerShape(20.dp),
+                color = DreamColors.RoyalGold.copy(alpha = 0.14f),
+                border = BorderStroke(1.dp, DreamColors.RoyalGold.copy(alpha = 0.50f)),
+                modifier = Modifier.testTag("edit_group_priority_button")
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Icon(Icons.Filled.Tune, contentDescription = null, tint = DreamColors.DeepInk, modifier = Modifier.size(14.dp))
+                    Text("Order: $priorityLabel", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = DreamColors.DeepInk)
+                }
             }
         }
 

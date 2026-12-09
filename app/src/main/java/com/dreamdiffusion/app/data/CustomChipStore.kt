@@ -22,7 +22,14 @@ data class UserSectionDef(
     val id: String,
     val title: String,
     val isPillMode: Boolean,
-    val multiSelect: Boolean
+    val multiSelect: Boolean,
+    val priorityOrder: Int = 95
+)
+
+data class PriorityTierOption(
+    val label: String,
+    val priorityOrder: Int,
+    val hint: String
 )
 
 object CustomChipStore {
@@ -33,6 +40,44 @@ object CustomChipStore {
     private const val KEY_USER_SECTIONS = "user_sections_json"
     private const val THUMBS_DIR = "custom_chip_thumbs"
     private const val MAX_DIM_PX = 360
+
+    val PRIORITY_TIERS: List<PriorityTierOption> = listOf(
+        PriorityTierOption("Framing", 15, "Shot distance & angle"),
+        PriorityTierOption("Subject", 45, "Region, age & look"),
+        PriorityTierOption("Body", 95, "Body shape & size"),
+        PriorityTierOption("Dress & Pose", 135, "Clothing & pose"),
+        PriorityTierOption("Face & Hair", 185, "Hair, face & expression"),
+        PriorityTierOption("Scene", 275, "Location, light & film")
+    )
+
+    fun tierLabelFor(priorityOrder: Int): String {
+        return PRIORITY_TIERS.minByOrNull { kotlin.math.abs(it.priorityOrder - priorityOrder) }?.label ?: "Body"
+    }
+
+    fun toUserChipSection(def: UserSectionDef): PromptChipSection {
+        val grpId = "ugrp_${def.id}"
+        return PromptChipSection(
+            id = def.id,
+            code = "+",
+            title = def.title,
+            priorityOrder = def.priorityOrder,
+            groups = listOf(
+                PromptChipGroup(
+                    id = grpId,
+                    title = def.title,
+                    subtitle = if (def.isPillMode) {
+                        "${def.title} · Tap Add New Tags or Fill Size Tags"
+                    } else {
+                        "${def.title} · Long-press any card to add photo"
+                    },
+                    options = emptyList(),
+                    thumbnailAspectRatio = 0.85f,
+                    multiSelect = def.multiSelect,
+                    isPillMode = def.isPillMode
+                )
+            )
+        )
+    }
 
     private fun thumbsDir(context: Context): File {
         val dir = File(context.filesDir, THUMBS_DIR)
@@ -239,7 +284,8 @@ object CustomChipStore {
                                 id = id,
                                 title = title,
                                 isPillMode = o.optBoolean("isPillMode", false),
-                                multiSelect = o.optBoolean("multiSelect", false)
+                                multiSelect = o.optBoolean("multiSelect", false),
+                                priorityOrder = o.optInt("priorityOrder", 95)
                             )
                         )
                     }
@@ -259,6 +305,7 @@ object CustomChipStore {
                     .put("title", s.title)
                     .put("isPillMode", s.isPillMode)
                     .put("multiSelect", s.multiSelect)
+                    .put("priorityOrder", s.priorityOrder)
             )
         }
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -271,14 +318,90 @@ object CustomChipStore {
         context: Context,
         title: String,
         isPillMode: Boolean,
-        multiSelect: Boolean
+        multiSelect: Boolean,
+        priorityOrder: Int = 95
     ): Pair<UserSectionDef, List<UserSectionDef>> {
         val clean = title.trim()
         val id = "usec_${System.currentTimeMillis()}"
-        val def = UserSectionDef(id = id, title = clean, isPillMode = isPillMode, multiSelect = multiSelect)
+        val def = UserSectionDef(
+            id = id,
+            title = clean,
+            isPillMode = isPillMode,
+            multiSelect = multiSelect,
+            priorityOrder = priorityOrder
+        )
         val updated = loadUserSections(context) + def
         saveUserSections(context, updated)
         return def to updated
+    }
+
+    fun updateUserSectionPriority(
+        context: Context,
+        sectionId: String,
+        priorityOrder: Int
+    ): List<UserSectionDef> {
+        val updated = loadUserSections(context).map {
+            if (it.id == sectionId) it.copy(priorityOrder = priorityOrder) else it
+        }
+        saveUserSections(context, updated)
+        return updated
+    }
+
+    /**
+     * Populates a clean 6-level size / thickness preset (XS -> Extra Full) inside a custom or built-in group.
+     * Avoids duplicating existing labels and uses clean descriptive English shape tags for SD 1.5.
+     */
+    fun addSizePresetToGroup(
+        context: Context,
+        groupId: String,
+        groupTitle: String
+    ): Map<String, List<PromptChipOption>> {
+        val topic = groupTitle.replace(Regex("^[+\s.]+"), "").trim().ifEmpty { "proportion" }
+        val lowerTopic = topic.lowercase()
+        val isLowerIntimate = listOf("pussy", "yoni", "vulva", "intimate", "groin", "bikini").any { it in lowerTopic }
+        val isGlutes = listOf("butt", "glute", "hip", "booty", "ass", "bum").any { it in lowerTopic }
+
+        val presets: List<Triple<String, String, String>> = when {
+            isLowerIntimate -> listOf(
+                Triple("XS / Petite", "petite slim narrow lower silhouette, toned", "மெலிந்த / சின்ன அமைப்பு"),
+                Triple("Small / Neat", "neat small slender lower contour, natural", "சிறிய நேர்த்தியான அமைப்பு"),
+                Triple("Average / Med", "balanced average lower curve, natural", "சாதாரண நடுத்தர அளவு"),
+                Triple("Full / Plump", "full plump curvy lower contour, soft rounded", "நிறைவான / பருமனான அமைப்பு"),
+                Triple("Thick / Heavy", "thick full rounded lower build, voluptuous", "தடித்த / சதைப்பற்றுள்ள அமைப்பு"),
+                Triple("Extra Full", "extra full wide voluptuous lower contour, soft", "மிகவும் பருமனான அமைப்பு")
+            )
+            isGlutes -> listOf(
+                Triple("XS / Flat", "slim flat compact $lowerTopic, narrow frame", "மிக மெல்லிய / சின்ன அளவு"),
+                Triple("Small / Pert", "small pert lifted $lowerTopic, slender proportions", "சிறிய இறுக்கமான அளவு"),
+                Triple("Average / Med", "average balanced natural $lowerTopic shape", "நடுத்தர சாதாரண அளவு"),
+                Triple("Full / Curvy", "full round curvy $lowerTopic, wide hips", "நிறைவான வளைவான அளவு"),
+                Triple("Thick / Plush", "thick plump big $lowerTopic, curvy lower body", "பருமனான / பெரிய அளவு"),
+                Triple("Extra Heavy", "extra thick very large voluminous $lowerTopic, wide curvy hips", "மிகவும் பெரிய / பருமனான அளவு")
+            )
+            else -> listOf(
+                Triple("XS / Slim", "extra small slim delicate $lowerTopic", "மிக சிறிய / மெல்லிய அளவு"),
+                Triple("Small / Petite", "small petite $lowerTopic", "சிறிய அளவு"),
+                Triple("Average / Med", "average medium balanced $lowerTopic", "நடுத்தர அளவு"),
+                Triple("Full / Thick", "full thick rounded $lowerTopic", "நிறைவான / தடித்த அளவு"),
+                Triple("Plump / Heavy", "plump heavy generous $lowerTopic", "பருமனான அளவு"),
+                Triple("Extra Full", "extra full wide prominent $lowerTopic", "மிகவும் பெரிய / பருமனான அளவு")
+            )
+        }
+
+        val current = loadAllGroupOptions(context).toMutableMap()
+        val existingList = current[groupId].orEmpty().toMutableList()
+        val existingLabels = existingList.map { it.label.lowercase() }.toMutableSet()
+        val baseTs = System.currentTimeMillis()
+        presets.forEachIndexed { idx, (lbl, tag, inf) ->
+            if (lbl.lowercase() !in existingLabels) {
+                val id = "usr_${safeKey(groupId)}_sz_${baseTs}_$idx"
+                existingList.add(PromptChipOption(id = id, label = lbl, promptTag = tag, info = inf))
+                existingLabels.add(lbl.lowercase())
+            }
+        }
+        current[groupId] = existingList
+        saveAllGroupOptions(context, current)
+        return current
     }
 
     fun deleteUserSection(context: Context, sectionId: String): Pair<List<UserSectionDef>, Map<String, List<PromptChipOption>>> {

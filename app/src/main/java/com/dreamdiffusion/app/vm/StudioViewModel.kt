@@ -8,6 +8,8 @@ import android.provider.OpenableColumns
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.dreamdiffusion.app.data.CloudinaryUploader
+import com.dreamdiffusion.app.data.CustomChipStore
+import com.dreamdiffusion.app.data.PromptChipCatalog
 import com.dreamdiffusion.app.data.DownloadForegroundService
 import com.dreamdiffusion.app.data.DownloadState
 import com.dreamdiffusion.app.data.GalleryItem
@@ -563,10 +565,37 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     _ui.update { it.copy(lastTranslatedPrompt = null) }
                     rawPrompt
                 }
+                val userSections = CustomChipStore.loadUserSections(appCtx).map {
+                    CustomChipStore.toUserChipSection(it)
+                }
+                val orderedSections = (PromptChipCatalog.sections + userSections)
+                    .sortedBy { it.priorityOrder }
+                val extraByGroup = CustomChipStore.loadAllGroupOptions(appCtx)
+                val prioritizedPrompt = PromptChipCatalog.reorderPromptByPriority(
+                    prompt = englishPrompt,
+                    orderedSections = orderedSections,
+                    extraByGroup = extraByGroup
+                )
                 val finalPrompt = if (cur.settings.autoEnhancePrompt) {
-                    PromptEnhancer.enhance(englishPrompt)
+                    PromptEnhancer.enhance(prioritizedPrompt)
                 } else {
-                    englishPrompt
+                    prioritizedPrompt
+                }
+
+                val counterNeg = PromptChipCatalog.autoCounterNegatives(finalPrompt)
+                val baseNeg = cur.settings.negativePrompt.trim()
+                val effectiveNegative = if (counterNeg.isBlank()) {
+                    baseNeg
+                } else {
+                    val existingLower = baseNeg.split(",").map { it.trim().lowercase() }.toSet()
+                    val extraNegTokens = counterNeg.split(",")
+                        .map { it.trim() }
+                        .filter { it.isNotEmpty() && it.lowercase() !in existingLower }
+                    when {
+                        extraNegTokens.isEmpty() -> baseNeg
+                        baseNeg.isEmpty() -> extraNegTokens.joinToString(", ")
+                        else -> "$baseNeg, ${extraNegTokens.joinToString(", ")}"
+                    }
                 }
 
                 val actualSeed = if (cur.settings.parsedSeed < 0L) {
@@ -580,7 +609,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     modelDir = ModelCatalog.getModelDir(appCtx, spec),
                     backendType = spec.backendType,
                     prompt = finalPrompt,
-                    negativePrompt = cur.settings.negativePrompt.trim(),
+                    negativePrompt = effectiveNegative,
                     width = effW,
                     height = effH,
                     steps = cur.settings.steps,

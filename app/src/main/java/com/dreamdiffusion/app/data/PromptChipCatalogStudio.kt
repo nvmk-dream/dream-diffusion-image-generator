@@ -298,18 +298,4 @@ object PromptChipCatalogStudio {
         )
     )
 
-    val studioSections: List<PromptChipSection> = listOf(
-        PromptChipSection("sec_age", "O", "Age", listOf(ageGroup)),
-        PromptChipSection("sec_expression", "P", "Expression", listOf(expressionGroup)),
-        PromptChipSection("sec_arm_pose", "Q", "Arm Pose", listOf(armPoseGroup)),
-        PromptChipSection("sec_body_pose", "R", "Body Pose", listOf(bodyPoseGroup)),
-        PromptChipSection("sec_dress", "S", "Dress", listOf(dressTraditionalGroup, dressModernGroup)),
-        PromptChipSection("sec_location", "T", "Location", listOf(locationOutdoorGroup, locationIndoorGroup)),
-        PromptChipSection("sec_distance", "U", "Distance", listOf(viewingDistanceGroup)),
-        PromptChipSection("sec_angle", "V", "Cam Angle", listOf(cameraAngleGroup)),
-        PromptChipSection("sec_lighting", "W", "Lighting", listOf(lightingGroup)),
-        PromptChipSection("sec_makeup", "X", "Makeup", listOf(makeupGroup)),
-        PromptChipSection("sec_accessories", "Y", "Jewelry", listOf(accessoriesGroup)),
-        PromptChipSection("sec_cam_look", "Z", "Film Look", listOf(cameraLookGroup))
-    )
 }

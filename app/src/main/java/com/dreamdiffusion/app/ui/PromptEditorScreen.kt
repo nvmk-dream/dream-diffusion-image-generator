@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Casino
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.RestartAlt
+import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -38,15 +39,19 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.dreamdiffusion.app.data.CustomChipStore
+import com.dreamdiffusion.app.data.PromptChipCatalog
 import com.dreamdiffusion.app.data.SettingsStore
 import com.dreamdiffusion.app.data.TamilPromptTranslator
 import com.dreamdiffusion.app.ui.components.GlassCard
@@ -67,7 +72,9 @@ fun PromptEditorScreen(
 ) {
     BackHandler(onBack = onBack)
 
+    val context = LocalContext.current
     val promptHasTamil = TamilPromptTranslator.containsTamil(ui.prompt)
+    val clipTokenCount = remember(ui.prompt) { PromptChipCatalog.estimateClipTokens(ui.prompt) }
 
     Column(
         modifier = Modifier
@@ -140,7 +147,11 @@ fun PromptEditorScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Column {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 8.dp)
+                    ) {
                         Text(
                             text = "Positive Prompt",
                             fontSize = 15.5.sp,
@@ -149,8 +160,10 @@ fun PromptEditorScreen(
                         )
                         Text(
                             text = "English அல்லது தமிழ் (auto-translates offline)",
-                            fontSize = 11.5.sp,
-                            color = DreamColors.MutedInk
+                            fontSize = 11.sp,
+                            color = DreamColors.MutedInk,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
 
@@ -180,7 +193,9 @@ fun PromptEditorScreen(
                                     text = "RAW",
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = DreamColors.DeepInk
+                                    color = DreamColors.DeepInk,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                             }
                         }
@@ -253,6 +268,92 @@ fun PromptEditorScreen(
                         .heightIn(min = 148.dp)
                         .testTag("positive_prompt_input")
                 )
+
+                // Live SD 1.5 CLIP 77-Token Priority Meter + Priority Sort trigger
+                if (ui.prompt.isNotBlank()) {
+                    val overBudget = clipTokenCount > 77
+                    val warnBudget = clipTokenCount in 66..77
+                    val meterColor = when {
+                        overBudget -> Color(0xFFDC2626)
+                        warnBudget -> Color(0xFFD97706)
+                        else -> Color(0xFF0F766E)
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = meterColor.copy(alpha = 0.12f),
+                                border = BorderStroke(1.dp, meterColor.copy(alpha = 0.35f)),
+                                modifier = Modifier.testTag("clip_token_meter")
+                            ) {
+                                Text(
+                                    text = "CLIP: $clipTokenCount / 77 tokens",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = meterColor,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                            if (overBudget) {
+                                Text(
+                                    text = "Over 77 — end tags may be clipped",
+                                    fontSize = 10.5.sp,
+                                    color = meterColor,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                        if (ui.prompt.contains(",")) {
+                            Surface(
+                                onClick = {
+                                    val userSecs = CustomChipStore.loadUserSections(context)
+                                        .map { CustomChipStore.toUserChipSection(it) }
+                                    val ordered = (PromptChipCatalog.sections + userSecs)
+                                        .sortedBy { it.priorityOrder }
+                                    val extra = CustomChipStore.loadAllGroupOptions(context)
+                                    val sorted = PromptChipCatalog.reorderPromptByPriority(
+                                        prompt = ui.prompt,
+                                        orderedSections = ordered,
+                                        extraByGroup = extra
+                                    )
+                                    if (sorted != ui.prompt) onPromptChange(sorted)
+                                },
+                                shape = RoundedCornerShape(8.dp),
+                                color = DreamColors.RoyalIndigo.copy(alpha = 0.10f),
+                                border = BorderStroke(1.dp, DreamColors.RoyalIndigo.copy(alpha = 0.35f)),
+                                modifier = Modifier.testTag("prompt_priority_sort_button")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.SwapVert,
+                                        contentDescription = "Sort by prompt priority",
+                                        tint = DreamColors.RoyalIndigo,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Text(
+                                        text = "Sort",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = DreamColors.RoyalIndigo
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
 
                 // Tamil -> English offline auto-translate banner
                 if (promptHasTamil || !ui.lastTranslatedPrompt.isNullOrBlank()) {

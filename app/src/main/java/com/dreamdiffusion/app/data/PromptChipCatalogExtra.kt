@@ -3,9 +3,8 @@ package com.dreamdiffusion.app.data
 import com.dreamdiffusion.app.R
 
 /**
- * Extended visual prompt chip sections (F through N).
- * Options with drawableRes = null show a clean placeholder; users can long-press ANY card
- * to assign or replace its thumbnail using the Android Photo Picker.
+ * Extended visual prompt chip groups (Region, Hips & Glutes, Lower Grooming, Limbs Size,
+ * Face & Cheeks, Eyes Size/Shape, Nose Size/Shape, Lips, Mouth, Tongue, Shoulders, Bust).
  */
 object PromptChipCatalogExtra {
 
@@ -23,7 +22,74 @@ object PromptChipCatalogExtra {
             PromptChipOption("reg_colombian", "Colombian", "Colombian Latina woman", drawableRes = R.drawable.reg_colombian),
             PromptChipOption("reg_african_american", "African American", "African American woman", drawableRes = R.drawable.reg_african_american),
             PromptChipOption("reg_usa", "USA", "American woman", drawableRes = R.drawable.reg_usa),
-            PromptChipOption("reg_russia", "Russia", "Russian Slavic woman", drawableRes = null)
+            PromptChipOption("reg_russia", "Russia", "Russian Slavic woman", drawableRes = R.drawable.reg_russia)
+        )
+    )
+
+    val hipsGlutesGroup = PromptChipGroup(
+        id = "hips_glutes_size",
+        title = "Hips & Glutes",
+        subtitle = "இடுப்பு & பின்புற அளவு (Athletic Size · Single Select)",
+        thumbnailAspectRatio = 0.72f,
+        options = listOf(
+            PromptChipOption("hips_slim", "Slim / Narrow", "slim narrow hips athletic straight silhouette", drawableRes = R.drawable.hips_slim),
+            PromptChipOption("hips_average", "Average", "average balanced rounded hips", drawableRes = R.drawable.hips_average),
+            PromptChipOption("hips_medium_toned", "Medium Waist", "shapely medium hourglass waist and hips", drawableRes = R.drawable.limbs_medium_balanced),
+            PromptChipOption("hips_curvy", "Curvy Wide", "wide curvy hourglass hips with full round glutes", drawableRes = R.drawable.hips_curvy),
+            PromptChipOption("hips_heavy", "Thick / Plush", "very wide plush curvy hips, full heavy thighs and glutes", drawableRes = R.drawable.hips_heavy)
+        )
+    )
+
+    val lowerContourGroup = PromptChipGroup(
+        id = "lower_contour",
+        title = "Contour / Build",
+        subtitle = "உடல் அமைப்பு · Non-explicit style tags [Single Select]",
+        isPillMode = true,
+        options = listOf(
+            PromptChipOption("lcon_petite", "Petite Slim", "petite slim lower torso proportion", info = "Slender narrow lower body silhouette"),
+            PromptChipOption("lcon_toned", "Toned Athletic", "toned athletic narrow lower silhouette", info = "Fit sculpted lower torso line"),
+            PromptChipOption("lcon_natural", "Natural Balanced", "natural balanced lower body silhouette", info = "Proportionate everyday natural build"),
+            PromptChipOption("lcon_soft_curvy", "Soft Curvy", "soft curvy lower pelvic proportion", info = "Soft feminine curved silhouette"),
+            PromptChipOption("lcon_full_plump", "Full Plump", "full plump curvy lower body contour", info = "Fuller voluptuous lower figure")
+        )
+    )
+
+    val lowerGroomingGroup = PromptChipGroup(
+        id = "lower_grooming",
+        title = "Grooming / Trim",
+        subtitle = "முடி அளவு · Clean styling tags [Single Select]",
+        isPillMode = true,
+        options = listOf(
+            PromptChipOption("lgrm_smooth", "Smooth Bare", "completely smooth clean-shaven bikini line", info = "No hair / smooth clean finish"),
+            PromptChipOption("lgrm_light_trim", "Lightly Trimmed", "neatly short-trimmed minimal bikini grooming", info = "Very short neat trim"),
+            PromptChipOption("lgrm_strip", "Narrow Strip", "neat narrow landing-strip bikini grooming", info = "Clean thin vertical trim"),
+            PromptChipOption("lgrm_triangle", "Small Triangle", "small tidy natural triangle grooming", info = "Compact natural shape"),
+            PromptChipOption("lgrm_moderate", "Moderate Natural", "moderate natural untrimmed body hair", info = "Natural everyday medium volume"),
+            PromptChipOption("lgrm_full", "Full Natural", "full natural unshaven body hair", info = "Untrimmed natural look")
+        )
+    )
+
+    val armsSizeGroup = PromptChipGroup(
+        id = "arms_size",
+        title = "Arms Size",
+        subtitle = "கை பருமன் (Slim · Medium · Full)",
+        thumbnailAspectRatio = 0.78f,
+        options = listOf(
+            PromptChipOption("arm_sz_slim", "Slim Arms", "slim slender toned arms", drawableRes = R.drawable.arm_size_slim),
+            PromptChipOption("arm_sz_medium", "Medium Arms", "average medium balanced arms", drawableRes = R.drawable.limbs_medium_balanced),
+            PromptChipOption("arm_sz_full", "Thick / Full Arms", "thick soft fuller chubby upper arms", drawableRes = R.drawable.arm_size_full)
+        )
+    )
+
+    val thighsSizeGroup = PromptChipGroup(
+        id = "thighs_size",
+        title = "Thighs & Legs",
+        subtitle = "தொடை & கால் பருமன் (Slim · Medium · Thick)",
+        thumbnailAspectRatio = 0.72f,
+        options = listOf(
+            PromptChipOption("thigh_sz_slim", "Slim Thighs", "slim slender long legs and thighs", drawableRes = R.drawable.thigh_size_slim),
+            PromptChipOption("thigh_sz_medium", "Average Legs", "average shapely toned thighs and legs", drawableRes = R.drawable.limbs_medium_balanced),
+            PromptChipOption("thigh_sz_thick", "Thick Curvy Thighs", "thick curvy full shapely thighs and legs", drawableRes = R.drawable.thigh_size_thick)
         )
     )
 
@@ -47,9 +113,23 @@ object PromptChipCatalogExtra {
         )
     )
 
+    val eyeSizeGroup = PromptChipGroup(
+        id = "eye_size",
+        title = "Eye Size",
+        subtitle = "கண் அளவு (Small · Medium · Large)",
+        thumbnailAspectRatio = 1.65f,
+        fitFullImage = true,
+        centerImage = true,
+        options = listOf(
+            PromptChipOption("eye_sz_small", "Small Eyes", "small delicate narrow eyes", drawableRes = R.drawable.eye_size_small),
+            PromptChipOption("eye_sz_medium", "Average Eyes", "medium proportional balanced eyes", drawableRes = R.drawable.eye_size_medium),
+            PromptChipOption("eye_sz_large", "Large Big Eyes", "large wide expressive big eyes", drawableRes = R.drawable.eye_size_large)
+        )
+    )
+
     val noseGroup = PromptChipGroup(
         id = "nose_shape",
-        title = "Nose",
+        title = "Nose Shape",
         subtitle = "மூக்கு வடிவம் (10 nose shapes)",
         thumbnailAspectRatio = 0.78f,
         fitFullImage = false,
@@ -67,15 +147,27 @@ object PromptChipCatalogExtra {
         )
     )
 
+    val noseSizeGroup = PromptChipGroup(
+        id = "nose_size",
+        title = "Nose Size",
+        subtitle = "மூக்கு அளவு / பருமன்",
+        thumbnailAspectRatio = 1.15f,
+        options = listOf(
+            PromptChipOption("nose_sz_small", "Petite / Thin", "small petite delicate thin nose", drawableRes = R.drawable.nose_size_small),
+            PromptChipOption("nose_sz_medium", "Average Nose", "average proportional balanced nose", drawableRes = R.drawable.nose_size_medium),
+            PromptChipOption("nose_sz_wide", "Broad / Thick", "broad wider fuller nose", drawableRes = R.drawable.nose_size_wide)
+        )
+    )
+
     val lipsGroup = PromptChipGroup(
         id = "lip_shape",
         title = "Lips",
-        subtitle = "உதடு வடிவம் (14 lip styles)",
+        subtitle = "உதடு வடிவம் & பருமன் (14 lip styles)",
         thumbnailAspectRatio = 1.25f,
         fitFullImage = false,
         options = listOf(
             PromptChipOption("lip_natural", "Natural Lips", "natural balanced lips", drawableRes = R.drawable.lip_natural),
-            PromptChipOption("lip_full", "Full Lips", "full plump lips", drawableRes = R.drawable.lip_full),
+            PromptChipOption("lip_full", "Full Plump Lips", "full plump thick lips", drawableRes = R.drawable.lip_full),
             PromptChipOption("lip_thin", "Thin Lips", "thin delicate lips", drawableRes = R.drawable.lip_thin),
             PromptChipOption("lip_heart", "Heart Shape", "heart-shaped lips", drawableRes = R.drawable.lip_heart),
             PromptChipOption("lip_round", "Round Lips", "round soft lips", drawableRes = R.drawable.lip_round),
@@ -211,16 +303,42 @@ object PromptChipCatalogExtra {
         )
     )
 
+    val faceCheekFullnessGroup = PromptChipGroup(
+        id = "face_cheek_fullness",
+        title = "Cheek Fullness",
+        subtitle = "கன்னத்தின் நிறைவு (Hollow → Full)",
+        thumbnailAspectRatio = 0.86f,
+        options = listOf(
+            PromptChipOption("chk_f_hollow", "Hollow / Thin", "hollow lean cheeks", drawableRes = R.drawable.cheek_full_hollow),
+            PromptChipOption("chk_f_moderate", "Moderate", "moderate softly filled cheeks", drawableRes = R.drawable.cheek_full_moderate),
+            PromptChipOption("chk_f_chubby", "Chubby Cheeks", "cute full chubby cheeks", drawableRes = R.drawable.cheek_full_chubby),
+            PromptChipOption("chk_f_plump", "Very Full", "very full plump soft rounded cheeks", drawableRes = R.drawable.cheek_full_plump)
+        )
+    )
+
+    val faceCheekSideGroup = PromptChipGroup(
+        id = "face_cheek_side",
+        title = "Cheek Profile",
+        subtitle = "பக்கவாட்டு கன்ன அமைப்பு",
+        thumbnailAspectRatio = 0.96f,
+        options = listOf(
+            PromptChipOption("chk_s_hollow", "Hollow Profile", "hollow side cheek contour", drawableRes = R.drawable.cheek_side_hollow),
+            PromptChipOption("chk_s_mild", "Mild Fullness", "mild side cheek fullness", drawableRes = R.drawable.cheek_side_mild),
+            PromptChipOption("chk_s_balanced", "Well Balanced", "well balanced side cheek and jaw", drawableRes = R.drawable.cheek_side_balanced),
+            PromptChipOption("chk_s_chubby", "Chubby Profile", "full soft rounded side cheek profile", drawableRes = R.drawable.cheek_side_chubby)
+        )
+    )
+
     val faceCheekGroup = PromptChipGroup(
         id = "face_cheeks",
-        title = "Cheeks",
+        title = "Cheek Style",
         subtitle = "கன்னத்தின் அமைப்பு",
         thumbnailAspectRatio = 0.92f,
         options = listOf(
             PromptChipOption("face_cheek_hollow", "Hollow Cheeks", "hollow sculpted cheeks", drawableRes = R.drawable.face_cheek_hollow),
             PromptChipOption("face_cheek_normal", "Normal Cheeks", "balanced natural cheeks", drawableRes = R.drawable.face_cheek_normal),
             PromptChipOption("face_cheek_full", "Full Cheeks", "soft full cheeks", drawableRes = R.drawable.face_cheek_full),
-            PromptChipOption("face_cheek_chubby", "Chubby Cheeks", "cute chubby rosy cheeks", drawableRes = R.drawable.face_cheek_chubby)
+            PromptChipOption("face_cheek_chubby", "Chubby Rosy", "cute chubby rosy cheeks", drawableRes = R.drawable.face_cheek_chubby)
         )
     )
 
@@ -331,12 +449,12 @@ object PromptChipCatalogExtra {
         subtitle = "மார்பக அளவுகள் (6 sizes)",
         thumbnailAspectRatio = 0.96f,
         options = listOf(
-            PromptChipOption("bust_size_xs", "Extra Small", "extra small petite bust", drawableRes = R.drawable.bust_size_xs),
-            PromptChipOption("bust_size_s", "Small", "small bust size", drawableRes = R.drawable.bust_size_s),
-            PromptChipOption("bust_size_avg", "Average", "average medium bust size", drawableRes = R.drawable.bust_size_avg),
-            PromptChipOption("bust_size_l", "Large", "large full bust size", drawableRes = R.drawable.bust_size_l),
-            PromptChipOption("bust_size_xl", "Extra Large", "extra large heavy bust size", drawableRes = R.drawable.bust_size_xl),
-            PromptChipOption("bust_size_xxl", "Very Large", "very large voluptuous bust size", drawableRes = R.drawable.bust_size_xxl)
+            PromptChipOption("bust_size_xs", "Extra Small", "extra small petite flat chest", drawableRes = R.drawable.bust_size_xs),
+            PromptChipOption("bust_size_s", "Small", "small modest bust size", drawableRes = R.drawable.bust_size_s),
+            PromptChipOption("bust_size_avg", "Average", "average medium proportionate bust", drawableRes = R.drawable.bust_size_avg),
+            PromptChipOption("bust_size_l", "Large", "large full voluptuous bust", drawableRes = R.drawable.bust_size_l),
+            PromptChipOption("bust_size_xl", "Extra Large", "extra large heavy full bust", drawableRes = R.drawable.bust_size_xl),
+            PromptChipOption("bust_size_xxl", "Very Large", "very large heavy voluptuous bust", drawableRes = R.drawable.bust_size_xxl)
         )
     )
 
@@ -389,33 +507,6 @@ object PromptChipCatalogExtra {
             PromptChipOption("bust_var_high_set", "High Set", "high-set bust placement", drawableRes = R.drawable.bust_var_high_set),
             PromptChipOption("bust_var_low_set", "Low Set", "low-set natural bust placement", drawableRes = R.drawable.bust_var_low_set),
             PromptChipOption("bust_var_wide_base", "Wide Base", "wide-base full bust contour", drawableRes = R.drawable.bust_var_wide_base)
-        )
-    )
-
-    val extraSections: List<PromptChipSection> = listOf(
-        PromptChipSection("sec_region", "F", "Region", listOf(regionGroup)),
-        PromptChipSection("sec_eyes", "G", "Eyes", listOf(eyesGroup, PromptChipCatalogStudio.eyeColourGroup)),
-        PromptChipSection("sec_nose", "H", "Nose", listOf(noseGroup)),
-        PromptChipSection("sec_lips", "I", "Lips", listOf(lipsGroup)),
-        PromptChipSection("sec_mouth", "J", "Mouth", listOf(mouthTeethGroup, mouthPoseGroup)),
-        PromptChipSection(
-            "sec_tongue", "K", "Tongue",
-            listOf(tongueShapeGroup, tongueThicknessGroup, tongueLengthGroup, tongueTipGroup, tongueVarGroup)
-        ),
-        PromptChipSection(
-            "sec_face", "L", "Face",
-            listOf(faceShapeGroup, faceCheekGroup, faceJawGroup, faceOverallGroup)
-        ),
-        PromptChipSection(
-            "sec_shoulders", "M", "Shoulders",
-            listOf(
-                shoulderStructureGroup, shoulderSizeGroup, shoulderShapeGroup,
-                shoulderSideGroup, shoulderWidthGroup, shoulderFeatGroup
-            )
-        ),
-        PromptChipSection(
-            "sec_bust", "N", "Bust",
-            listOf(bustSizeGroup, bustShapeGroup, bustStructureGroup, bustFullnessGroup, bustVarGroup)
         )
     )
 }
