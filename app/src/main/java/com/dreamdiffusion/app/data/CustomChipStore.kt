@@ -356,7 +356,7 @@ object CustomChipStore {
         groupId: String,
         groupTitle: String
     ): Map<String, List<PromptChipOption>> {
-        val topic = groupTitle.replace(Regex("^[+\s.]+"), "").trim().ifEmpty { "proportion" }
+        val topic = groupTitle.replace(Regex("^[+\\s.]+"), "").trim().ifEmpty { "proportion" }
         val lowerTopic = topic.lowercase()
         val isLowerIntimate = listOf("pussy", "yoni", "vulva", "intimate", "groin", "bikini").any { it in lowerTopic }
         val isGlutes = listOf("butt", "glute", "hip", "booty", "ass", "bum").any { it in lowerTopic }
