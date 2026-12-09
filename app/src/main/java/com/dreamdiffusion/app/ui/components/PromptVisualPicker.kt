@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -113,6 +114,10 @@ fun PromptVisualPickerCard(
     var expanded by remember { mutableStateOf(true) }
     var customOptions by remember { mutableStateOf(CustomChipStore.loadCustomOptions(context)) }
     var userSections by remember { mutableStateOf(CustomChipStore.loadUserSections(context)) }
+    var userSubgroups by remember { mutableStateOf(CustomChipStore.loadUserSubgroups(context)) }
+    var sectionTitleOverrides by remember { mutableStateOf(CustomChipStore.loadSectionTitleOverrides(context)) }
+    var groupTitleOverrides by remember { mutableStateOf(CustomChipStore.loadGroupTitleOverrides(context)) }
+    var hiddenGroupIds by remember { mutableStateOf(CustomChipStore.loadHiddenGroupIds(context)) }
     var groupAddedOptions by remember { mutableStateOf(CustomChipStore.loadAllGroupOptions(context)) }
     var hiddenIds by remember { mutableStateOf(CustomChipStore.loadHiddenIds(context)) }
     var customThumbs by remember { mutableStateOf(CustomChipStore.getAllCustomThumbPaths(context)) }
@@ -126,6 +131,9 @@ fun PromptVisualPickerCard(
     var showAddGroupDialog by remember { mutableStateOf(false) }
     var deleteGroupTarget by remember { mutableStateOf<PromptChipSection?>(null) }
     var priorityEditTarget by remember { mutableStateOf<UserSectionDef?>(null) }
+    var editGroupSectionId by remember { mutableStateOf<String?>(null) }
+    var addSubgroupSectionId by remember { mutableStateOf<String?>(null) }
+    var renameSubgroupTarget by remember { mutableStateOf<PromptChipGroup?>(null) }
 
     val thumbPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
@@ -141,9 +149,28 @@ fun PromptVisualPickerCard(
         }
     }
 
-    val orderedSections = remember(userSections) {
+    val orderedSections = remember(
+        userSections, userSubgroups, sectionTitleOverrides, groupTitleOverrides, hiddenGroupIds
+    ) {
+        val subsBySec = userSubgroups.groupBy { it.sectionId }
         val mappedUserSections = userSections.map { def -> CustomChipStore.toUserChipSection(def) }
-        (PromptChipCatalog.sections + mappedUserSections).sortedBy { it.priorityOrder }
+        (PromptChipCatalog.sections + mappedUserSections)
+            .map { sec ->
+                val customSubs = subsBySec[sec.id].orEmpty().map { CustomChipStore.toUserSubgroup(it) }
+                val visibleBase = sec.groups.filterNot { it.id in hiddenGroupIds }
+                val combinedGroups = (visibleBase + customSubs)
+                    .ifEmpty { listOf(sec.groups.first()) }
+                    .map { g ->
+                        val gTitle = groupTitleOverrides[g.id]
+                        if (!gTitle.isNullOrBlank()) g.copy(title = gTitle) else g
+                    }
+                val sTitle = sectionTitleOverrides[sec.id]
+                sec.copy(
+                    title = if (!sTitle.isNullOrBlank()) sTitle else sec.title,
+                    groups = combinedGroups
+                )
+            }
+            .sortedBy { it.priorityOrder }
     }
     val userSectionIds = remember(userSections) { userSections.map { it.id }.toSet() }
     val allSections = remember(customOptions, orderedSections) {
@@ -395,9 +422,9 @@ fun PromptVisualPickerCard(
                                             removeMode = false
                                         },
                                         onLongClick = {
-                                            if (isTabUser) {
+                                            if (section.id != CUSTOM_SECTION_ID) {
                                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                priorityEditTarget = userSections.firstOrNull { it.id == section.id }
+                                                editGroupSectionId = section.id
                                             }
                                         }
                                     )
@@ -465,10 +492,11 @@ fun PromptVisualPickerCard(
                     }
                     }
 
-                    // Sub-category pills
-                    if (activeSection.groups.size > 1) {
+                    // Sub-category pills (+ quick "+ Sub" button)
+                    if (!isCustomSection && (activeSection.groups.size > 1 || userSubgroups.any { it.sectionId == activeSection.id })) {
                         LazyRow(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             items(activeSection.groups, key = { it.id }) { group ->
@@ -478,12 +506,9 @@ fun PromptVisualPickerCard(
                                 val hasPick = PromptChipCatalog.findAllSelected(
                                     currentPrompt, group, groupAddedOptions[group.id].orEmpty()
                                 ).isNotEmpty()
+                                val subShape = RoundedCornerShape(20.dp)
                                 Surface(
-                                    onClick = {
-                                        selectedGroupBySection = selectedGroupBySection + (activeSection.id to group.id)
-                                        removeMode = false
-                                    },
-                                    shape = RoundedCornerShape(20.dp),
+                                    shape = subShape,
                                     color = if (isGroupActive) {
                                         DreamColors.PeacockBlue.copy(alpha = 0.18f)
                                     } else {
@@ -493,7 +518,19 @@ fun PromptVisualPickerCard(
                                         width = if (isGroupActive) 1.3.dp else 1.dp,
                                         color = if (isGroupActive) DreamColors.PeacockBlue else DreamColors.GlassBorder
                                     ),
-                                    modifier = Modifier.testTag("group_tab_${group.id}")
+                                    modifier = Modifier
+                                        .clip(subShape)
+                                        .combinedClickable(
+                                            onClick = {
+                                                selectedGroupBySection = selectedGroupBySection + (activeSection.id to group.id)
+                                                removeMode = false
+                                            },
+                                            onLongClick = {
+                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                renameSubgroupTarget = group
+                                            }
+                                        )
+                                        .testTag("group_tab_${group.id}")
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
@@ -514,6 +551,24 @@ fun PromptVisualPickerCard(
                                             fontWeight = if (isGroupActive) FontWeight.Bold else FontWeight.Medium,
                                             color = if (isGroupActive) DreamColors.DeepInk else DreamColors.MutedInk
                                         )
+                                    }
+                                }
+                            }
+                            item(key = "add_sub_chip") {
+                                Surface(
+                                    onClick = { addSubgroupSectionId = activeSection.id },
+                                    shape = RoundedCornerShape(20.dp),
+                                    color = DreamColors.RoyalIndigo.copy(alpha = 0.10f),
+                                    border = BorderStroke(1.dp, DreamColors.RoyalIndigo.copy(alpha = 0.4f)),
+                                    modifier = Modifier.testTag("quick_add_subgroup_tab")
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                    ) {
+                                        Icon(Icons.Filled.Add, contentDescription = "Add subgroup", tint = DreamColors.RoyalIndigo, modifier = Modifier.size(13.dp))
+                                        Text("Sub", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = DreamColors.RoyalIndigo)
                                     }
                                 }
                             }
@@ -701,14 +756,23 @@ fun PromptVisualPickerCard(
                         removeMode = removeMode,
                         hiddenCount = hiddenInActiveGroup.size,
                         canDeleteGroup = isUserSection,
+                        canEditGroup = !isCustomSection,
                         showSizePresetButton = isUserSection || visibleOptions.isEmpty(),
                         priorityLabel = activeUserDef?.let { CustomChipStore.tierLabelFor(it.priorityOrder) },
                         onAddTag = { addTagTargetGroup = activeGroup.id to activeGroup.title },
+                        onEditGroup = { editGroupSectionId = activeSection.id },
+                        onAddSubgroup = { addSubgroupSectionId = activeSection.id },
                         onFillSizeTags = {
+                            val topicHint = if (activeSection.title.equals(activeGroup.title, ignoreCase = true)) {
+                                activeSection.title
+                            } else {
+                                "${activeSection.title} ${activeGroup.title}"
+                            }
                             groupAddedOptions = CustomChipStore.addSizePresetToGroup(
                                 context = context,
                                 groupId = activeGroup.id,
-                                groupTitle = activeSection.title
+                                groupTitle = topicHint,
+                                replaceOldAuto = true
                             )
                         },
                         onEditPriority = {
@@ -1196,6 +1260,350 @@ fun PromptVisualPickerCard(
             }
         )
     }
+
+    // Group Editor Dialog (Group Name Change + Subgroups Add / Rename / Remove / Restore)
+    editGroupSectionId?.let { targetSecId ->
+        val currentSec = orderedSections.firstOrNull { it.id == targetSecId }
+        if (currentSec == null) {
+            editGroupSectionId = null
+        } else {
+            val baseBuiltInSec = PromptChipCatalog.sections.firstOrNull { it.id == targetSecId }
+            val hiddenBuiltInSubs = remember(targetSecId, hiddenGroupIds) {
+                baseBuiltInSec?.groups?.filter { it.id in hiddenGroupIds }.orEmpty()
+            }
+            var editedTitle by remember(targetSecId, currentSec.title) { mutableStateOf(currentSec.title) }
+            AlertDialog(
+                onDismissRequest = { editGroupSectionId = null },
+                title = { Text("Edit Group: ${currentSec.title}", fontWeight = FontWeight.Bold, fontSize = 17.sp) },
+                text = {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.verticalScroll(rememberScrollState())
+                    ) {
+                        // 1. Group Name Change
+                        Text("Group Name", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = DreamColors.DeepInk)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedTextField(
+                                value = editedTitle,
+                                onValueChange = { editedTitle = it },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Button(
+                                enabled = editedTitle.trim().isNotEmpty() && editedTitle.trim() != currentSec.title,
+                                onClick = {
+                                    val (uSecs, sOverrides) = CustomChipStore.renameSection(context, targetSecId, editedTitle)
+                                    userSections = uSecs
+                                    sectionTitleOverrides = sOverrides
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = DreamColors.RoyalIndigo)
+                            ) {
+                                Text("Save", fontSize = 12.sp)
+                            }
+                        }
+
+                        // 2. Subgroups List (Rename / Remove / Add)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                "Subgroups (${currentSec.groups.size})",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = DreamColors.DeepInk
+                            )
+                            Surface(
+                                onClick = { addSubgroupSectionId = targetSecId },
+                                shape = RoundedCornerShape(10.dp),
+                                color = DreamColors.PeacockBlue.copy(alpha = 0.14f),
+                                border = BorderStroke(1.dp, DreamColors.PeacockBlue)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(Icons.Filled.Add, contentDescription = null, tint = DreamColors.PeacockBlue, modifier = Modifier.size(14.dp))
+                                    Text("Add Subgroup", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = DreamColors.PeacockBlue)
+                                }
+                            }
+                        }
+
+                        currentSec.groups.forEach { grp ->
+                            val isCustomSub = userSubgroups.any { it.id == grp.id }
+                            val canRemoveThis = currentSec.groups.size > 1
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = Color(0xFFF8FAFC),
+                                border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(grp.title, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = DreamColors.DeepInk)
+                                        Text(
+                                            if (isCustomSub) "Custom subgroup" else "Built-in subgroup",
+                                            fontSize = 10.sp,
+                                            color = DreamColors.MutedInk
+                                        )
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Surface(
+                                            onClick = { renameSubgroupTarget = grp },
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = DreamColors.RoyalIndigo.copy(alpha = 0.10f)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Filled.Edit,
+                                                contentDescription = "Rename subgroup",
+                                                tint = DreamColors.RoyalIndigo,
+                                                modifier = Modifier.padding(6.dp).size(16.dp)
+                                            )
+                                        }
+                                        if (canRemoveThis) {
+                                            Surface(
+                                                onClick = {
+                                                    var cleaned = currentPrompt
+                                                    (grp.options + groupAddedOptions[grp.id].orEmpty()).forEach { opt ->
+                                                        if (PromptChipCatalog.isTagSelected(cleaned, opt)) {
+                                                            cleaned = PromptChipCatalog.toggleMultiSelect(cleaned, opt)
+                                                        }
+                                                    }
+                                                    if (cleaned != currentPrompt) onPromptChange(cleaned)
+
+                                                    if (isCustomSub) {
+                                                        val (newSubs, newMap) = CustomChipStore.deleteUserSubgroup(context, grp.id)
+                                                        userSubgroups = newSubs
+                                                        groupAddedOptions = newMap
+                                                        customThumbs = CustomChipStore.getAllCustomThumbPaths(context)
+                                                        thumbVersion++
+                                                    } else {
+                                                        hiddenGroupIds = CustomChipStore.hideGroup(context, grp.id)
+                                                    }
+                                                },
+                                                shape = RoundedCornerShape(8.dp),
+                                                color = Color(0x1ADC2626)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Filled.DeleteOutline,
+                                                    contentDescription = "Remove subgroup",
+                                                    tint = Color(0xFFDC2626),
+                                                    modifier = Modifier.padding(6.dp).size(16.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        if (hiddenBuiltInSubs.isNotEmpty()) {
+                            OutlinedButton(
+                                onClick = {
+                                    hiddenGroupIds = CustomChipStore.restoreGroups(
+                                        context,
+                                        hiddenBuiltInSubs.map { it.id }
+                                    )
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(Icons.Filled.RestartAlt, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Restore Hidden Subgroups (${hiddenBuiltInSubs.size})", fontSize = 12.sp)
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { editGroupSectionId = null }) { Text("Done") }
+                }
+            )
+        }
+    }
+
+    // Add Subgroup Dialog
+    addSubgroupSectionId?.let { targetSecId ->
+        val parentTitle = orderedSections.firstOrNull { it.id == targetSecId }?.title ?: "Group"
+        var subTitle by remember { mutableStateOf("") }
+        var pillStyle by remember { mutableStateOf(false) }
+        var allowMulti by remember { mutableStateOf(false) }
+        var autoFillSizes by remember { mutableStateOf(true) }
+        AlertDialog(
+            onDismissRequest = { addSubgroupSectionId = null },
+            title = { Text("Add Subgroup to $parentTitle", fontWeight = FontWeight.Bold, fontSize = 17.sp) },
+            text = {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.verticalScroll(rememberScrollState())
+                ) {
+                    OutlinedTextField(
+                        value = subTitle,
+                        onValueChange = { subTitle = it },
+                        label = { Text("Subgroup Name (e.g. Shape, Size, Pose)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Surface(
+                            onClick = { pillStyle = false },
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (!pillStyle) DreamColors.RoyalIndigo else Color(0xFFF1F5F9),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(
+                                "Photo Cards",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (!pillStyle) Color.White else DreamColors.DeepInk,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(vertical = 8.dp)
+                            )
+                        }
+                        Surface(
+                            onClick = { pillStyle = true },
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (pillStyle) DreamColors.RoyalIndigo else Color(0xFFF1F5F9),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(
+                                "Text Pills",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (pillStyle) Color.White else DreamColors.DeepInk,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(vertical = 8.dp)
+                            )
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Surface(
+                            onClick = { allowMulti = false },
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (!allowMulti) DreamColors.PeacockBlue else Color(0xFFF1F5F9),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(
+                                "Single Select",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (!allowMulti) Color.White else DreamColors.DeepInk,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(vertical = 8.dp)
+                            )
+                        }
+                        Surface(
+                            onClick = { allowMulti = true },
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (allowMulti) DreamColors.PeacockBlue else Color(0xFFF1F5F9),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(
+                                "Multi Select",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (allowMulti) Color.White else DreamColors.DeepInk,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(vertical = 8.dp)
+                            )
+                        }
+                    }
+                    Surface(
+                        onClick = { autoFillSizes = !autoFillSizes },
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (autoFillSizes) DreamColors.PeacockBlue.copy(alpha = 0.14f) else Color(0xFFF8FAFC),
+                        border = BorderStroke(1.dp, if (autoFillSizes) DreamColors.PeacockBlue else Color(0xFFCBD5E1)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("Auto-add Shape & Size Tags", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = DreamColors.DeepInk)
+                            Text(if (autoFillSizes) "ON" else "OFF", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (autoFillSizes) DreamColors.PeacockBlue else DreamColors.MutedInk)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = subTitle.trim().isNotEmpty(),
+                    onClick = {
+                        val (createdSub, list) = CustomChipStore.addUserSubgroup(
+                            context = context,
+                            sectionId = targetSecId,
+                            title = subTitle,
+                            isPillMode = pillStyle,
+                            multiSelect = allowMulti
+                        )
+                        if (autoFillSizes) {
+                            groupAddedOptions = CustomChipStore.addSizePresetToGroup(
+                                context = context,
+                                groupId = createdSub.id,
+                                groupTitle = "$parentTitle ${createdSub.title}",
+                                replaceOldAuto = true
+                            )
+                        }
+                        userSubgroups = list
+                        selectedSectionId = targetSecId
+                        selectedGroupBySection = selectedGroupBySection + (targetSecId to createdSub.id)
+                        addSubgroupSectionId = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = DreamColors.RoyalIndigo)
+                ) {
+                    Text("Add Subgroup")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { addSubgroupSectionId = null }) { Text("Cancel") }
+            }
+        )
+    }
+
+    // Rename Subgroup Dialog
+    renameSubgroupTarget?.let { targetGrp ->
+        var newSubName by remember(targetGrp.id) { mutableStateOf(targetGrp.title) }
+        AlertDialog(
+            onDismissRequest = { renameSubgroupTarget = null },
+            title = { Text("Rename Subgroup", fontWeight = FontWeight.Bold, fontSize = 17.sp) },
+            text = {
+                OutlinedTextField(
+                    value = newSubName,
+                    onValueChange = { newSubName = it },
+                    label = { Text("New Subgroup Name") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                Button(
+                    enabled = newSubName.trim().isNotEmpty(),
+                    onClick = {
+                        val (uSecs, uSubs, gOverrides) = CustomChipStore.renameGroup(context, targetGrp.id, newSubName)
+                        userSections = uSecs
+                        userSubgroups = uSubs
+                        groupTitleOverrides = gOverrides
+                        renameSubgroupTarget = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = DreamColors.RoyalIndigo)
+                ) {
+                    Text("Save")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { renameSubgroupTarget = null }) { Text("Cancel") }
+            }
+        )
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -1204,9 +1612,12 @@ private fun GroupTagActionRow(
     removeMode: Boolean,
     hiddenCount: Int,
     canDeleteGroup: Boolean,
+    canEditGroup: Boolean,
     showSizePresetButton: Boolean,
     priorityLabel: String?,
     onAddTag: () -> Unit,
+    onEditGroup: () -> Unit,
+    onAddSubgroup: () -> Unit,
     onFillSizeTags: () -> Unit,
     onEditPriority: () -> Unit,
     onToggleRemove: () -> Unit,
@@ -1237,12 +1648,48 @@ private fun GroupTagActionRow(
             }
         }
 
+        if (canEditGroup) {
+            Surface(
+                onClick = onEditGroup,
+                shape = RoundedCornerShape(20.dp),
+                color = DreamColors.RoyalIndigo.copy(alpha = 0.10f),
+                border = BorderStroke(1.dp, DreamColors.RoyalIndigo.copy(alpha = 0.40f)),
+                modifier = Modifier.testTag("edit_group_button")
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Icon(Icons.Filled.Edit, contentDescription = null, tint = DreamColors.RoyalIndigo, modifier = Modifier.size(14.dp))
+                    Text("Edit Group", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = DreamColors.RoyalIndigo)
+                }
+            }
+
+            Surface(
+                onClick = onAddSubgroup,
+                shape = RoundedCornerShape(20.dp),
+                color = DreamColors.PeacockBlue.copy(alpha = 0.10f),
+                border = BorderStroke(1.dp, DreamColors.PeacockBlue.copy(alpha = 0.40f)),
+                modifier = Modifier.testTag("add_subgroup_button")
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Icon(Icons.Filled.Add, contentDescription = null, tint = DreamColors.PeacockBlue, modifier = Modifier.size(14.dp))
+                    Text("Subgroup", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = DreamColors.PeacockBlue)
+                }
+            }
+        }
+
         if (showSizePresetButton) {
             Surface(
                 onClick = onFillSizeTags,
                 shape = RoundedCornerShape(20.dp),
-                color = DreamColors.PeacockBlue.copy(alpha = 0.12f),
-                border = BorderStroke(1.dp, DreamColors.PeacockBlue.copy(alpha = 0.45f)),
+                color = DreamColors.PeacockBlue.copy(alpha = 0.14f),
+                border = BorderStroke(1.dp, DreamColors.PeacockBlue.copy(alpha = 0.50f)),
                 modifier = Modifier.testTag("fill_size_tags_button")
             ) {
                 Row(
@@ -1251,7 +1698,7 @@ private fun GroupTagActionRow(
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = DreamColors.PeacockBlue, modifier = Modifier.size(14.dp))
-                    Text("Add Size Tags", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = DreamColors.PeacockBlue)
+                    Text("Shape & Size Tags", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = DreamColors.PeacockBlue)
                 }
             }
         }

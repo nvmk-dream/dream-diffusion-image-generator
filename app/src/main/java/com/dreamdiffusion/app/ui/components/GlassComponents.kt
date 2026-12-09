@@ -5,7 +5,11 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -36,7 +40,9 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.PhotoFilter
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.ZoomIn
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -48,18 +54,22 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -67,6 +77,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -292,6 +303,165 @@ fun ActionChipButton(
 }
 
 @Composable
+fun ZoomableAsyncImageBox(
+    model: Any,
+    contentDescription: String?,
+    modifier: Modifier = Modifier,
+    imageModifier: Modifier = Modifier,
+    contentScale: ContentScale = ContentScale.Fit,
+    maxScale: Float = 5f,
+    showZoomHint: Boolean = true,
+    onSingleTap: (() -> Unit)? = null,
+    onZoomChanged: ((Float) -> Unit)? = null,
+    overlayContent: @Composable BoxScope.(scale: Float, resetZoom: () -> Unit) -> Unit = { _, _ -> }
+) {
+    var scale by remember(model) { mutableFloatStateOf(1f) }
+    var offset by remember(model) { mutableStateOf(Offset.Zero) }
+    var boxSize by remember { mutableStateOf(IntSize.Zero) }
+
+    fun clampOffset(raw: Offset, targetScale: Float): Offset {
+        if (targetScale <= 1.01f) return Offset.Zero
+        val maxX = ((boxSize.width * (targetScale - 1f)) / 2f).coerceAtLeast(0f)
+        val maxY = ((boxSize.height * (targetScale - 1f)) / 2f).coerceAtLeast(0f)
+        return Offset(raw.x.coerceIn(-maxX, maxX), raw.y.coerceIn(-maxY, maxY))
+    }
+
+    val resetZoom: () -> Unit = {
+        scale = 1f
+        offset = Offset.Zero
+        onZoomChanged?.invoke(1f)
+    }
+
+    Box(
+        modifier = modifier
+            .clipToBounds()
+            .onSizeChanged { boxSize = it }
+            .pointerInput(model, maxScale) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    do {
+                        val event = awaitPointerEvent()
+                        val pointers = event.changes.count { it.pressed }
+                        val zoom = event.calculateZoom()
+                        val pan = event.calculatePan()
+                        if (pointers >= 2 || scale > 1.01f) {
+                            val nextScale = (scale * zoom).coerceIn(1f, maxScale)
+                            val nextOffset = if (nextScale <= 1.01f) {
+                                Offset.Zero
+                            } else {
+                                clampOffset(offset + pan, nextScale)
+                            }
+                            if (nextScale != scale || nextOffset != offset) {
+                                scale = nextScale
+                                offset = nextOffset
+                                onZoomChanged?.invoke(nextScale)
+                            }
+                            event.changes.forEach { if (it.pressed) it.consume() }
+                        }
+                    } while (event.changes.any { it.pressed })
+                }
+            }
+            .pointerInput(model, onSingleTap) {
+                detectTapGestures(
+                    onTap = {
+                        if (scale > 1.05f && onSingleTap == null) {
+                            resetZoom()
+                        } else {
+                            onSingleTap?.invoke()
+                        }
+                    },
+                    onDoubleTap = { tapPos ->
+                        if (scale > 1.05f) {
+                            resetZoom()
+                        } else {
+                            val targetScale = 2.4f.coerceAtMost(maxScale)
+                            val center = Offset(boxSize.width / 2f, boxSize.height / 2f)
+                            val focalShift = (center - tapPos) * (targetScale - 1f)
+                            scale = targetScale
+                            offset = clampOffset(focalShift, targetScale)
+                            onZoomChanged?.invoke(targetScale)
+                        }
+                    }
+                )
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        AsyncImage(
+            model = model,
+            contentDescription = contentDescription,
+            contentScale = contentScale,
+            modifier = imageModifier.graphicsLayer(
+                scaleX = scale,
+                scaleY = scale,
+                translationX = offset.x,
+                translationY = offset.y
+            )
+        )
+
+        if (showZoomHint) {
+            if (scale > 1.05f) {
+                Surface(
+                    onClick = resetZoom,
+                    shape = RoundedCornerShape(10.dp),
+                    color = Color(0xAA000000),
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.RestartAlt,
+                            contentDescription = "Reset zoom",
+                            tint = Color.White,
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Text(
+                            text = "${String.format(java.util.Locale.US, "%.1f", scale)}× · Reset",
+                            color = Color.White,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+            } else {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = Color(0x77000000),
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.ZoomIn,
+                            contentDescription = "Pinch to zoom",
+                            tint = Color.White,
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Text(
+                            text = "Pinch / 2× tap zoom",
+                            color = Color.White,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                }
+            }
+        }
+
+        overlayContent(scale, resetZoom)
+    }
+}
+
+@Composable
 fun FullscreenImageDialog(
     item: GalleryItem,
     isUploadingCloud: Boolean,
@@ -306,7 +476,7 @@ fun FullscreenImageDialog(
     onCopiedToast: (String) -> Unit
 ) {
     val clipboard = LocalClipboardManager.current
-    var scale by remember { mutableFloatStateOf(1f) }
+    var zoomScale by remember { mutableFloatStateOf(1f) }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -320,7 +490,7 @@ fun FullscreenImageDialog(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(rememberScrollState(), enabled = zoomScale <= 1.02f)
                     .padding(16.dp)
             ) {
                 Row(
@@ -350,27 +520,18 @@ fun FullscreenImageDialog(
 
                 Spacer(Modifier.height(8.dp))
 
-                Box(
+                ZoomableAsyncImageBox(
+                    model = File(item.filePath),
+                    contentDescription = item.prompt,
+                    contentScale = ContentScale.Fit,
+                    maxScale = 5f,
+                    onZoomChanged = { zoomScale = it },
+                    imageModifier = Modifier.fillMaxWidth(),
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(20.dp))
                         .background(Color(0xFF111E2E))
-                        .pointerInput(Unit) {
-                            detectTransformGestures { _, _, zoom, _ ->
-                                scale = (scale * zoom).coerceIn(1f, 3.5f)
-                            }
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    AsyncImage(
-                        model = File(item.filePath),
-                        contentDescription = item.prompt,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .graphicsLayer(scaleX = scale, scaleY = scale)
-                    )
-                }
+                )
 
                 Spacer(Modifier.height(14.dp))
 

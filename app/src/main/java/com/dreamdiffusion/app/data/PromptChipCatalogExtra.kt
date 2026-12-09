@@ -40,6 +40,21 @@ object PromptChipCatalogExtra {
         )
     )
 
+    val glutesShapeGroup = PromptChipGroup(
+        id = "glutes_shape",
+        title = "Glutes Shape",
+        subtitle = "உண்மையான வடிவம் (H · Pear · Heart · Bubble · V · Teardrop)",
+        isPillMode = true,
+        options = listOf(
+            PromptChipOption("gshp_square", "Square (H-Shape)", "square athletic H-shape glutes and straight hip line", info = "மேலும் கீழும் சம அகலம் கொண்ட சதுர வடிவம் (H-Shape)"),
+            PromptChipOption("gshp_pear", "Pear (Wide Low)", "pear shaped bottom-heavy wide low hips and fuller lower glutes", info = "இடுப்பை விட கீழ் பகுதி அகலமாக இருக்கும் பேரிக்காய் வடிவம்"),
+            PromptChipOption("gshp_heart", "Heart (A-Curve)", "heart shaped A-curve glutes, narrow upper waist with full lower curves", info = "மேலே குறுகி கீழே நிறைவாக வளைந்த இதய வடிவம் (A-Shape)"),
+            PromptChipOption("gshp_bubble", "Round / Bubble", "full high lifted round bubble butt silhouette, firm projecting curve", info = "முழுமையாக உருண்டு உயர்ந்த Bubble வடிவம்"),
+            PromptChipOption("gshp_v", "V-Shape Narrow", "V-shaped narrow lower glutes with slim athletic taper", info = "கீழே குறுகி வரும் V-வடிவ அமைப்பு"),
+            PromptChipOption("gshp_teardrop", "Teardrop Soft", "soft natural teardrop glute contour, gentle downward fullness", info = "இயல்பான மென்மையான Teardrop வடிவம்")
+        )
+    )
+
     val lowerContourGroup = PromptChipGroup(
         id = "lower_contour",
         title = "Contour / Build",

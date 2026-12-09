@@ -565,11 +565,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     _ui.update { it.copy(lastTranslatedPrompt = null) }
                     rawPrompt
                 }
-                val userSections = CustomChipStore.loadUserSections(appCtx).map {
-                    CustomChipStore.toUserChipSection(it)
-                }
-                val orderedSections = (PromptChipCatalog.sections + userSections)
-                    .sortedBy { it.priorityOrder }
+                val orderedSections = CustomChipStore.buildAllOrderedSections(appCtx)
                 val extraByGroup = CustomChipStore.loadAllGroupOptions(appCtx)
                 val prioritizedPrompt = PromptChipCatalog.reorderPromptByPriority(
                     prompt = englishPrompt,

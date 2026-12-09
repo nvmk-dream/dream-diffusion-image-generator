@@ -40,6 +40,7 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.OpenInFull
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -73,6 +74,7 @@ import com.dreamdiffusion.app.ui.components.ActionChipButton
 import com.dreamdiffusion.app.ui.components.FullscreenImageDialog
 import com.dreamdiffusion.app.ui.components.GlassCard
 import com.dreamdiffusion.app.ui.components.SparkleGenerateButton
+import com.dreamdiffusion.app.ui.components.ZoomableAsyncImageBox
 import com.dreamdiffusion.app.ui.theme.DreamColors
 import com.dreamdiffusion.app.vm.GenMode
 import com.dreamdiffusion.app.vm.StudioUiState
@@ -583,19 +585,18 @@ fun GenerateScreen(
                     .fillMaxWidth()
                     .testTag("result_preview_card")
             ) {
-                Box(
+                ZoomableAsyncImageBox(
+                    model = File(latest.filePath),
+                    contentDescription = latest.prompt,
+                    contentScale = ContentScale.Crop,
+                    maxScale = 4f,
+                    onSingleTap = { previewDialogItem = latest },
+                    imageModifier = Modifier.fillMaxSize(),
                     modifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio((latest.width.toFloat() / latest.height.toFloat()).coerceIn(0.6f, 1.5f))
                         .clip(RoundedCornerShape(16.dp))
-                        .clickable { previewDialogItem = latest }
-                ) {
-                    AsyncImage(
-                        model = File(latest.filePath),
-                        contentDescription = latest.prompt,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
+                ) { _, _ ->
                     Surface(
                         onClick = { onToggleFavorite(latest.id) },
                         shape = CircleShape,
@@ -611,6 +612,24 @@ fun GenerateScreen(
                                 contentDescription = "Favorite",
                                 tint = if (latest.isFavorite) Color(0xFFFF4D6D) else Color.White,
                                 modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                    Surface(
+                        onClick = { previewDialogItem = latest },
+                        shape = CircleShape,
+                        color = Color(0x88000000),
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(10.dp)
+                            .size(34.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Filled.OpenInFull,
+                                contentDescription = "Open fullscreen preview",
+                                tint = Color.White,
+                                modifier = Modifier.size(17.dp)
                             )
                         }
                     }

@@ -315,10 +315,7 @@ fun PromptEditorScreen(
                         if (ui.prompt.contains(",")) {
                             Surface(
                                 onClick = {
-                                    val userSecs = CustomChipStore.loadUserSections(context)
-                                        .map { CustomChipStore.toUserChipSection(it) }
-                                    val ordered = (PromptChipCatalog.sections + userSecs)
-                                        .sortedBy { it.priorityOrder }
+                                    val ordered = CustomChipStore.buildAllOrderedSections(context)
                                     val extra = CustomChipStore.loadAllGroupOptions(context)
                                     val sorted = PromptChipCatalog.reorderPromptByPriority(
                                         prompt = ui.prompt,

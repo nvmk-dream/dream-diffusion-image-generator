@@ -32,12 +32,24 @@ data class PriorityTierOption(
     val hint: String
 )
 
+data class UserSubgroupDef(
+    val id: String,
+    val sectionId: String,
+    val title: String,
+    val isPillMode: Boolean,
+    val multiSelect: Boolean
+)
+
 object CustomChipStore {
     private const val PREFS_NAME = "dream_custom_chips_v1"
     private const val KEY_CUSTOM_OPTIONS = "custom_options_json"
     private const val KEY_GROUP_OPTIONS = "group_options_json"
     private const val KEY_HIDDEN_IDS = "hidden_option_ids_json"
     private const val KEY_USER_SECTIONS = "user_sections_json"
+    private const val KEY_USER_SUBGROUPS = "user_subgroups_json"
+    private const val KEY_SECTION_TITLES = "section_title_overrides_json"
+    private const val KEY_GROUP_TITLES = "group_title_overrides_json"
+    private const val KEY_HIDDEN_GROUPS = "hidden_group_ids_json"
     private const val THUMBS_DIR = "custom_chip_thumbs"
     private const val MAX_DIM_PX = 360
 
@@ -347,59 +359,294 @@ object CustomChipStore {
         return updated
     }
 
+    // --- Section & Subgroup Rename Overrides (works for BOTH built-in & user groups) ---
+    fun loadSectionTitleOverrides(context: Context): Map<String, String> =
+        loadStringMap(context, KEY_SECTION_TITLES)
+
+    fun renameSection(context: Context, sectionId: String, newTitle: String): Pair<List<UserSectionDef>, Map<String, String>> {
+        val clean = newTitle.trim()
+        if (clean.isEmpty()) return loadUserSections(context) to loadSectionTitleOverrides(context)
+        val userList = loadUserSections(context)
+        if (userList.any { it.id == sectionId }) {
+            val updatedUsers = userList.map { if (it.id == sectionId) it.copy(title = clean) else it }
+            saveUserSections(context, updatedUsers)
+            return updatedUsers to loadSectionTitleOverrides(context)
+        }
+        val map = loadStringMap(context, KEY_SECTION_TITLES).toMutableMap()
+        map[sectionId] = clean
+        saveStringMap(context, KEY_SECTION_TITLES, map)
+        return userList to map
+    }
+
+    fun loadGroupTitleOverrides(context: Context): Map<String, String> =
+        loadStringMap(context, KEY_GROUP_TITLES)
+
+    fun renameGroup(
+        context: Context,
+        groupId: String,
+        newTitle: String
+    ): Triple<List<UserSectionDef>, List<UserSubgroupDef>, Map<String, String>> {
+        val clean = newTitle.trim()
+        if (clean.isEmpty()) {
+            return Triple(loadUserSections(context), loadUserSubgroups(context), loadGroupTitleOverrides(context))
+        }
+        val subs = loadUserSubgroups(context)
+        if (subs.any { it.id == groupId }) {
+            val updatedSubs = subs.map { if (it.id == groupId) it.copy(title = clean) else it }
+            saveUserSubgroups(context, updatedSubs)
+            return Triple(loadUserSections(context), updatedSubs, loadGroupTitleOverrides(context))
+        }
+        val map = loadStringMap(context, KEY_GROUP_TITLES).toMutableMap()
+        map[groupId] = clean
+        saveStringMap(context, KEY_GROUP_TITLES, map)
+        return Triple(loadUserSections(context), subs, map)
+    }
+
+    // --- Hide / Restore Built-in Subgroups ---
+    fun loadHiddenGroupIds(context: Context): Set<String> {
+        val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_HIDDEN_GROUPS, null) ?: return emptySet()
+        return try {
+            val arr = JSONArray(raw)
+            buildSet {
+                for (i in 0 until arr.length()) {
+                    val v = arr.optString(i).trim()
+                    if (v.isNotEmpty()) add(v)
+                }
+            }
+        } catch (_: Exception) {
+            emptySet()
+        }
+    }
+
+    private fun saveHiddenGroupIds(context: Context, ids: Set<String>) {
+        val arr = JSONArray()
+        ids.forEach { arr.put(it) }
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_HIDDEN_GROUPS, arr.toString())
+            .apply()
+    }
+
+    fun hideGroup(context: Context, groupId: String): Set<String> {
+        val updated = loadHiddenGroupIds(context) + groupId
+        saveHiddenGroupIds(context, updated)
+        return updated
+    }
+
+    fun restoreGroups(context: Context, groupIds: Collection<String>): Set<String> {
+        val updated = loadHiddenGroupIds(context) - groupIds.toSet()
+        saveHiddenGroupIds(context, updated)
+        return updated
+    }
+
+    // --- Custom Subgroups inside ANY Section (built-in or user) ---
+    fun loadUserSubgroups(context: Context): List<UserSubgroupDef> {
+        val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_USER_SUBGROUPS, null) ?: return emptyList()
+        return try {
+            val arr = JSONArray(raw)
+            buildList {
+                for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    val id = o.optString("id").trim()
+                    val secId = o.optString("sectionId").trim()
+                    val title = o.optString("title").trim()
+                    if (id.isNotEmpty() && secId.isNotEmpty() && title.isNotEmpty()) {
+                        add(
+                            UserSubgroupDef(
+                                id = id,
+                                sectionId = secId,
+                                title = title,
+                                isPillMode = o.optBoolean("isPillMode", false),
+                                multiSelect = o.optBoolean("multiSelect", false)
+                            )
+                        )
+                    }
+                }
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    private fun saveUserSubgroups(context: Context, list: List<UserSubgroupDef>) {
+        val arr = JSONArray()
+        list.forEach { s ->
+            arr.put(
+                JSONObject()
+                    .put("id", s.id)
+                    .put("sectionId", s.sectionId)
+                    .put("title", s.title)
+                    .put("isPillMode", s.isPillMode)
+                    .put("multiSelect", s.multiSelect)
+            )
+        }
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_USER_SUBGROUPS, arr.toString())
+            .apply()
+    }
+
+    fun addUserSubgroup(
+        context: Context,
+        sectionId: String,
+        title: String,
+        isPillMode: Boolean,
+        multiSelect: Boolean
+    ): Pair<UserSubgroupDef, List<UserSubgroupDef>> {
+        val clean = title.trim()
+        val id = "usub_${System.currentTimeMillis()}"
+        val def = UserSubgroupDef(
+            id = id,
+            sectionId = sectionId,
+            title = clean,
+            isPillMode = isPillMode,
+            multiSelect = multiSelect
+        )
+        val updated = loadUserSubgroups(context) + def
+        saveUserSubgroups(context, updated)
+        return def to updated
+    }
+
+    fun deleteUserSubgroup(
+        context: Context,
+        subgroupId: String
+    ): Pair<List<UserSubgroupDef>, Map<String, List<PromptChipOption>>> {
+        val currentMap = loadAllGroupOptions(context).toMutableMap()
+        currentMap[subgroupId].orEmpty().forEach { opt -> removeCustomThumb(context, opt.id) }
+        currentMap.remove(subgroupId)
+        saveAllGroupOptions(context, currentMap)
+        val overrides = loadStringMap(context, KEY_GROUP_TITLES).toMutableMap()
+        if (overrides.remove(subgroupId) != null) {
+            saveStringMap(context, KEY_GROUP_TITLES, overrides)
+        }
+        val updatedSubs = loadUserSubgroups(context).filterNot { it.id == subgroupId }
+        saveUserSubgroups(context, updatedSubs)
+        return updatedSubs to currentMap
+    }
+
+    fun toUserSubgroup(def: UserSubgroupDef): PromptChipGroup {
+        return PromptChipGroup(
+            id = def.id,
+            title = def.title,
+            subtitle = if (def.isPillMode) {
+                "${def.title} · Tap Add New Tags or Shape & Size Tags"
+            } else {
+                "${def.title} · Long-press any card to add photo"
+            },
+            options = emptyList(),
+            thumbnailAspectRatio = 0.85f,
+            multiSelect = def.multiSelect,
+            isPillMode = def.isPillMode
+        )
+    }
+
     /**
-     * Populates a clean 6-level size / thickness preset (XS -> Extra Full) inside a custom or built-in group.
-     * Avoids duplicating existing labels and uses clean descriptive English shape tags for SD 1.5.
+     * Single source of truth combining built-in + user sections + custom subgroups + title overrides,
+     * sorted by Smart Prompt Priority Order.
+     */
+    fun buildAllOrderedSections(context: Context): List<PromptChipSection> {
+        val userSections = loadUserSections(context).map { toUserChipSection(it) }
+        val userSubgroups = loadUserSubgroups(context).groupBy { it.sectionId }
+        val secTitles = loadSectionTitleOverrides(context)
+        val grpTitles = loadGroupTitleOverrides(context)
+        val hiddenGroups = loadHiddenGroupIds(context)
+
+        return (PromptChipCatalog.sections + userSections)
+            .map { sec ->
+                val customSubs = userSubgroups[sec.id].orEmpty().map { toUserSubgroup(it) }
+                val visibleBaseGroups = sec.groups.filterNot { it.id in hiddenGroups }
+                val combinedGroups = (visibleBaseGroups + customSubs)
+                    .ifEmpty { listOf(sec.groups.first()) }
+                    .map { g ->
+                        val gTitle = grpTitles[g.id]
+                        if (!gTitle.isNullOrBlank()) g.copy(title = gTitle) else g
+                    }
+                val sTitle = secTitles[sec.id]
+                sec.copy(
+                    title = if (!sTitle.isNullOrBlank()) sTitle else sec.title,
+                    groups = combinedGroups
+                )
+            }
+            .sortedBy { it.priorityOrder }
+    }
+
+    /**
+     * Honest, anatomically accurate Shape + Size presets (glutes/butts, lower anatomy, or general).
+     * When [replaceOldAuto] is true, upgrades old auto-generated `_sz_` presets while keeping
+     * user's manually-typed tags intact.
      */
     fun addSizePresetToGroup(
         context: Context,
         groupId: String,
-        groupTitle: String
+        groupTitle: String,
+        replaceOldAuto: Boolean = true
     ): Map<String, List<PromptChipOption>> {
         val topic = groupTitle.replace(Regex("^[+\\s.]+"), "").trim().ifEmpty { "proportion" }
         val lowerTopic = topic.lowercase()
-        val isLowerIntimate = listOf("pussy", "yoni", "vulva", "intimate", "groin", "bikini").any { it in lowerTopic }
-        val isGlutes = listOf("butt", "glute", "hip", "booty", "ass", "bum").any { it in lowerTopic }
+        val isLowerIntimate = listOf("pussy", "yoni", "vulva", "intimate", "groin", "bikini", "labia", "mound")
+            .any { it in lowerTopic }
+        val isGlutes = listOf("butt", "glute", "hip", "booty", "ass", "bum")
+            .any { it in lowerTopic }
 
         val presets: List<Triple<String, String, String>> = when {
             isLowerIntimate -> listOf(
-                Triple("XS / Petite", "petite slim narrow lower silhouette, toned", "மெலிந்த / சின்ன அமைப்பு"),
-                Triple("Small / Neat", "neat small slender lower contour, natural", "சிறிய நேர்த்தியான அமைப்பு"),
-                Triple("Average / Med", "balanced average lower curve, natural", "சாதாரண நடுத்தர அளவு"),
-                Triple("Full / Plump", "full plump curvy lower contour, soft rounded", "நிறைவான / பருமனான அமைப்பு"),
-                Triple("Thick / Heavy", "thick full rounded lower build, voluptuous", "தடித்த / சதைப்பற்றுள்ள அமைப்பு"),
-                Triple("Extra Full", "extra full wide voluptuous lower contour, soft", "மிகவும் பருமனான அமைப்பு")
+                Triple("Size: Petite / Flat", "petite flat slim vulva contour, narrow smooth pelvic crease", "மிகச் சிறிய / தட்டையான அமைப்பு"),
+                Triple("Size: Small Compact", "small compact neat lower contour, slender close line", "சிறிய நேர்த்தியான அமைப்பு"),
+                Triple("Size: Medium Natural", "average natural proportional feminine lower contour", "சாதாரண நடுத்தர அளவு"),
+                Triple("Size: Puffy / Raised", "soft raised puffy fleshy mons pubis mound, plump rounded lower contour", "மேடான / பருமனான Puffy வடிவம்"),
+                Triple("Size: Full & Plump", "full plump thick rounded lower contour, soft fleshy pelvic fullness", "நிறைவான / சதைப்பற்றுள்ள பெரிய வடிவம்"),
+                Triple("Size: Wide & Heavy", "extra full wide heavy plush pelvic build, thick soft lower curves", "மிகவும் அகன்ற / கனமான அமைப்பு"),
+                Triple("Shape: Neat Innie", "clean tucked-in innie vulva contour, smooth closed minimal slit", "உள்ளடங்கிய நேர்த்தியான Innie வடிவம்"),
+                Triple("Shape: Delicate Fold", "natural soft outie contour with delicate visible inner folds, realistic", "இயல்பான வெளிப்புற மடிப்பு வடிவம்"),
+                Triple("Trim: Smooth Bare", "completely smooth hairless clean-shaven lower skin", "முடி இல்லாத சுத்தமான Smooth"),
+                Triple("Trim: Light / Strip", "neat light trim or thin vertical landing strip pubic hair", "மெல்லிய Trim / நேர்கோடு வடிவம்"),
+                Triple("Trim: Natural Triangle", "neat medium natural triangle pubic hair", "இயல்பான முக்கோண வடிவம்"),
+                Triple("Trim: Full Natural", "full untouched natural dense pubic hair", "முழு இயல்பான அடர்த்தியான முடி")
             )
             isGlutes -> listOf(
-                Triple("XS / Flat", "slim flat compact $lowerTopic, narrow frame", "மிக மெல்லிய / சின்ன அளவு"),
-                Triple("Small / Pert", "small pert lifted $lowerTopic, slender proportions", "சிறிய இறுக்கமான அளவு"),
-                Triple("Average / Med", "average balanced natural $lowerTopic shape", "நடுத்தர சாதாரண அளவு"),
-                Triple("Full / Curvy", "full round curvy $lowerTopic, wide hips", "நிறைவான வளைவான அளவு"),
-                Triple("Thick / Plush", "thick plump big $lowerTopic, curvy lower body", "பருமனான / பெரிய அளவு"),
-                Triple("Extra Heavy", "extra thick very large voluminous $lowerTopic, wide curvy hips", "மிகவும் பெரிய / பருமனான அளவு")
+                Triple("Size: Flat / Petite", "small flat slim buttocks, minimal curve, narrow tight hips", "மிகச் சிறிய / தட்டையான அமைப்பு"),
+                Triple("Size: Small & Pert", "small pert lifted firm glutes, compact tight hips", "சிறிய உயர்ந்த / இறுக்கமான அளவு"),
+                Triple("Size: Average Balanced", "average medium proportional round buttocks, balanced natural hips", "சாதாரண நடுத்தர அளவு"),
+                Triple("Size: Full & Round", "full round protruding bubble butt, curvy hourglass waist and hips", "நிறைவான உருண்டையான Bubble வடிவம்"),
+                Triple("Size: Thick & Heavy", "thick heavy wide fleshy glutes, wide curvy hips, thick upper thighs", "தடித்த / சதைப்பற்றுள்ள பெரிய அளவு"),
+                Triple("Size: Extra Wide Huge", "huge very thick voluminous glutes, extra wide plush hips", "மிகப் பெரிய / அகலமான அமைப்பு"),
+                Triple("Shape: Square (H)", "square athletic H-shape glutes and straight hip silhouette", "சதுர வடிவம் (H-Shape)"),
+                Triple("Shape: Pear (Wide Low)", "pear shaped bottom-heavy low wide hips and lower glutes", "பேரிக்காய் வடிவம் (கீழ் அகலம்)"),
+                Triple("Shape: Heart (A-Curve)", "heart shaped A-curve glutes, slim upper waist with full lower curve", "இதய வடிவம் (A-Curve)"),
+                Triple("Shape: V-Narrow", "V-shaped narrow lower glutes with slim athletic taper", "V-வடிவம் (குறுகிய கீழ் அமைப்பு)"),
+                Triple("Shape: Teardrop Soft", "soft natural teardrop glute contour, gentle downward fullness", "மென்மையான Teardrop வடிவம்"),
+                Triple("Shape: High Lifted", "high lifted toned sculpted glutes with crisp under-curve", "உயர்ந்த இறுக்கமான வடிவம்")
             )
             else -> listOf(
-                Triple("XS / Slim", "extra small slim delicate $lowerTopic", "மிக சிறிய / மெல்லிய அளவு"),
-                Triple("Small / Petite", "small petite $lowerTopic", "சிறிய அளவு"),
-                Triple("Average / Med", "average medium balanced $lowerTopic", "நடுத்தர அளவு"),
-                Triple("Full / Thick", "full thick rounded $lowerTopic", "நிறைவான / தடித்த அளவு"),
-                Triple("Plump / Heavy", "plump heavy generous $lowerTopic", "பருமனான அளவு"),
-                Triple("Extra Full", "extra full wide prominent $lowerTopic", "மிகவும் பெரிய / பருமனான அளவு")
+                Triple("Size: XS / Slim", "extra small slim delicate $lowerTopic", "மிக சிறிய / மெல்லிய அளவு"),
+                Triple("Size: Small / Petite", "small petite $lowerTopic", "சிறிய அளவு"),
+                Triple("Size: Average / Med", "average medium balanced $lowerTopic", "நடுத்தர அளவு"),
+                Triple("Size: Full / Thick", "full thick rounded $lowerTopic", "நிறைவான / தடித்த அளவு"),
+                Triple("Size: Plump / Heavy", "plump heavy generous $lowerTopic", "பருமனான அளவு"),
+                Triple("Size: Extra Full", "extra full wide prominent $lowerTopic", "மிகவும் பெரிய / அகன்ற அளவு")
             )
         }
 
         val current = loadAllGroupOptions(context).toMutableMap()
-        val existingList = current[groupId].orEmpty().toMutableList()
-        val existingLabels = existingList.map { it.label.lowercase() }.toMutableSet()
+        val rawExisting = current[groupId].orEmpty()
+        val thumbs = getAllCustomThumbPaths(context)
+        val keptManual = if (replaceOldAuto) {
+            rawExisting.filter { opt -> ("_sz_" !in opt.id) || thumbs.containsKey(safeKey(opt.id)) }.toMutableList()
+        } else {
+            rawExisting.toMutableList()
+        }
+        val existingLabels = keptManual.map { it.label.lowercase() }.toMutableSet()
         val baseTs = System.currentTimeMillis()
         presets.forEachIndexed { idx, (lbl, tag, inf) ->
             if (lbl.lowercase() !in existingLabels) {
                 val id = "usr_${safeKey(groupId)}_sz_${baseTs}_$idx"
-                existingList.add(PromptChipOption(id = id, label = lbl, promptTag = tag, info = inf))
+                keptManual.add(PromptChipOption(id = id, label = lbl, promptTag = tag, info = inf))
                 existingLabels.add(lbl.lowercase())
             }
         }
-        current[groupId] = existingList
+        current[groupId] = keptManual
         saveAllGroupOptions(context, current)
         return current
     }
@@ -409,10 +656,44 @@ object CustomChipStore {
         val currentMap = loadAllGroupOptions(context).toMutableMap()
         currentMap[groupId].orEmpty().forEach { opt -> removeCustomThumb(context, opt.id) }
         currentMap.remove(groupId)
+        val subs = loadUserSubgroups(context)
+        val remainingSubs = subs.filter { it.sectionId != sectionId }
+        subs.filter { it.sectionId == sectionId }.forEach { sub ->
+            currentMap[sub.id].orEmpty().forEach { opt -> removeCustomThumb(context, opt.id) }
+            currentMap.remove(sub.id)
+        }
+        saveUserSubgroups(context, remainingSubs)
         saveAllGroupOptions(context, currentMap)
         val updatedSections = loadUserSections(context).filterNot { it.id == sectionId }
         saveUserSections(context, updatedSections)
         return updatedSections to currentMap
+    }
+
+    private fun loadStringMap(context: Context, key: String): Map<String, String> {
+        val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(key, null) ?: return emptyMap()
+        return try {
+            val root = JSONObject(raw)
+            val out = mutableMapOf<String, String>()
+            val keys = root.keys()
+            while (keys.hasNext()) {
+                val k = keys.next()
+                val v = root.optString(k).trim()
+                if (k.isNotBlank() && v.isNotEmpty()) out[k] = v
+            }
+            out
+        } catch (_: Exception) {
+            emptyMap()
+        }
+    }
+
+    private fun saveStringMap(context: Context, key: String, map: Map<String, String>) {
+        val root = JSONObject()
+        map.forEach { (k, v) -> if (v.isNotBlank()) root.put(k, v.trim()) }
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(key, root.toString())
+            .apply()
     }
 
     private fun parseOptionArray(raw: String): List<PromptChipOption> {

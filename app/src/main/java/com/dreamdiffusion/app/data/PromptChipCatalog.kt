@@ -227,7 +227,10 @@ object PromptChipCatalog {
             ),
             PromptChipSection(
                 "sec_hips_glutes", "9", "Hips & Glutes",
-                listOf(PromptChipCatalogExtra.hipsGlutesGroup),
+                listOf(
+                    PromptChipCatalogExtra.hipsGlutesGroup,
+                    PromptChipCatalogExtra.glutesShapeGroup
+                ),
                 priorityOrder = 90
             ),
             PromptChipSection(
