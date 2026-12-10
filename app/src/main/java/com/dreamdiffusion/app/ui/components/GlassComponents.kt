@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.FaceRetouchingNatural
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.PhotoFilter
@@ -473,7 +474,8 @@ fun FullscreenImageDialog(
     onUseInImg2Img: () -> Unit,
     onReusePrompt: () -> Unit,
     onDelete: () -> Unit,
-    onCopiedToast: (String) -> Unit
+    onCopiedToast: (String) -> Unit,
+    onFixFace: (() -> Unit)? = null
 ) {
     val clipboard = LocalClipboardManager.current
     var zoomScale by remember { mutableFloatStateOf(1f) }
@@ -599,6 +601,25 @@ fun FullscreenImageDialog(
                         Icon(Icons.Filled.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
                         Text("Reuse Prompt", fontSize = 13.sp)
+                    }
+                }
+
+                if (onFixFace != null) {
+                    Spacer(Modifier.height(8.dp))
+                    Button(
+                        onClick = {
+                            onDismiss()
+                            onFixFace()
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0D9488)),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("fullscreen_fix_face_button")
+                    ) {
+                        Icon(Icons.Filled.FaceRetouchingNatural, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Fix Face (HD Face Pass)", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
 

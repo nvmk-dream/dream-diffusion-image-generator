@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AutoFixHigh
+import androidx.compose.material.icons.filled.FaceRetouchingNatural
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CloudQueue
 import androidx.compose.material.icons.filled.ContentCopy
@@ -478,12 +479,90 @@ fun SettingsScreen(
             )
         }
 
-        // Card 3: Built-in Zero-MB Offline Prompt Helper
+        // Card 3: Built-in HD Face Detailer + Prompt Helper
         GlassCard(
             cornerRadius = 22.dp,
             contentPadding = PaddingValues(16.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.FaceRetouchingNatural,
+                        contentDescription = null,
+                        tint = DreamColors.SuccessTeal,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Column {
+                        Text(
+                            text = "Auto HD Face (2-Pass Detailer)",
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 14.5.sp,
+                            color = DreamColors.DeepInk
+                        )
+                        Text(
+                            text = "Detects small faces & runs crisp 512×512 eye/face pass (~12–18s)",
+                            fontSize = 11.5.sp,
+                            color = DreamColors.SuccessTeal,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                }
+                Switch(
+                    checked = s.autoFaceDetailer,
+                    onCheckedChange = { enabled ->
+                        onUpdateSettings { it.copy(autoFaceDetailer = enabled) }
+                    },
+                    colors = SwitchDefaults.colors(checkedTrackColor = DreamColors.SuccessTeal),
+                    modifier = Modifier.testTag("settings_auto_hd_face_switch")
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = "Face Fix Strength",
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 13.sp,
+                    color = DreamColors.DeepInk
+                )
+                Text(
+                    text = String.format("%.2f", s.faceDetailerStrength),
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp,
+                    color = DreamColors.RoyalIndigo
+                )
+            }
+            Slider(
+                value = s.faceDetailerStrength,
+                onValueChange = { v ->
+                    val snapped = ((v * 20f).roundToInt() / 20f).coerceIn(0.25f, 0.55f)
+                    onUpdateSettings { it.copy(faceDetailerStrength = snapped) }
+                },
+                valueRange = 0.25f..0.55f,
+                colors = SliderDefaults.colors(
+                    thumbColor = DreamColors.SuccessTeal,
+                    activeTrackColor = DreamColors.SuccessTeal
+                )
+            )
+            Text(
+                text = "0.35–0.42 keeps original face identity while sharpening eyes & lips.",
+                fontSize = 11.sp,
+                color = DreamColors.MutedInk
+            )
+            Spacer(Modifier.height(12.dp))
+            HorizontalDivider(color = DreamColors.GlassBorder)
+            Spacer(Modifier.height(12.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,

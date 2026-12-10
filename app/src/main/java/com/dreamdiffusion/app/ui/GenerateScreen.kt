@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,6 +31,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material.icons.filled.FaceRetouchingNatural
 import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
@@ -99,6 +101,8 @@ fun GenerateScreen(
     onUploadCloud: (GalleryItem) -> Unit,
     onUseInImg2Img: (GalleryItem) -> Unit,
     onDelete: (String) -> Unit,
+    onToggleAutoFace: (Boolean) -> Unit,
+    onFixFace: (GalleryItem) -> Unit,
     onToast: (String) -> Unit
 ) {
     val photoPicker = rememberLauncherForActivityResult(
@@ -535,11 +539,47 @@ fun GenerateScreen(
                 }
             }
 
-            // Quick settings summary pill row
+            // Quick settings summary pill row + 1-tap HD Face toggle
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
+                Surface(
+                    onClick = { onToggleAutoFace(!ui.settings.autoFaceDetailer) },
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (ui.settings.autoFaceDetailer) {
+                        DreamColors.SuccessTeal.copy(alpha = 0.16f)
+                    } else {
+                        Color(0xB8FFFFFF)
+                    },
+                    border = BorderStroke(
+                        0.9.dp,
+                        if (ui.settings.autoFaceDetailer) DreamColors.SuccessTeal else Color(0x99CBE4EE)
+                    ),
+                    modifier = Modifier.testTag("toggle_hd_face_pill")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.FaceRetouchingNatural,
+                            contentDescription = "Auto HD Face",
+                            tint = if (ui.settings.autoFaceDetailer) DreamColors.SuccessTeal else DreamColors.MutedInk,
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Text(
+                            text = if (ui.settings.autoFaceDetailer) "HD Face ON" else "HD Face OFF",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (ui.settings.autoFaceDetailer) DreamColors.SuccessTeal else DreamColors.SlateInk
+                        )
+                    }
+                }
                 MiniInfoPill("${ui.settings.width}×${ui.settings.height}")
                 MiniInfoPill("${ui.settings.steps} steps")
                 MiniInfoPill("CFG ${String.format("%.1f", ui.settings.cfgScale)}")
@@ -695,6 +735,15 @@ fun GenerateScreen(
                             .testTag("share_result_button")
                     )
                     ActionChipButton(
+                        icon = Icons.Filled.FaceRetouchingNatural,
+                        label = "Fix Face",
+                        tint = DreamColors.SuccessTeal,
+                        onClick = { if (!ui.isGenerating) onFixFace(latest) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("fix_face_result_button")
+                    )
+                    ActionChipButton(
                         icon = if (latest.cloudinaryUrl != null) Icons.Filled.CloudDone else Icons.Filled.CloudUpload,
                         label = if (latest.cloudinaryUrl != null) "Saved" else "Cloud",
                         tint = if (latest.cloudinaryUrl != null) DreamColors.SuccessTeal else DreamColors.CloudBlue,
@@ -752,7 +801,8 @@ fun GenerateScreen(
             onUseInImg2Img = { onUseInImg2Img(fresh) },
             onReusePrompt = { onPromptChange(fresh.prompt) },
             onDelete = { onDelete(fresh.id) },
-            onCopiedToast = onToast
+            onCopiedToast = onToast,
+            onFixFace = { onFixFace(fresh) }
         )
     }
 }

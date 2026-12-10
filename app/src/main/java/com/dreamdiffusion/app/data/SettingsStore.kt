@@ -19,7 +19,9 @@ data class StudioSettings(
     val scheduler: String = "dpm_sde_karras",
     val img2ImgStrength: Float = 0.55f,
     val autoEnhancePrompt: Boolean = false,
-    val useOpenCl: Boolean = false
+    val useOpenCl: Boolean = false,
+    val autoFaceDetailer: Boolean = true,
+    val faceDetailerStrength: Float = 0.38f
 ) {
     val parsedSeed: Long
         get() = seedText.trim().toLongOrNull() ?: -1L
@@ -34,7 +36,6 @@ class SettingsStore(context: Context) {
 
     fun load(): StudioSettings {
         val version = prefs.getInt("prefs_version", 1)
-        // One-time migration to v2.0.12 natural photographic defaults (preserves user's selected v2 model!)
         if (version < 4) {
             val savedId = if (version >= 3) {
                 prefs.getString("selected_model_id", ModelCatalog.defaultModelIdForDevice)
@@ -54,11 +55,37 @@ class SettingsStore(context: Context) {
                 scheduler = "dpm_sde_karras",
                 img2ImgStrength = prefs.getFloat("img2img_strength", 0.55f).coerceIn(0.1f, 0.95f),
                 autoEnhancePrompt = prefs.getBoolean("auto_enhance_prompt", false),
-                useOpenCl = prefs.getBoolean("use_opencl", false)
+                useOpenCl = prefs.getBoolean("use_opencl", false),
+                autoFaceDetailer = true,
+                faceDetailerStrength = 0.38f
             )
             save(migrated)
             return migrated
         }
+
+        val rawNeg = prefs.getString("negative_prompt", DEFAULT_PHOTO_NEGATIVE_PROMPT) ?: ""
+        if (version == 4) {
+            val updatedNeg = appendMissingFaceGuards(rawNeg)
+            val upgraded = StudioSettings(
+                selectedModelId = prefs.getString("selected_model_id", ModelCatalog.defaultModelIdForDevice)
+                    ?: ModelCatalog.defaultModelIdForDevice,
+                width = prefs.getInt("width", 512),
+                height = prefs.getInt("height", 512),
+                steps = prefs.getInt("steps", 22).coerceIn(1, 50),
+                cfgScale = prefs.getFloat("cfg_scale", 5.0f).coerceIn(1.0f, 20.0f),
+                seedText = prefs.getString("seed_text", "-1") ?: "-1",
+                negativePrompt = updatedNeg,
+                scheduler = prefs.getString("scheduler", "dpm_sde_karras") ?: "dpm_sde_karras",
+                img2ImgStrength = prefs.getFloat("img2img_strength", 0.55f).coerceIn(0.1f, 0.95f),
+                autoEnhancePrompt = prefs.getBoolean("auto_enhance_prompt", false),
+                useOpenCl = prefs.getBoolean("use_opencl", false),
+                autoFaceDetailer = true,
+                faceDetailerStrength = 0.38f
+            )
+            save(upgraded)
+            return upgraded
+        }
+
         return StudioSettings(
             selectedModelId = prefs.getString("selected_model_id", ModelCatalog.defaultModelIdForDevice)
                 ?: ModelCatalog.defaultModelIdForDevice,
@@ -67,17 +94,19 @@ class SettingsStore(context: Context) {
             steps = prefs.getInt("steps", 22).coerceIn(1, 50),
             cfgScale = prefs.getFloat("cfg_scale", 5.0f).coerceIn(1.0f, 20.0f),
             seedText = prefs.getString("seed_text", "-1") ?: "-1",
-            negativePrompt = prefs.getString("negative_prompt", DEFAULT_PHOTO_NEGATIVE_PROMPT) ?: "",
+            negativePrompt = rawNeg,
             scheduler = prefs.getString("scheduler", "dpm_sde_karras") ?: "dpm_sde_karras",
             img2ImgStrength = prefs.getFloat("img2img_strength", 0.55f).coerceIn(0.1f, 0.95f),
             autoEnhancePrompt = prefs.getBoolean("auto_enhance_prompt", false),
-            useOpenCl = prefs.getBoolean("use_opencl", false)
+            useOpenCl = prefs.getBoolean("use_opencl", false),
+            autoFaceDetailer = prefs.getBoolean("auto_face_detailer", true),
+            faceDetailerStrength = prefs.getFloat("face_detailer_strength", 0.38f).coerceIn(0.25f, 0.55f)
         )
     }
 
     fun save(s: StudioSettings) {
         prefs.edit()
-            .putInt("prefs_version", 4)
+            .putInt("prefs_version", 5)
             .putString("selected_model_id", s.selectedModelId)
             .putInt("width", s.width)
             .putInt("height", s.height)
@@ -89,19 +118,37 @@ class SettingsStore(context: Context) {
             .putFloat("img2img_strength", s.img2ImgStrength)
             .putBoolean("auto_enhance_prompt", s.autoEnhancePrompt)
             .putBoolean("use_opencl", s.useOpenCl)
+            .putBoolean("auto_face_detailer", s.autoFaceDetailer)
+            .putFloat("face_detailer_strength", s.faceDetailerStrength)
             .apply()
+    }
+
+    private fun appendMissingFaceGuards(base: String): String {
+        val clean = base.trim()
+        if (clean.isEmpty()) return DEFAULT_PHOTO_NEGATIVE_PROMPT
+        val lower = clean.lowercase()
+        val guards = listOf(
+            "asymmetric eyes",
+            "cross-eyed",
+            "deformed eyes",
+            "blurry face",
+            "distorted mouth"
+        ).filter { it !in lower }
+        return if (guards.isEmpty()) clean else "$clean, ${guards.joinToString(", ")}"
     }
 
     companion object {
         const val DEFAULT_PHOTO_NEGATIVE_PROMPT =
-            "painting, oil painting, digital art, illustration, 3d render, cgi, semi-realistic, anime, cartoon, sketch, drawing, airbrushed, plastic skin, overly smooth skin, wax figure, doll, over-processed, hdr look, deformed, bad anatomy, bad hands, extra fingers, blurry, watermark, text, low quality"
+            "painting, oil painting, digital art, illustration, 3d render, cgi, semi-realistic, anime, cartoon, sketch, drawing, airbrushed, plastic skin, overly smooth skin, wax figure, doll, over-processed, hdr look, deformed, bad anatomy, bad hands, extra fingers, asymmetric eyes, cross-eyed, deformed eyes, bad pupils, blurry face, melted face, distorted mouth, blurry, watermark, text, low quality"
 
         val resolutionPresets = listOf(
             ResolutionPreset("512×512 (Fast NPU)", 512, 512),
             ResolutionPreset("384×512 (CPU)", 384, 512),
             ResolutionPreset("512×640 (CPU)", 512, 640)
         )
+
         val stepPresets = listOf(10, 16, 22, 28)
+
         val schedulerPresets = listOf(
             "dpm_sde_karras" to "DPM++ SDE Karras",
             "dpm_karras" to "DPM++ 2M Karras",

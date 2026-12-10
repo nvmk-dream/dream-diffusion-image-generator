@@ -267,6 +267,15 @@ fun DreamDiffusionApp(viewModel: StudioViewModel) {
                             onUploadCloud = { viewModel.uploadToCloudinary(it) },
                             onUseInImg2Img = { viewModel.useGalleryItemAsImg2Img(it) },
                             onDelete = { viewModel.deleteGalleryItem(it) },
+                            onToggleAutoFace = { enabled ->
+                                viewModel.updateSettings { it.copy(autoFaceDetailer = enabled) }
+                            },
+                            onFixFace = { item ->
+                                viewModel.fixFaceOnGalleryItem(
+                                    item = item,
+                                    onNeedModelDownload = { subScreen = SubScreen.MODELS }
+                                )
+                            },
                             onToast = { showToast(it) }
                         )
 
@@ -284,6 +293,13 @@ fun DreamDiffusionApp(viewModel: StudioViewModel) {
                             onReusePrompt = { prompt ->
                                 viewModel.updatePrompt(prompt)
                                 currentTab = BottomTab.GENERATE
+                            },
+                            onFixFace = { item ->
+                                currentTab = BottomTab.GENERATE
+                                viewModel.fixFaceOnGalleryItem(
+                                    item = item,
+                                    onNeedModelDownload = { subScreen = SubScreen.MODELS }
+                                )
                             },
                             onToast = { showToast(it) }
                         )

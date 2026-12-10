@@ -70,6 +70,7 @@ fun GalleryScreen(
     onUploadCloud: (GalleryItem) -> Unit,
     onUseInImg2Img: (GalleryItem) -> Unit,
     onReusePrompt: (String) -> Unit,
+    onFixFace: (GalleryItem) -> Unit,
     onToast: (String) -> Unit
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
@@ -227,7 +228,8 @@ fun GalleryScreen(
             onUseInImg2Img = { onUseInImg2Img(fresh) },
             onReusePrompt = { onReusePrompt(fresh.prompt) },
             onDelete = { onDelete(fresh.id) },
-            onCopiedToast = onToast
+            onCopiedToast = onToast,
+            onFixFace = { onFixFace(fresh) }
         )
     }
 }

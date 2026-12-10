@@ -21,6 +21,7 @@ import com.dreamdiffusion.app.data.SdModelSpec
 import com.dreamdiffusion.app.data.SettingsStore
 import com.dreamdiffusion.app.data.StudioSettings
 import com.dreamdiffusion.app.data.TamilPromptTranslator
+import com.dreamdiffusion.app.engine.FaceDetailer
 import com.dreamdiffusion.app.engine.LocalDreamEngine
 import com.dreamdiffusion.app.engine.SdProgressListener
 import kotlinx.coroutines.Dispatchers
@@ -636,18 +637,64 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 }
 
                 _ui.update { it.copy(loadedModelId = spec.id) }
+                var finalBitmap = outBmp
+                var faceFixedCount = 0
+                if (cur.settings.autoFaceDetailer && ModelCatalog.hasImg2ImgSupport(appCtx, spec)) {
+                    _ui.update {
+                        it.copy(
+                            statusLabel = "Detecting face (HD Face Pass 2)…",
+                            stepCompleted = 0,
+                            stepTotal = cur.settings.steps
+                        )
+                    }
+                    val faceListener = object : SdProgressListener {
+                        override fun onProgress(stage: String, detail: String, completed: Long, total: Long) {
+                            val label = when (stage) {
+                                "decoding" -> "Blending HD Face…"
+                                "sampling" -> if (total > 0) "HD Face · Step $completed / $total" else "Refining face…"
+                                "encoding" -> "Preparing HD Face…"
+                                else -> "Refining face…"
+                            }
+                            _ui.update {
+                                it.copy(
+                                    statusLabel = label,
+                                    stepCompleted = completed.toInt().coerceAtLeast(0),
+                                    stepTotal = total.toInt().coerceAtLeast(0)
+                                )
+                            }
+                        }
+                    }
+                    val faceRes = FaceDetailer.refineFaces(
+                        context = appCtx,
+                        source = outBmp,
+                        spec = spec,
+                        settings = cur.settings,
+                        userPrompt = finalPrompt,
+                        userNegative = effectiveNegative,
+                        baseSeed = actualSeed,
+                        isManual = false,
+                        listener = faceListener
+                    )
+                    if (faceRes.facesRefined > 0 && faceRes.bitmap !== outBmp) {
+                        outBmp.recycle()
+                        finalBitmap = faceRes.bitmap
+                        faceFixedCount = faceRes.facesRefined
+                    } else if (faceRes.skippedReason == "CANCELLED" || LocalDreamEngine.getLastError() == "CANCELLED") {
+                        _toast.tryEmit("HD Face stopped — saved Pass 1")
+                    }
+                }
                 val totalSec = ((System.currentTimeMillis() - startMs) / 1000L).toInt().coerceAtLeast(1)
                 val saved = galleryRepo.saveGenerated(
-                    bitmap = outBmp,
+                    bitmap = finalBitmap,
                     prompt = finalPrompt,
-                    modelName = spec.name,
+                    modelName = if (faceFixedCount > 0) "${spec.name} · HD Face" else spec.name,
                     steps = cur.settings.steps,
                     cfgScale = cur.settings.cfgScale,
                     seed = actualSeed,
                     elapsedSeconds = totalSec,
                     isImg2Img = cur.mode == GenMode.IMG2IMG
                 )
-                outBmp.recycle()
+                finalBitmap.recycle()
                 val updatedGallery = galleryRepo.loadAll()
                 _ui.update {
                     it.copy(
@@ -656,7 +703,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                         engineLogPreview = LocalDreamEngine.getRecentLogs(appCtx)
                     )
                 }
-                _toast.tryEmit("Done in ${saved.formattedElapsed()}!")
+                _toast.tryEmit(if (faceFixedCount > 0) "Done + HD Face in ${saved.formattedElapsed()}!" else "Done in ${saved.formattedElapsed()}!")
             } catch (t: Throwable) {
                 val msg = t.message ?: "Generation error"
                 _ui.update {
@@ -684,6 +731,130 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     fun cancelGeneration() {
         LocalDreamEngine.cancel()
         _ui.update { it.copy(statusLabel = "Stopping…") }
+    }
+
+    fun fixFaceOnGalleryItem(item: GalleryItem, onNeedModelDownload: () -> Unit = {}) {
+        val cur = _ui.value
+        if (cur.isGenerating) return
+        val spec = cur.activeModel
+        if (!cur.isActiveModelDownloaded) {
+            _toast.tryEmit("Download ${spec.name} first!")
+            onNeedModelDownload()
+            return
+        }
+        if (!ModelCatalog.hasImg2ImgSupport(appCtx, spec)) {
+            _toast.tryEmit("Selected model package lacks vae_encoder for Fix Face")
+            return
+        }
+        val file = File(item.filePath)
+        if (!file.exists()) {
+            _toast.tryEmit("Image file not found")
+            return
+        }
+
+        activeGenJob?.cancel()
+        timerJob?.cancel()
+        val startMs = System.currentTimeMillis()
+        _ui.update {
+            it.copy(
+                isGenerating = true,
+                lastEngineError = null,
+                elapsedSec = 0,
+                stepCompleted = 0,
+                stepTotal = cur.settings.steps,
+                statusLabel = "Detecting face…"
+            )
+        }
+        timerJob = viewModelScope.launch {
+            while (isActive) {
+                delay(500L)
+                val sec = ((System.currentTimeMillis() - startMs) / 1000L).toInt()
+                _ui.update { it.copy(elapsedSec = sec) }
+            }
+        }
+        activeGenJob = viewModelScope.launch(Dispatchers.IO) {
+            var srcBmp: Bitmap? = null
+            try {
+                srcBmp = BitmapFactory.decodeFile(file.absolutePath)
+                    ?: throw IllegalStateException("Could not decode image")
+                val faceListener = object : SdProgressListener {
+                    override fun onProgress(stage: String, detail: String, completed: Long, total: Long) {
+                        val label = when (stage) {
+                            "loading" -> detail.ifBlank { "Starting engine…" }
+                            "encoding" -> "Encoding cropped face…"
+                            "decoding" -> "Blending HD Face…"
+                            "sampling" -> if (total > 0) "Fix Face · Step $completed / $total" else "Refining face…"
+                            else -> "Refining face…"
+                        }
+                        _ui.update {
+                            it.copy(
+                                statusLabel = label,
+                                stepCompleted = completed.toInt().coerceAtLeast(0),
+                                stepTotal = total.toInt().coerceAtLeast(0)
+                            )
+                        }
+                    }
+                }
+                val basePrompt = item.prompt.ifBlank { cur.prompt }
+                val res = FaceDetailer.refineFaces(
+                    context = appCtx,
+                    source = srcBmp,
+                    spec = spec,
+                    settings = cur.settings,
+                    userPrompt = basePrompt,
+                    userNegative = cur.settings.negativePrompt,
+                    baseSeed = item.seed,
+                    isManual = true,
+                    listener = faceListener
+                )
+                if (res.facesRefined > 0) {
+                    _ui.update { it.copy(loadedModelId = spec.id) }
+                    val totalSec = ((System.currentTimeMillis() - startMs) / 1000L).toInt().coerceAtLeast(1)
+                    val saved = galleryRepo.saveGenerated(
+                        bitmap = res.bitmap,
+                        prompt = item.prompt,
+                        modelName = "${spec.name} · Face Fix",
+                        steps = cur.settings.steps,
+                        cfgScale = cur.settings.cfgScale,
+                        seed = item.seed,
+                        elapsedSeconds = totalSec,
+                        isImg2Img = true
+                    )
+                    if (res.bitmap !== srcBmp) res.bitmap.recycle()
+                    val updatedGallery = galleryRepo.loadAll()
+                    _ui.update {
+                        it.copy(
+                            latestResult = saved,
+                            gallery = updatedGallery,
+                            engineLogPreview = LocalDreamEngine.getRecentLogs(appCtx)
+                        )
+                    }
+                    _toast.tryEmit("Face fixed in ${saved.formattedElapsed()}!")
+                } else {
+                    val reason = res.skippedReason ?: LocalDreamEngine.getLastError()
+                    if (reason == "CANCELLED") {
+                        _toast.tryEmit("Fix Face stopped")
+                    } else {
+                        _toast.tryEmit(reason.ifBlank { "No face detected in this photo" })
+                    }
+                }
+            } catch (t: Throwable) {
+                val msg = t.message ?: "Fix Face error"
+                _ui.update { it.copy(lastEngineError = msg) }
+                _toast.tryEmit(msg.take(140))
+            } finally {
+                srcBmp?.recycle()
+                timerJob?.cancel()
+                _ui.update {
+                    it.copy(
+                        isGenerating = false,
+                        statusLabel = "",
+                        stepCompleted = 0,
+                        stepTotal = 0
+                    )
+                }
+            }
+        }
     }
 
     fun toggleFavorite(id: String) {
