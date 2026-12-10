@@ -326,7 +326,8 @@ object CustomChipStore {
         if (legacyPussy.isEmpty()) return parsed
 
         val thumbs = getAllCustomThumbPaths(context)
-        val builtInPussyTags = PromptChipCatalogExtra.pussyGroup.options
+        val builtInPussyTags = PromptChipCatalogExtra.pussyGroups
+            .flatMap { it.options }
             .map { it.promptTag.lowercase() }
             .toSet()
         val groupMap = loadAllGroupOptions(context).toMutableMap()

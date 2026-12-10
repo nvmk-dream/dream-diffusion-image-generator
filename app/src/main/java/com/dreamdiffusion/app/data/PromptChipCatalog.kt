@@ -360,7 +360,7 @@ object PromptChipCatalog {
                 ),
                 priorityOrder = 230, categoryId = "cat_e", categoryOrder = 5
             ),
-            PromptChipSection("sec_pussy", "6", "Pussy (அந்தரங்கம்)", listOf(PromptChipCatalogExtra.pussyGroup), priorityOrder = 240, categoryId = "cat_e", categoryOrder = 6),
+            PromptChipSection("sec_pussy", "6", "Pussy (அந்தரங்கம்)", PromptChipCatalogExtra.pussyGroups, priorityOrder = 240, categoryId = "cat_e", categoryOrder = 6),
 
             // F. Fashion (1..5)
             PromptChipSection(
