@@ -20,7 +20,14 @@ import com.dreamdiffusion.app.data.PromptEnhancer
 import com.dreamdiffusion.app.data.SdModelSpec
 import com.dreamdiffusion.app.data.SettingsStore
 import com.dreamdiffusion.app.data.StudioSettings
+import com.dreamdiffusion.app.data.EmbeddingManager
+import com.dreamdiffusion.app.data.ImportEmbeddingOutcome
+import com.dreamdiffusion.app.data.ImportedEmbedding
+import com.dreamdiffusion.app.data.PromptCompressor
+import com.dreamdiffusion.app.data.SavedComboStore
+import com.dreamdiffusion.app.data.SavedPromptCombo
 import com.dreamdiffusion.app.data.TamilPromptTranslator
+import com.dreamdiffusion.app.data.TokenizeResult
 import com.dreamdiffusion.app.engine.FaceDetailer
 import com.dreamdiffusion.app.engine.LocalDreamEngine
 import com.dreamdiffusion.app.engine.SdProgressListener
@@ -74,7 +81,13 @@ data class StudioUiState(
     val gallery: List<GalleryItem> = emptyList(),
     val uploadingCloudIds: Set<String> = emptySet(),
     val isImportingModel: Boolean = false,
-    val downloadState: DownloadState = DownloadState.Idle
+    val downloadState: DownloadState = DownloadState.Idle,
+    val importedEmbeddings: List<ImportedEmbedding> = emptyList(),
+    val savedCombos: List<SavedPromptCombo> = emptyList(),
+    val posTokenInfo: TokenizeResult? = null,
+    val negTokenInfo: TokenizeResult? = null,
+    val isImportingEmbedding: Boolean = false,
+    val embeddingWarning: String? = null
 ) {
     val activeModel: SdModelSpec
         get() = models.firstOrNull { it.id == settings.selectedModelId } ?: models.first()
@@ -99,17 +112,22 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     private var activeGenJob: Job? = null
     private var timerJob: Job? = null
+    private var tokenizeJob: Job? = null
 
     init {
         val loadedSettings = settingsStore.load()
         val savedGallery = galleryRepo.loadAll()
+        val initialEmbeddings = EmbeddingManager.listImported(appCtx)
+        val initialCombos = SavedComboStore.load(appCtx)
         _ui.update {
             it.copy(
                 detectedDevices = LocalDreamEngine.getDeviceSummary(),
                 engineLogPreview = LocalDreamEngine.getRecentLogs(appCtx),
                 settings = loadedSettings,
                 gallery = savedGallery,
-                latestResult = savedGallery.firstOrNull()
+                latestResult = savedGallery.firstOrNull(),
+                importedEmbeddings = initialEmbeddings,
+                savedCombos = initialCombos
             )
         }
 
@@ -434,6 +452,198 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }
         _ui.update { it.copy(prompt = PromptEnhancer.enhance(current)) }
         _toast.tryEmit("Prompt enhanced offline!")
+    }
+
+    fun refreshTokenCounts() {
+        tokenizeJob?.cancel()
+        tokenizeJob = viewModelScope.launch(Dispatchers.IO) {
+            if (!LocalDreamEngine.isServerReady()) {
+                _ui.update { it.copy(posTokenInfo = null, negTokenInfo = null) }
+                return@launch
+            }
+            val posText = _ui.value.prompt.trim()
+            val negText = _ui.value.settings.negativePrompt.trim()
+            val posInfo = if (posText.isEmpty()) TokenizeResult(2, 77, -1) else LocalDreamEngine.tokenize(posText)
+            val negInfo = if (negText.isEmpty()) TokenizeResult(2, 77, -1) else LocalDreamEngine.tokenize(negText)
+            _ui.update { it.copy(posTokenInfo = posInfo, negTokenInfo = negInfo) }
+        }
+    }
+
+    fun compressPositivePrompt() {
+        val current = _ui.value.prompt.trim()
+        if (current.isEmpty()) {
+            _toast.tryEmit("Positive prompt காலியாக உள்ளது")
+            return
+        }
+        val stems = _ui.value.importedEmbeddings.map { it.stem }.toSet()
+        val res = PromptCompressor.compressPrompt(current, isNegative = false, protectedEmbeddings = stems)
+        if (res.compressed != current) {
+            _ui.update { it.copy(prompt = res.compressed) }
+            refreshTokenCounts()
+            val diff = res.savedTokens
+            _toast.tryEmit(
+                if (diff > 0) "Positive சுருக்கப்பட்டது: ~${res.beforeTokens} → ~${res.afterTokens} (-$diff tokens)"
+                else "Prompt சுத்தமாக்கப்பட்டது (${res.afterTokens} tokens)"
+            )
+        } else {
+            _toast.tryEmit("Prompt ஏற்கனவே சுருக்கமாக உள்ளது (~${res.beforeTokens} tokens)")
+        }
+    }
+
+    fun compressNegativePrompt() {
+        val current = _ui.value.settings.negativePrompt.trim()
+        if (current.isEmpty()) {
+            _toast.tryEmit("Negative prompt காலியாக உள்ளது")
+            return
+        }
+        val stems = _ui.value.importedEmbeddings.map { it.stem }.toSet()
+        val res = PromptCompressor.compressPrompt(current, isNegative = true, protectedEmbeddings = stems)
+        if (res.compressed != current) {
+            updateSettings { it.copy(negativePrompt = res.compressed) }
+            refreshTokenCounts()
+            val diff = res.savedTokens
+            _toast.tryEmit(
+                if (diff > 0) "Negative சுருக்கப்பட்டது: ~${res.beforeTokens} → ~${res.afterTokens} (-$diff tokens)"
+                else "Negative சுத்தமாக்கப்பட்டது (${res.afterTokens} tokens)"
+            )
+        } else {
+            _toast.tryEmit("Negative ஏற்கனவே சுருக்கமாக உள்ளது (~${res.beforeTokens} tokens)")
+        }
+    }
+
+    fun importEmbedding(uri: Uri) {
+        if (_ui.value.isImportingEmbedding) return
+        viewModelScope.launch(Dispatchers.IO) {
+            _ui.update { it.copy(isImportingEmbedding = true, embeddingWarning = null) }
+            when (val outcome = EmbeddingManager.importFromUri(appCtx, uri)) {
+                is ImportEmbeddingOutcome.InvalidFormat -> {
+                    _ui.update {
+                        it.copy(
+                            isImportingEmbedding = false,
+                            embeddingWarning = outcome.warningMessage
+                        )
+                    }
+                    _toast.tryEmit(outcome.warningMessage.take(120))
+                }
+                is ImportEmbeddingOutcome.Success -> {
+                    val refreshed = EmbeddingManager.listImported(appCtx)
+                    val emb = outcome.embedding
+                    val canReloadNow = !_ui.value.isGenerating && !_ui.value.isLoadingModel && _ui.value.isActiveModelDownloaded
+                    if (canReloadNow && _ui.value.loadedModelId != null) {
+                        LocalDreamEngine.unload()
+                        _ui.update {
+                            it.copy(
+                                isImportingEmbedding = false,
+                                importedEmbeddings = refreshed,
+                                embeddingWarning = null,
+                                loadedModelId = null
+                            )
+                        }
+                        preloadModel(_ui.value.activeModel)
+                    } else {
+                        _ui.update {
+                            it.copy(
+                                isImportingEmbedding = false,
+                                importedEmbeddings = refreshed,
+                                embeddingWarning = null
+                            )
+                        }
+                    }
+                    _toast.tryEmit("Imported '${emb.stem}' (${emb.tensorDims} · ${emb.vectorTokens} tok ✓)")
+                }
+            }
+        }
+    }
+
+    fun deleteEmbedding(fileName: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            EmbeddingManager.deleteEmbedding(appCtx, fileName)
+            val refreshed = EmbeddingManager.listImported(appCtx)
+            val canReloadNow = !_ui.value.isGenerating && !_ui.value.isLoadingModel && _ui.value.isActiveModelDownloaded
+            if (canReloadNow && _ui.value.loadedModelId != null) {
+                LocalDreamEngine.unload()
+                _ui.update {
+                    it.copy(
+                        importedEmbeddings = refreshed,
+                        loadedModelId = null
+                    )
+                }
+                preloadModel(_ui.value.activeModel)
+            } else {
+                _ui.update { it.copy(importedEmbeddings = refreshed) }
+            }
+            _toast.tryEmit("Removed $fileName")
+        }
+    }
+
+    fun dismissEmbeddingWarning() {
+        _ui.update { it.copy(embeddingWarning = null) }
+    }
+
+    fun insertEmbeddingToken(stem: String, intoNegative: Boolean) {
+        if (intoNegative) {
+            val cur = _ui.value.settings.negativePrompt.trim()
+            val exists = cur.split(",").any { it.trim().equals(stem, ignoreCase = true) }
+            if (exists) {
+                _toast.tryEmit("'$stem' ஏற்கனவே Negative-ல் உள்ளது")
+                return
+            }
+            val next = if (cur.isEmpty()) stem else "$stem, $cur"
+            updateSettings { it.copy(negativePrompt = next) }
+            _toast.tryEmit("Added '$stem' to Negative prompt")
+        } else {
+            val cur = _ui.value.prompt.trim()
+            val exists = cur.split(",").any { it.trim().equals(stem, ignoreCase = true) }
+            if (exists) {
+                _toast.tryEmit("'$stem' ஏற்கனவே Prompt-ல் உள்ளது")
+                return
+            }
+            val next = if (cur.isEmpty()) stem else "$cur, $stem"
+            updatePrompt(next)
+            _toast.tryEmit("Added '$stem' to Positive prompt")
+        }
+        refreshTokenCounts()
+    }
+
+    fun savePromptCombo(name: String, includeNegative: Boolean) {
+        val clean = name.trim()
+        if (clean.isEmpty()) return
+        val pos = _ui.value.prompt.trim()
+        val neg = if (includeNegative) _ui.value.settings.negativePrompt.trim() else ""
+        if (pos.isEmpty() && neg.isEmpty()) {
+            _toast.tryEmit("Save செய்ய Prompt காலியாக உள்ளது")
+            return
+        }
+        val updated = SavedComboStore.save(appCtx, clean, pos, neg)
+        _ui.update { it.copy(savedCombos = updated) }
+        _toast.tryEmit("Saved combo '$clean' ✓")
+    }
+
+    fun applyPromptCombo(combo: SavedPromptCombo, append: Boolean) {
+        if (combo.positivePrompt.isNotBlank()) {
+            val nextPos = if (append && _ui.value.prompt.isNotBlank()) {
+                "${_ui.value.prompt.trim().trimEnd(',')}, ${combo.positivePrompt}"
+            } else {
+                combo.positivePrompt
+            }
+            updatePrompt(nextPos)
+        }
+        if (combo.negativePrompt.isNotBlank()) {
+            val nextNeg = if (append && _ui.value.settings.negativePrompt.isNotBlank()) {
+                "${_ui.value.settings.negativePrompt.trim().trimEnd(',')}, ${combo.negativePrompt}"
+            } else {
+                combo.negativePrompt
+            }
+            updateSettings { it.copy(negativePrompt = nextNeg) }
+        }
+        refreshTokenCounts()
+        _toast.tryEmit("Applied '${combo.name}' ✓")
+    }
+
+    fun deletePromptCombo(id: String) {
+        val updated = SavedComboStore.delete(appCtx, id)
+        _ui.update { it.copy(savedCombos = updated) }
+        _toast.tryEmit("Deleted saved combo")
     }
 
     fun setMode(mode: GenMode) {

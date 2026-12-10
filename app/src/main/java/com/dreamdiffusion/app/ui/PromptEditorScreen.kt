@@ -27,7 +27,13 @@ import androidx.compose.material.icons.filled.Casino
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.RestartAlt
-import androidx.compose.material.icons.filled.SwapVert
+import androidx.compose.runtime.LaunchedEffect
+import com.dreamdiffusion.app.data.SavedPromptCombo
+import com.dreamdiffusion.app.ui.components.ClipTokenMeterBar
+import com.dreamdiffusion.app.ui.components.EmbeddingsManagerCard
+import com.dreamdiffusion.app.ui.components.SavedCombosCard
+import kotlinx.coroutines.delay
+import android.net.Uri
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -68,6 +74,16 @@ fun PromptEditorScreen(
     onRandomPrompt: () -> Unit,
     onEnhancePrompt: () -> Unit,
     onTranslatePrompt: () -> Unit,
+    onCompressPositive: () -> Unit,
+    onCompressNegative: () -> Unit,
+    onRefreshTokenCounts: () -> Unit,
+    onSaveCombo: (name: String, includeNegative: Boolean) -> Unit,
+    onApplyCombo: (combo: SavedPromptCombo, append: Boolean) -> Unit,
+    onDeleteCombo: (id: String) -> Unit,
+    onImportEmbedding: (Uri) -> Unit,
+    onInsertEmbedding: (stem: String, intoNegative: Boolean) -> Unit,
+    onDeleteEmbedding: (fileName: String) -> Unit,
+    onDismissEmbeddingWarning: () -> Unit,
     onSaveAndGenerate: () -> Unit
 ) {
     BackHandler(onBack = onBack)
@@ -75,6 +91,14 @@ fun PromptEditorScreen(
     val context = LocalContext.current
     val promptHasTamil = TamilPromptTranslator.containsTamil(ui.prompt)
     val clipTokenCount = remember(ui.prompt) { PromptChipCatalog.estimateClipTokens(ui.prompt) }
+    val negClipTokenCount = remember(ui.settings.negativePrompt) {
+        PromptChipCatalog.estimateClipTokens(ui.settings.negativePrompt)
+    }
+
+    LaunchedEffect(ui.prompt, ui.settings.negativePrompt, ui.loadedModelId) {
+        delay(220L)
+        onRefreshTokenCounts()
+    }
 
     Column(
         modifier = Modifier
@@ -269,87 +293,25 @@ fun PromptEditorScreen(
                         .testTag("positive_prompt_input")
                 )
 
-                // Live SD 1.5 CLIP 77-Token Priority Meter + Priority Sort trigger
+                // Live SD 1.5 CLIP 77-Token Meter + Compress + Priority Sort
                 if (ui.prompt.isNotBlank()) {
-                    val overBudget = clipTokenCount > 77
-                    val warnBudget = clipTokenCount in 66..77
-                    val meterColor = when {
-                        overBudget -> Color(0xFFDC2626)
-                        warnBudget -> Color(0xFFD97706)
-                        else -> Color(0xFF0F766E)
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = meterColor.copy(alpha = 0.12f),
-                                border = BorderStroke(1.dp, meterColor.copy(alpha = 0.35f)),
-                                modifier = Modifier.testTag("clip_token_meter")
-                            ) {
-                                Text(
-                                    text = "CLIP: $clipTokenCount / 77 tokens",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = meterColor,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                )
-                            }
-                            if (overBudget) {
-                                Text(
-                                    text = "Over 77 — end tags may be clipped",
-                                    fontSize = 10.5.sp,
-                                    color = meterColor,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                        if (ui.prompt.contains(",")) {
-                            Surface(
-                                onClick = {
-                                    val ordered = CustomChipStore.buildAllOrderedSections(context)
-                                    val extra = CustomChipStore.loadAllGroupOptions(context)
-                                    val sorted = PromptChipCatalog.reorderPromptByPriority(
-                                        prompt = ui.prompt,
-                                        orderedSections = ordered,
-                                        extraByGroup = extra
-                                    )
-                                    if (sorted != ui.prompt) onPromptChange(sorted)
-                                },
-                                shape = RoundedCornerShape(8.dp),
-                                color = DreamColors.RoyalIndigo.copy(alpha = 0.10f),
-                                border = BorderStroke(1.dp, DreamColors.RoyalIndigo.copy(alpha = 0.35f)),
-                                modifier = Modifier.testTag("prompt_priority_sort_button")
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.SwapVert,
-                                        contentDescription = "Sort by prompt priority",
-                                        tint = DreamColors.RoyalIndigo,
-                                        modifier = Modifier.size(13.dp)
-                                    )
-                                    Text(
-                                        text = "Sort",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = DreamColors.RoyalIndigo
-                                    )
-                                }
-                            }
-                        }
-                    }
+                    ClipTokenMeterBar(
+                        tokenCount = clipTokenCount,
+                        exactInfo = ui.posTokenInfo,
+                        showSortButton = ui.prompt.contains(","),
+                        onCompress = onCompressPositive,
+                        onSort = {
+                            val ordered = CustomChipStore.buildAllOrderedSections(context)
+                            val extra = CustomChipStore.loadAllGroupOptions(context)
+                            val sorted = PromptChipCatalog.reorderPromptByPriority(
+                                prompt = ui.prompt,
+                                orderedSections = ordered,
+                                extraByGroup = extra
+                            )
+                            if (sorted != ui.prompt) onPromptChange(sorted)
+                        },
+                        testTagPrefix = "positive"
+                    )
                 }
 
                 // Tamil -> English offline auto-translate banner
@@ -404,7 +366,16 @@ fun PromptEditorScreen(
             }
         }
 
-        // Visual Option Picker (A. Hair Style, B. Hair Colour, ...)
+        // Saved Combos ("சுருக்கு விசை" 1-Tap Presets)
+        SavedCombosCard(
+            combos = ui.savedCombos,
+            canSaveCurrent = ui.prompt.isNotBlank() || ui.settings.negativePrompt.isNotBlank(),
+            onSaveCombo = onSaveCombo,
+            onApplyCombo = onApplyCombo,
+            onDeleteCombo = onDeleteCombo
+        )
+
+        // Visual Option Picker (A. Photography & Quality ... F. Fashion)
         PromptVisualPickerCard(
             currentPrompt = ui.prompt,
             onPromptChange = onPromptChange
@@ -515,8 +486,29 @@ fun PromptEditorScreen(
                         .heightIn(min = 120.dp)
                         .testTag("negative_prompt_input")
                 )
+
+                if (ui.settings.negativePrompt.isNotBlank()) {
+                    ClipTokenMeterBar(
+                        tokenCount = negClipTokenCount,
+                        exactInfo = ui.negTokenInfo,
+                        showSortButton = false,
+                        onCompress = onCompressNegative,
+                        testTagPrefix = "negative"
+                    )
+                }
             }
         }
+
+        // Offline Textual Inversion Embeddings (.safetensors · 768-dim SD1.5)
+        EmbeddingsManagerCard(
+            embeddings = ui.importedEmbeddings,
+            isImporting = ui.isImportingEmbedding,
+            warningMessage = ui.embeddingWarning,
+            onImportUri = onImportEmbedding,
+            onInsertEmbedding = onInsertEmbedding,
+            onDeleteEmbedding = onDeleteEmbedding,
+            onDismissWarning = onDismissEmbeddingWarning
+        )
 
         // Bottom Action Buttons
         Row(

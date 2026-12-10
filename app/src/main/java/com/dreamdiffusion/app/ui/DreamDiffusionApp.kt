@@ -240,6 +240,16 @@ fun DreamDiffusionApp(viewModel: StudioViewModel) {
                         onRandomPrompt = { viewModel.applyRandomPrompt() },
                         onEnhancePrompt = { viewModel.enhancePromptNow() },
                         onTranslatePrompt = { viewModel.translatePromptNow() },
+                        onCompressPositive = { viewModel.compressPositivePrompt() },
+                        onCompressNegative = { viewModel.compressNegativePrompt() },
+                        onRefreshTokenCounts = { viewModel.refreshTokenCounts() },
+                        onSaveCombo = { name, incNeg -> viewModel.savePromptCombo(name, incNeg) },
+                        onApplyCombo = { combo, append -> viewModel.applyPromptCombo(combo, append) },
+                        onDeleteCombo = { id -> viewModel.deletePromptCombo(id) },
+                        onImportEmbedding = { uri -> viewModel.importEmbedding(uri) },
+                        onInsertEmbedding = { stem, neg -> viewModel.insertEmbeddingToken(stem, neg) },
+                        onDeleteEmbedding = { file -> viewModel.deleteEmbedding(file) },
+                        onDismissEmbeddingWarning = { viewModel.dismissEmbeddingWarning() },
                         onSaveAndGenerate = {
                             subScreen = SubScreen.NONE
                             viewModel.generate(onNeedModelDownload = { subScreen = SubScreen.MODELS })

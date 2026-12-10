@@ -9,6 +9,7 @@ import android.graphics.Paint
 import android.os.Build
 import android.util.Base64
 import android.util.Log
+import com.dreamdiffusion.app.data.TokenizeResult
 import okhttp3.Call
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -199,6 +200,31 @@ object LocalDreamEngine {
             healthClient.newCall(req).execute().use { it.isSuccessful }
         } catch (_: Throwable) {
             false
+        }
+    }
+
+    fun isServerReady(): Boolean = serverProcess?.isAlive == true && activeSignature != null
+
+    fun tokenize(prompt: String): TokenizeResult? {
+        if (serverProcess?.isAlive != true) return null
+        return try {
+            val body = JSONObject().put("prompt", prompt).toString()
+            val req = Request.Builder()
+                .url("$BASE_URL/tokenize")
+                .post(body.toRequestBody(jsonMediaType))
+                .build()
+            healthClient.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return null
+                val raw = resp.body?.string() ?: return null
+                val json = JSONObject(raw)
+                TokenizeResult(
+                    count = json.optInt("count", 2),
+                    maxLength = json.optInt("max_length", 77),
+                    overflowOffset = json.optInt("overflow_offset", -1)
+                )
+            }
+        } catch (_: Throwable) {
+            null
         }
     }
 

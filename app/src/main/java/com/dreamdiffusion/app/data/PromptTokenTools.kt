@@ -1,0 +1,568 @@
+package com.dreamdiffusion.app.data
+
+import android.content.Context
+import android.net.Uri
+import android.provider.OpenableColumns
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.io.InputStream
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+
+data class TokenizeResult(
+    val count: Int,
+    val maxLength: Int = 77,
+    val overflowOffset: Int = -1
+)
+
+data class CompressionResult(
+    val compressed: String,
+    val beforeTokens: Int,
+    val afterTokens: Int,
+    val savedTokens: Int
+)
+
+data class ImportedEmbedding(
+    val fileName: String,
+    val stem: String,
+    val sizeBytes: Long,
+    val vectorTokens: Int,
+    val tensorDims: String
+)
+
+data class EmbeddingInspection(
+    val isValid: Boolean,
+    val stem: String = "",
+    val vectorTokens: Int = 0,
+    val tensorDims: String = "",
+    val errorMessage: String = ""
+)
+
+sealed class ImportEmbeddingOutcome {
+    data class Success(val embedding: ImportedEmbedding) : ImportEmbeddingOutcome()
+    data class InvalidFormat(val warningMessage: String) : ImportEmbeddingOutcome()
+}
+
+data class SavedPromptCombo(
+    val id: String,
+    val name: String,
+    val positivePrompt: String,
+    val negativePrompt: String
+)
+
+object PromptCompressor {
+
+    private val protectedPhrases = listOf(
+        "depth of field", "out of focus", "work of art", "point of view",
+        "close up", "close-up", "medium shot", "full body", "upper body",
+        "three-point lighting", "golden hour", "soft studio lighting"
+    )
+
+    private val deduplicatableSubjectNouns = setOf(
+        "woman", "girl", "female", "lady", "person", "human",
+        "photo", "photography", "photograph", "image", "picture",
+        "lighting", "light", "details", "detail", "detailed",
+        "texture", "skin", "hair", "background", "body", "face"
+    )
+
+    private val redundantQualityTiers = listOf(
+        listOf("masterpiece", "best quality", "high quality"),
+        listOf("ultra detailed", "highly detailed", "fine details", "intricate details"),
+        listOf("ultra high resolution", "high definition", "8k", "4k"),
+        listOf("photorealistic", "ultra realistic", "hyperrealistic", "true-to-life")
+    )
+
+    private val fillerWordRegex = Regex("\\b(a|an|the|very|extremely|really|super|quite)\\b", RegexOption.IGNORE_CASE)
+
+    fun compressPrompt(
+        prompt: String,
+        isNegative: Boolean = false,
+        protectedEmbeddings: Set<String> = emptySet()
+    ): CompressionResult {
+        val raw = prompt.trim()
+        val before = PromptChipCatalog.estimateClipTokens(raw)
+        if (raw.isEmpty()) {
+            return CompressionResult("", 0, 0, 0)
+        }
+
+        val protectedLower = protectedEmbeddings.map { it.lowercase() }.toSet()
+        val rawSegments = splitTopLevelCommas(raw)
+        val seenSegments = HashSet<String>()
+        val seenSubjectNouns = HashSet<String>()
+        val dedupedSegments = mutableListOf<String>()
+
+        for (seg in rawSegments) {
+            val trimmed = seg.trim()
+            if (trimmed.isEmpty()) continue
+            val lower = trimmed.lowercase()
+
+            // Preserve weighted blocks `(foo:1.2)`, `[foo]`, or exact embedding names untouched
+            if (lower in protectedLower || trimmed.startsWith("(") || trimmed.startsWith("[")) {
+                if (seenSegments.add(lower)) {
+                    dedupedSegments.add(trimmed)
+                }
+                continue
+            }
+
+            if (!seenSegments.add(lower)) continue
+
+            val cleaned = cleanSegment(trimmed, seenSubjectNouns, isNegative)
+            if (cleaned.isNotEmpty()) {
+                val cleanLower = cleaned.lowercase()
+                if (cleanLower == lower || seenSegments.add(cleanLower)) {
+                    dedupedSegments.add(cleaned)
+                }
+            }
+        }
+
+        val consolidated = if (isNegative) {
+            consolidateNegativeSegments(dedupedSegments)
+        } else {
+            consolidatePositiveQuality(dedupedSegments)
+        }
+
+        val finalPrompt = consolidated
+            .map { it.trim().trim(',', ';').replace(Regex("\\s{2,}"), " ") }
+            .filter { it.isNotEmpty() }
+            .joinToString(", ")
+
+        val after = PromptChipCatalog.estimateClipTokens(finalPrompt)
+        val saved = (before - after).coerceAtLeast(0)
+        return CompressionResult(
+            compressed = finalPrompt,
+            beforeTokens = before,
+            afterTokens = after,
+            savedTokens = saved
+        )
+    }
+
+    private fun cleanSegment(
+        segment: String,
+        seenNouns: MutableSet<String>,
+        isNegative: Boolean
+    ): String {
+        val lower = segment.lowercase()
+        val hasProtectedPhrase = protectedPhrases.any { it in lower }
+
+        // Strip filler articles/adverbs only when segment has >= 3 words and no protected idiom
+        var working = if (!hasProtectedPhrase && segment.count { it == ' ' } >= 2) {
+            fillerWordRegex.replace(segment, " ").replace(Regex("\\s{2,}"), " ").trim()
+        } else {
+            segment
+        }
+
+        if (!isNegative && working.count { it == ' ' } >= 1) {
+            val words = working.split(Regex("\\s+")).filter { it.isNotEmpty() }
+            val kept = mutableListOf<String>()
+            for (w in words) {
+                val wClean = w.lowercase().trim(',', '.', ';', ':')
+                if (wClean in deduplicatableSubjectNouns) {
+                    if (seenNouns.add(wClean)) {
+                        kept.add(w)
+                    }
+                } else {
+                    kept.add(w)
+                }
+            }
+            if (kept.isNotEmpty()) {
+                working = kept.joinToString(" ")
+            }
+        }
+        return working.trim()
+    }
+
+    private fun consolidatePositiveQuality(segments: List<String>): List<String> {
+        val lowerSet = segments.map { it.lowercase() }.toSet()
+        val drop = HashSet<String>()
+        for (tier in redundantQualityTiers) {
+            val present = tier.filter { it in lowerSet }
+            if (present.size >= 3) {
+                // Keep strongest 2 items in that redundant tier, drop extras
+                present.drop(2).forEach { drop.add(it) }
+            }
+        }
+        return segments.filterNot { it.lowercase() in drop }
+    }
+
+    private fun consolidateNegativeSegments(segments: List<String>): List<String> {
+        val out = mutableListOf<String>()
+        val seenStem = HashSet<String>()
+        for (seg in segments) {
+            val norm = seg.lowercase()
+                .replace(Regex("\\b(very|extremely|super)\\b"), "")
+                .replace(Regex("\\s{2,}"), " ")
+                .trim()
+            if (norm.isNotEmpty() && seenStem.add(norm)) {
+                out.add(seg)
+            }
+        }
+        return out
+    }
+
+    private fun splitTopLevelCommas(input: String): List<String> {
+        val out = mutableListOf<String>()
+        val sb = StringBuilder()
+        var parenDepth = 0
+        var bracketDepth = 0
+        for (ch in input) {
+            when (ch) {
+                '(' -> {
+                    parenDepth++
+                    sb.append(ch)
+                }
+                ')' -> {
+                    if (parenDepth > 0) parenDepth--
+                    sb.append(ch)
+                }
+                '[' -> {
+                    bracketDepth++
+                    sb.append(ch)
+                }
+                ']' -> {
+                    if (bracketDepth > 0) bracketDepth--
+                    sb.append(ch)
+                }
+                ',' -> {
+                    if (parenDepth == 0 && bracketDepth == 0) {
+                        out.add(sb.toString())
+                        sb.clear()
+                    } else {
+                        sb.append(ch)
+                    }
+                }
+                else -> sb.append(ch)
+            }
+        }
+        if (sb.isNotEmpty()) out.add(sb.toString())
+        return out
+    }
+}
+
+object EmbeddingManager {
+
+    private const val MAX_HEADER_BYTES = 2 * 1024 * 1024L
+
+    fun embeddingsDir(context: Context): File {
+        val root = context.getExternalFilesDir(null) ?: context.filesDir
+        return File(root, "embeddings").apply {
+            if (!exists()) mkdirs()
+        }
+    }
+
+    fun inspectSafeTensorsFile(file: File): EmbeddingInspection {
+        return try {
+            FileInputStream(file).use { fis ->
+                inspectSafeTensorsStream(fis, file.name, file.length())
+            }
+        } catch (t: Throwable) {
+            EmbeddingInspection(
+                isValid = false,
+                errorMessage = "File படிக்க முடியவில்லை: ${t.message ?: "Unknown error"}"
+            )
+        }
+    }
+
+    fun inspectSafeTensorsStream(
+        input: InputStream,
+        fileName: String,
+        knownSizeBytes: Long = -1L
+    ): EmbeddingInspection {
+        val lowerName = fileName.lowercase()
+        if (lowerName.endsWith(".pt") || lowerName.endsWith(".pth") ||
+            lowerName.endsWith(".bin") || lowerName.endsWith(".ckpt")
+        ) {
+            return EmbeddingInspection(
+                isValid = false,
+                errorMessage = "PyTorch (.pt / .bin) format இந்த engine-ல் நேரடியாக வேலை செய்யாது! .safetensors (SD1.5 · 768-dim) மட்டுமே ஆதரிக்கப்படும்."
+            )
+        }
+        if (!lowerName.endsWith(".safetensors")) {
+            return EmbeddingInspection(
+                isValid = false,
+                errorMessage = "தவறான file format ('$fileName'). .safetensors embedding file மட்டுமே தேர்வு செய்யவும்."
+            )
+        }
+
+        val lenBuf = ByteArray(8)
+        if (!readExact(input, lenBuf)) {
+            return EmbeddingInspection(
+                isValid = false,
+                errorMessage = "File காலியாக அல்லது சிதைந்த நிலையில் உள்ளது (.safetensors header இல்லை)."
+            )
+        }
+        val headerLen = ByteBuffer.wrap(lenBuf).order(ByteOrder.LITTLE_ENDIAN).long
+        if (headerLen <= 2L || headerLen > MAX_HEADER_BYTES) {
+            return EmbeddingInspection(
+                isValid = false,
+                errorMessage = "தவறான .safetensors header (size=$headerLen). இது சரியான embedding file அல்ல."
+            )
+        }
+        if (knownSizeBytes > 0 && headerLen + 8L >= knownSizeBytes) {
+            return EmbeddingInspection(
+                isValid = false,
+                errorMessage = "File முழுமையாக இல்லை (truncated .safetensors data)."
+            )
+        }
+
+        val headerBytes = ByteArray(headerLen.toInt())
+        if (!readExact(input, headerBytes)) {
+            return EmbeddingInspection(
+                isValid = false,
+                errorMessage = "Header படிக்க முடியவில்லை — சிதைந்த .safetensors file."
+            )
+        }
+
+        val json = try {
+            JSONObject(String(headerBytes, Charsets.UTF_8))
+        } catch (_: Throwable) {
+            return EmbeddingInspection(
+                isValid = false,
+                errorMessage = "JSON header தவறானது — இது சரியான .safetensors embedding அல்ல."
+            )
+        }
+
+        var has768 = false
+        var has1280 = false
+        var has2048 = false
+        var vectorTokens = 1
+        val shapesText = mutableListOf<String>()
+
+        val keys = json.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            if (key == "__metadata__") continue
+            val entry = json.optJSONObject(key) ?: continue
+            val shapeArr = entry.optJSONArray("shape") ?: continue
+            if (shapeArr.length() == 0) continue
+
+            val dims = (0 until shapeArr.length()).map { shapeArr.optInt(it, -1) }
+            shapesText.add(dims.joinToString("×"))
+            val lastDim = dims.lastOrNull() ?: -1
+            if (lastDim == 768) {
+                has768 = true
+                vectorTokens = if (dims.size >= 2 && dims[0] > 0) dims[0] else 1
+            } else if (lastDim == 1280) {
+                has1280 = true
+            } else if (lastDim == 2048 || lastDim == 1024) {
+                has2048 = true
+            }
+        }
+
+        if (shapesText.isEmpty()) {
+            return EmbeddingInspection(
+                isValid = false,
+                errorMessage = "இந்த .safetensors file-ல் எந்த tensor-உம் இல்லை."
+            )
+        }
+
+        if (!has768) {
+            val detected = shapesText.take(3).joinToString(", ")
+            val reason = when {
+                has1280 -> "SDXL Embedding (1280-dim) கண்டறியப்பட்டது! நம் app-ன் SD1.5 models-க்கு 768-dim tensor மட்டுமே வேலை செய்யும்."
+                has2048 -> "SDXL / Flux / Unsupported dim ($detected) கண்டறியப்பட்டது! SD1.5 (768-dim) embedding மட்டுமே தேவை."
+                else -> "SD1.5-க்கு தேவையான 768-dim tensor இல்லை (கண்டறியப்பட்டது: [$detected]). LoRA அல்லது தவறான file-ஆக இருக்கலாம்."
+            }
+            return EmbeddingInspection(isValid = false, errorMessage = reason)
+        }
+
+        val rawStem = fileName.substringBeforeLast('.')
+        val cleanStem = sanitizeStem(rawStem)
+        val dimSummary = "${vectorTokens}×768"
+        return EmbeddingInspection(
+            isValid = true,
+            stem = cleanStem,
+            vectorTokens = vectorTokens,
+            tensorDims = dimSummary
+        )
+    }
+
+    fun importFromUri(context: Context, uri: Uri): ImportEmbeddingOutcome {
+        var displayName = "embedding.safetensors"
+        context.contentResolver.query(uri, null, null, null, null)?.use { c ->
+            val idx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+            if (idx >= 0 && c.moveToFirst()) {
+                displayName = c.getString(idx)?.takeIf { it.isNotBlank() } ?: displayName
+            }
+        }
+
+        val lower = displayName.lowercase()
+        if (lower.endsWith(".pt") || lower.endsWith(".pth") ||
+            lower.endsWith(".bin") || lower.endsWith(".ckpt") ||
+            !lower.endsWith(".safetensors")
+        ) {
+            val check = context.contentResolver.openInputStream(uri)?.use {
+                inspectSafeTensorsStream(it, displayName)
+            } ?: EmbeddingInspection(isValid = false, errorMessage = "தவறான file format.")
+            return ImportEmbeddingOutcome.InvalidFormat(check.errorMessage)
+        }
+
+        val dir = embeddingsDir(context)
+        val tempFile = File(dir, ".tmp_import_${System.currentTimeMillis()}.safetensors")
+        return try {
+            val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
+                val out = ByteArrayOutputStream()
+                val buf = ByteArray(64 * 1024)
+                var total = 0L
+                while (true) {
+                    val read = input.read(buf)
+                    if (read <= 0) break
+                    total += read
+                    if (total > 64L * 1024L * 1024L) {
+                        return ImportEmbeddingOutcome.InvalidFormat(
+                            "File அளவு மிகப் பெரியது (>64 MB). Textual Inversion embedding சில KB–MB மட்டுமே இருக்கும்; இது full model/LoRA ஆக இருக்கலாம்."
+                        )
+                    }
+                    out.write(buf, 0, read)
+                }
+                out.toByteArray()
+            } ?: return ImportEmbeddingOutcome.InvalidFormat("File திறக்க முடியவில்லை.")
+
+            FileOutputStream(tempFile).use { it.write(bytes) }
+            val inspection = inspectSafeTensorsFile(tempFile)
+            if (!inspection.isValid) {
+                tempFile.delete()
+                return ImportEmbeddingOutcome.InvalidFormat(inspection.errorMessage)
+            }
+
+            val destFileName = "${inspection.stem}.safetensors"
+            val destFile = File(dir, destFileName)
+            if (destFile.exists()) destFile.delete()
+            if (!tempFile.renameTo(destFile)) {
+                tempFile.copyTo(destFile, overwrite = true)
+                tempFile.delete()
+            }
+
+            ImportEmbeddingOutcome.Success(
+                ImportedEmbedding(
+                    fileName = destFileName,
+                    stem = inspection.stem,
+                    sizeBytes = destFile.length(),
+                    vectorTokens = inspection.vectorTokens,
+                    tensorDims = inspection.tensorDims
+                )
+            )
+        } catch (t: Throwable) {
+            tempFile.delete()
+            ImportEmbeddingOutcome.InvalidFormat("Import பிழை: ${t.message ?: "Unknown error"}")
+        }
+    }
+
+    fun listImported(context: Context): List<ImportedEmbedding> {
+        val dir = embeddingsDir(context)
+        val files = dir.listFiles { f ->
+            f.isFile && !f.name.startsWith(".") && f.name.endsWith(".safetensors", ignoreCase = true)
+        } ?: return emptyList()
+
+        return files.sortedBy { it.name.lowercase() }.map { file ->
+            val info = inspectSafeTensorsFile(file)
+            ImportedEmbedding(
+                fileName = file.name,
+                stem = info.stem.ifBlank { file.nameWithoutExtension },
+                sizeBytes = file.length(),
+                vectorTokens = if (info.vectorTokens > 0) info.vectorTokens else 1,
+                tensorDims = info.tensorDims.ifBlank { "768" }
+            )
+        }
+    }
+
+    fun deleteEmbedding(context: Context, fileName: String): Boolean {
+        val target = File(embeddingsDir(context), fileName)
+        return target.exists() && target.delete()
+    }
+
+    private fun sanitizeStem(raw: String): String {
+        val cleaned = raw.trim()
+            .replace(Regex("\\s+"), "_")
+            .replace(Regex("[^a-zA-Z0-9_-]"), "_")
+            .trim('_')
+        return cleaned.ifBlank { "ti_embedding_${System.currentTimeMillis() % 10000}" }
+    }
+
+    private fun readExact(input: InputStream, dest: ByteArray): Boolean {
+        var offset = 0
+        while (offset < dest.size) {
+            val read = input.read(dest, offset, dest.size - offset)
+            if (read <= 0) return false
+            offset += read
+        }
+        return true
+    }
+}
+
+object SavedComboStore {
+    private const val PREFS_NAME = "dream_prompt_combos"
+    private const val KEY_COMBOS = "saved_combos_json"
+
+    fun load(context: Context): List<SavedPromptCombo> {
+        val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_COMBOS, null) ?: return emptyList()
+        return try {
+            val arr = JSONArray(raw)
+            buildList {
+                for (i in 0 until arr.length()) {
+                    val o = arr.optJSONObject(i) ?: continue
+                    val id = o.optString("id").trim()
+                    val name = o.optString("name").trim()
+                    val pos = o.optString("positive").trim()
+                    val neg = o.optString("negative").trim()
+                    if (id.isNotEmpty() && name.isNotEmpty() && (pos.isNotEmpty() || neg.isNotEmpty())) {
+                        add(SavedPromptCombo(id = id, name = name, positivePrompt = pos, negativePrompt = neg))
+                    }
+                }
+            }
+        } catch (_: Throwable) {
+            emptyList()
+        }
+    }
+
+    private fun persist(context: Context, list: List<SavedPromptCombo>) {
+        val arr = JSONArray()
+        list.forEach { c ->
+            arr.put(
+                JSONObject()
+                    .put("id", c.id)
+                    .put("name", c.name)
+                    .put("positive", c.positivePrompt)
+                    .put("negative", c.negativePrompt)
+            )
+        }
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_COMBOS, arr.toString())
+            .apply()
+    }
+
+    fun save(
+        context: Context,
+        name: String,
+        positivePrompt: String,
+        negativePrompt: String
+    ): List<SavedPromptCombo> {
+        val cleanName = name.trim().take(36)
+        val current = load(context).toMutableList()
+        val existingIdx = current.indexOfFirst { it.name.equals(cleanName, ignoreCase = true) }
+        val entry = SavedPromptCombo(
+            id = if (existingIdx >= 0) current[existingIdx].id else "combo_${System.currentTimeMillis()}",
+            name = cleanName,
+            positivePrompt = positivePrompt.trim(),
+            negativePrompt = negativePrompt.trim()
+        )
+        if (existingIdx >= 0) {
+            current[existingIdx] = entry
+        } else {
+            current.add(0, entry)
+        }
+        persist(context, current)
+        return current
+    }
+
+    fun delete(context: Context, id: String): List<SavedPromptCombo> {
+        val updated = load(context).filterNot { it.id == id }
+        persist(context, updated)
+        return updated
+    }
+}
