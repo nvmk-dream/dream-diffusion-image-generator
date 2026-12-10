@@ -207,84 +207,19 @@ object PromptChipCatalog {
      */
     val sections: List<PromptChipSection> by lazy {
         listOf(
-            PromptChipSection("sec_image_quality", "1", "Image Quality", listOf(PromptChipCatalogQuality.imageQualityGroup), priorityOrder = 1),
-            PromptChipSection("sec_photography_style", "2", "Photo Style", listOf(PromptChipCatalogQuality.photographyStyleGroup), priorityOrder = 2),
-            PromptChipSection("sec_photorealism", "3", "Photorealism", listOf(PromptChipCatalogQuality.photorealismGroup), priorityOrder = 3),
-            PromptChipSection("sec_camera_lens_quality", "4", "Camera & Lens", listOf(PromptChipCatalogQuality.cameraLensQualityGroup), priorityOrder = 4),
-            PromptChipSection("sec_lighting_quality", "5", "Light Quality", listOf(PromptChipCatalogQuality.lightingQualityGroup), priorityOrder = 5),
-            PromptChipSection("sec_image_finishing", "6", "Finishing", listOf(PromptChipCatalogQuality.imageFinishingGroup), priorityOrder = 6),
-            PromptChipSection("sec_distance", "7", "Distance", listOf(PromptChipCatalogStudio.viewingDistanceGroup), priorityOrder = 10),
-            PromptChipSection("sec_angle", "8", "Cam Angle", listOf(PromptChipCatalogStudio.cameraAngleGroup), priorityOrder = 20),
-            PromptChipSection("sec_region", "9", "Region", listOf(PromptChipCatalogExtra.regionGroup), priorityOrder = 30),
-            PromptChipSection("sec_age", "10", "Age", listOf(PromptChipCatalogStudio.ageGroup), priorityOrder = 40),
-            PromptChipSection("sec_body_type", "11", "Body Type", listOf(bodyTypeGroup), priorityOrder = 50),
-            PromptChipSection("sec_height", "12", "Height", listOf(heightGroup), priorityOrder = 60),
-            PromptChipSection("sec_skin_tone", "13", "Skin Tone", listOf(skinToneGroup), priorityOrder = 70),
+            PromptChipSection("sec_image_quality", "1", "Image Quality", listOf(PromptChipCatalogQuality.imageQualityGroup), priorityOrder = 10),
+            PromptChipSection("sec_photorealism", "2", "Photorealism", listOf(PromptChipCatalogQuality.photorealismGroup), priorityOrder = 20),
+            PromptChipSection("sec_photography_style", "3", "Photo Style", listOf(PromptChipCatalogQuality.photographyStyleGroup), priorityOrder = 30),
+            PromptChipSection("sec_camera_lens_quality", "4", "Camera & Lens", listOf(PromptChipCatalogQuality.cameraLensQualityGroup), priorityOrder = 40),
+            PromptChipSection("sec_distance", "5", "Distance", listOf(PromptChipCatalogStudio.viewingDistanceGroup), priorityOrder = 50),
+            PromptChipSection("sec_angle", "6", "Cam Angle", listOf(PromptChipCatalogStudio.cameraAngleGroup), priorityOrder = 60),
+            PromptChipSection("sec_region", "7", "Region", listOf(PromptChipCatalogExtra.regionGroup), priorityOrder = 70),
+            PromptChipSection("sec_age", "8", "Age", listOf(PromptChipCatalogStudio.ageGroup), priorityOrder = 80),
+            PromptChipSection("sec_height", "9", "Height", listOf(heightGroup), priorityOrder = 90),
+            PromptChipSection("sec_body_type", "10", "Body Type", listOf(bodyTypeGroup), priorityOrder = 100),
+            PromptChipSection("sec_skin_tone", "11", "Skin Tone", listOf(skinToneGroup), priorityOrder = 110),
             PromptChipSection(
-                "sec_bust", "14", "Bust",
-                listOf(
-                    PromptChipCatalogExtra.bustSizeGroup,
-                    PromptChipCatalogExtra.bustShapeGroup,
-                    PromptChipCatalogExtra.bustStructureGroup,
-                    PromptChipCatalogExtra.bustFullnessGroup,
-                    PromptChipCatalogExtra.bustVarGroup
-                ),
-                priorityOrder = 80
-            ),
-            PromptChipSection(
-                "sec_hips_glutes", "15", "Hips & Glutes",
-                listOf(
-                    PromptChipCatalogExtra.hipsGlutesGroup,
-                    PromptChipCatalogExtra.glutesShapeGroup
-                ),
-                priorityOrder = 90
-            ),
-            PromptChipSection(
-                "sec_lower_styling", "16", "Lower Groom",
-                listOf(
-                    PromptChipCatalogExtra.lowerContourGroup,
-                    PromptChipCatalogExtra.lowerGroomingGroup
-                ),
-                priorityOrder = 100
-            ),
-            PromptChipSection(
-                "sec_limbs_size", "17", "Arms & Thighs",
-                listOf(
-                    PromptChipCatalogExtra.armsSizeGroup,
-                    PromptChipCatalogExtra.thighsSizeGroup
-                ),
-                priorityOrder = 110
-            ),
-            PromptChipSection(
-                "sec_shoulders", "18", "Shoulders",
-                listOf(
-                    PromptChipCatalogExtra.shoulderStructureGroup,
-                    PromptChipCatalogExtra.shoulderSizeGroup,
-                    PromptChipCatalogExtra.shoulderShapeGroup,
-                    PromptChipCatalogExtra.shoulderSideGroup,
-                    PromptChipCatalogExtra.shoulderWidthGroup,
-                    PromptChipCatalogExtra.shoulderFeatGroup
-                ),
-                priorityOrder = 120
-            ),
-            PromptChipSection(
-                "sec_dress", "19", "Dress",
-                listOf(
-                    PromptChipCatalogStudio.dressTraditionalGroup,
-                    PromptChipCatalogStudio.dressModernGroup
-                ),
-                priorityOrder = 130
-            ),
-            PromptChipSection("sec_body_pose", "20", "Body Pose", listOf(PromptChipCatalogStudio.bodyPoseGroup), priorityOrder = 140),
-            PromptChipSection("sec_arm_pose", "21", "Arm Pose", listOf(PromptChipCatalogStudio.armPoseGroup), priorityOrder = 150),
-            PromptChipSection(
-                "sec_hair_style", "22", "Hair Style",
-                listOf(hairLengthGroup, hairCutGroup, hairTiedGroup, hairBraidGroup),
-                priorityOrder = 160
-            ),
-            PromptChipSection("sec_hair_colour", "23", "Hair Colour", listOf(hairColourGroup), priorityOrder = 170),
-            PromptChipSection(
-                "sec_face", "24", "Face",
+                "sec_face", "12", "Face",
                 listOf(
                     PromptChipCatalogExtra.faceShapeGroup,
                     PromptChipCatalogExtra.faceCheekFullnessGroup,
@@ -293,37 +228,37 @@ object PromptChipCatalog {
                     PromptChipCatalogExtra.faceJawGroup,
                     PromptChipCatalogExtra.faceOverallGroup
                 ),
-                priorityOrder = 180
+                priorityOrder = 120
             ),
-            PromptChipSection("sec_expression", "25", "Expression", listOf(PromptChipCatalogStudio.expressionGroup), priorityOrder = 190),
+            PromptChipSection("sec_expression", "13", "Expression", listOf(PromptChipCatalogStudio.expressionGroup), priorityOrder = 130),
             PromptChipSection(
-                "sec_eyes", "26", "Eyes",
+                "sec_eyes", "14", "Eyes",
                 listOf(
                     PromptChipCatalogExtra.eyesGroup,
                     PromptChipCatalogExtra.eyeSizeGroup,
                     PromptChipCatalogStudio.eyeColourGroup
                 ),
-                priorityOrder = 200
+                priorityOrder = 140
             ),
             PromptChipSection(
-                "sec_nose", "27", "Nose",
+                "sec_nose", "15", "Nose",
                 listOf(
                     PromptChipCatalogExtra.noseGroup,
                     PromptChipCatalogExtra.noseSizeGroup
                 ),
-                priorityOrder = 210
+                priorityOrder = 150
             ),
-            PromptChipSection("sec_lips", "28", "Lips", listOf(PromptChipCatalogExtra.lipsGroup), priorityOrder = 220),
+            PromptChipSection("sec_lips", "16", "Lips", listOf(PromptChipCatalogExtra.lipsGroup), priorityOrder = 160),
             PromptChipSection(
-                "sec_mouth", "29", "Mouth",
+                "sec_mouth", "17", "Mouth",
                 listOf(
                     PromptChipCatalogExtra.mouthTeethGroup,
                     PromptChipCatalogExtra.mouthPoseGroup
                 ),
-                priorityOrder = 230
+                priorityOrder = 170
             ),
             PromptChipSection(
-                "sec_tongue", "30", "Tongue",
+                "sec_tongue", "18", "Tongue",
                 listOf(
                     PromptChipCatalogExtra.tongueShapeGroup,
                     PromptChipCatalogExtra.tongueThicknessGroup,
@@ -331,20 +266,86 @@ object PromptChipCatalog {
                     PromptChipCatalogExtra.tongueTipGroup,
                     PromptChipCatalogExtra.tongueVarGroup
                 ),
-                priorityOrder = 240
+                priorityOrder = 180
             ),
-            PromptChipSection("sec_makeup", "31", "Makeup", listOf(PromptChipCatalogStudio.makeupGroup), priorityOrder = 250),
-            PromptChipSection("sec_accessories", "32", "Jewelry", listOf(PromptChipCatalogStudio.accessoriesGroup), priorityOrder = 260),
             PromptChipSection(
-                "sec_location", "33", "Location",
+                "sec_bust", "19", "Bust",
+                listOf(
+                    PromptChipCatalogExtra.bustSizeGroup,
+                    PromptChipCatalogExtra.bustShapeGroup,
+                    PromptChipCatalogExtra.bustStructureGroup,
+                    PromptChipCatalogExtra.bustFullnessGroup,
+                    PromptChipCatalogExtra.bustVarGroup
+                ),
+                priorityOrder = 190
+            ),
+            PromptChipSection(
+                "sec_hips_glutes", "20", "Hips & Glutes",
+                listOf(
+                    PromptChipCatalogExtra.hipsGlutesGroup,
+                    PromptChipCatalogExtra.glutesShapeGroup
+                ),
+                priorityOrder = 200
+            ),
+            PromptChipSection(
+                "sec_lower_styling", "21", "Lower Groom",
+                listOf(
+                    PromptChipCatalogExtra.lowerContourGroup,
+                    PromptChipCatalogExtra.lowerGroomingGroup
+                ),
+                priorityOrder = 210
+            ),
+            PromptChipSection(
+                "sec_limbs_size", "22", "Arms & Thighs",
+                listOf(
+                    PromptChipCatalogExtra.armsSizeGroup,
+                    PromptChipCatalogExtra.thighsSizeGroup
+                ),
+                priorityOrder = 220
+            ),
+            PromptChipSection(
+                "sec_shoulders", "23", "Shoulders",
+                listOf(
+                    PromptChipCatalogExtra.shoulderStructureGroup,
+                    PromptChipCatalogExtra.shoulderSizeGroup,
+                    PromptChipCatalogExtra.shoulderShapeGroup,
+                    PromptChipCatalogExtra.shoulderSideGroup,
+                    PromptChipCatalogExtra.shoulderWidthGroup,
+                    PromptChipCatalogExtra.shoulderFeatGroup
+                ),
+                priorityOrder = 230
+            ),
+            PromptChipSection("sec_pussy", "24", "pussy", listOf(PromptChipCatalogExtra.pussyGroup), priorityOrder = 240),
+            PromptChipSection(
+                "sec_hair_style", "25", "Hair Style",
+                listOf(hairLengthGroup, hairCutGroup, hairTiedGroup, hairBraidGroup),
+                priorityOrder = 250
+            ),
+            PromptChipSection("sec_hair_colour", "26", "Hair Colour", listOf(hairColourGroup), priorityOrder = 260),
+            PromptChipSection(
+                "sec_dress", "27", "Dress",
+                listOf(
+                    PromptChipCatalogStudio.dressTraditionalGroup,
+                    PromptChipCatalogStudio.dressModernGroup
+                ),
+                priorityOrder = 270
+            ),
+            PromptChipSection("sec_accessories", "28", "Jewelry", listOf(PromptChipCatalogStudio.accessoriesGroup), priorityOrder = 280),
+            PromptChipSection("sec_makeup", "29", "Makeup", listOf(PromptChipCatalogStudio.makeupGroup), priorityOrder = 290),
+            PromptChipSection("sec_body_pose", "30", "Body Pose", listOf(PromptChipCatalogStudio.bodyPoseGroup), priorityOrder = 300),
+            PromptChipSection("sec_arm_pose", "31", "Arm Pose", listOf(PromptChipCatalogStudio.armPoseGroup), priorityOrder = 310),
+            PromptChipSection(
+                "sec_location", "32", "Location",
                 listOf(
                     PromptChipCatalogStudio.locationOutdoorGroup,
                     PromptChipCatalogStudio.locationIndoorGroup
                 ),
-                priorityOrder = 270
+                priorityOrder = 320
             ),
-            PromptChipSection("sec_lighting", "34", "Lighting", listOf(PromptChipCatalogStudio.lightingGroup), priorityOrder = 280),
-            PromptChipSection("sec_cam_look", "35", "Film Look", listOf(PromptChipCatalogStudio.cameraLookGroup), priorityOrder = 290)
+            PromptChipSection("sec_lighting_quality", "33", "Light Quality", listOf(PromptChipCatalogQuality.lightingQualityGroup), priorityOrder = 330),
+            PromptChipSection("sec_lighting", "34", "Lighting", listOf(PromptChipCatalogStudio.lightingGroup), priorityOrder = 340),
+            PromptChipSection("sec_cam_look", "35", "Film Look", listOf(PromptChipCatalogStudio.cameraLookGroup), priorityOrder = 350),
+            PromptChipSection("sec_image_finishing", "36", "Finishing", listOf(PromptChipCatalogQuality.imageFinishingGroup), priorityOrder = 360)
         )
     }
 
@@ -468,8 +469,8 @@ object PromptChipCatalog {
         }
 
         val sortedKnown = knownTokens.sortedWith(compareBy({ it.first }, { it.second }))
-        val beforeFree = sortedKnown.filter { it.first <= 55 }.map { it.third }
-        val afterFree = sortedKnown.filter { it.first > 55 }.map { it.third }
+        val beforeFree = sortedKnown.filter { it.first <= 115 }.map { it.third }
+        val afterFree = sortedKnown.filter { it.first > 115 }.map { it.third }
         return (beforeFree + freeTextTokens + afterFree).joinToString(", ")
     }
 

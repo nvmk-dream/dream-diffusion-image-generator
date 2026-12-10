@@ -54,13 +54,13 @@ object CustomChipStore {
     private const val MAX_DIM_PX = 360
 
     val PRIORITY_TIERS: List<PriorityTierOption> = listOf(
-        PriorityTierOption("Quality & Style", 8, "Image quality, realism & lens"),
-        PriorityTierOption("Framing", 15, "Shot distance & angle"),
-        PriorityTierOption("Subject", 45, "Region, age & look"),
-        PriorityTierOption("Body", 95, "Body shape & size"),
-        PriorityTierOption("Dress & Pose", 135, "Clothing & pose"),
-        PriorityTierOption("Face & Hair", 185, "Hair, face & expression"),
-        PriorityTierOption("Scene", 275, "Location, light & film")
+        PriorityTierOption("Quality & Lens", 25, "Image quality, realism & lens"),
+        PriorityTierOption("Framing", 55, "Shot distance & angle"),
+        PriorityTierOption("Subject", 95, "Region, age, height & body"),
+        PriorityTierOption("Face & Hair", 155, "Face, eyes, lips & hair"),
+        PriorityTierOption("Body & Lower", 215, "Bust, glutes, shoulders & lower"),
+        PriorityTierOption("Dress & Pose", 285, "Dress, jewelry, makeup & pose"),
+        PriorityTierOption("Scene & Finish", 335, "Location, lighting, film & finish")
     )
 
     fun tierLabelFor(priorityOrder: Int): String {
@@ -284,7 +284,7 @@ object CustomChipStore {
     fun loadUserSections(context: Context): List<UserSectionDef> {
         val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .getString(KEY_USER_SECTIONS, null) ?: return emptyList()
-        return try {
+        val parsed = try {
             val arr = JSONArray(raw)
             buildList {
                 for (i in 0 until arr.length()) {
@@ -298,7 +298,7 @@ object CustomChipStore {
                                 title = title,
                                 isPillMode = o.optBoolean("isPillMode", false),
                                 multiSelect = o.optBoolean("multiSelect", false),
-                                priorityOrder = o.optInt("priorityOrder", 95)
+                                priorityOrder = o.optInt("priorityOrder", 215)
                             )
                         )
                     }
@@ -307,6 +307,46 @@ object CustomChipStore {
         } catch (_: Exception) {
             emptyList()
         }
+        val legacyPussy = parsed.filter { it.title.trim().equals("pussy", ignoreCase = true) }
+        if (legacyPussy.isEmpty()) return parsed
+
+        val thumbs = getAllCustomThumbPaths(context)
+        val builtInPussyTags = PromptChipCatalogExtra.pussyGroup.options
+            .map { it.promptTag.lowercase() }
+            .toSet()
+        val groupMap = loadAllGroupOptions(context).toMutableMap()
+        val existingBuiltInExtra = groupMap["pussy_style"].orEmpty().toMutableList()
+        val seenIds = existingBuiltInExtra.map { it.id }.toMutableSet()
+        val seenTags = (builtInPussyTags + existingBuiltInExtra.map { it.promptTag.lowercase() }).toMutableSet()
+
+        legacyPussy.forEach { legacy ->
+            val oldGrpId = "ugrp_${legacy.id}"
+            groupMap.remove(oldGrpId).orEmpty().forEach { opt ->
+                val hasThumb = thumbs.containsKey(safeKey(opt.id))
+                val tagLower = opt.promptTag.lowercase()
+                if (opt.id !in seenIds && (hasThumb || tagLower !in seenTags)) {
+                    existingBuiltInExtra.add(opt)
+                    seenIds.add(opt.id)
+                    seenTags.add(tagLower)
+                }
+            }
+        }
+        if (existingBuiltInExtra.isNotEmpty()) {
+            groupMap["pussy_style"] = existingBuiltInExtra
+        }
+        saveAllGroupOptions(context, groupMap)
+
+        val legacyIds = legacyPussy.map { it.id }.toSet()
+        val subs = loadUserSubgroups(context)
+        if (subs.any { it.sectionId in legacyIds }) {
+            saveUserSubgroups(
+                context,
+                subs.map { if (it.sectionId in legacyIds) it.copy(sectionId = "sec_pussy") else it }
+            )
+        }
+        val cleaned = parsed.filterNot { it.id in legacyIds }
+        saveUserSections(context, cleaned)
+        return cleaned
     }
 
     private fun saveUserSections(context: Context, list: List<UserSectionDef>) {

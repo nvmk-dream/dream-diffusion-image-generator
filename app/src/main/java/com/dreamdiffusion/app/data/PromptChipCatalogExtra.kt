@@ -88,6 +88,28 @@ object PromptChipCatalogExtra {
         )
     )
 
+    val pussyGroup = PromptChipGroup(
+        id = "pussy_style",
+        title = "pussy",
+        subtitle = "உண்மையான வடிவம் & அளவு (12 tags · Multi Select · Long-press = photo)",
+        isPillMode = true,
+        multiSelect = true,
+        options = listOf(
+            PromptChipOption("psy_size_petite", "Size: Petite & Tight", "petite narrow tight vulva, compact delicate anatomy", info = "மிகச் சிறிய / இறுக்கமான அளவு"),
+            PromptChipOption("psy_size_slim", "Size: Slim & Neat", "slim neat compact vulva, minimal soft outer contour", info = "மெல்லிய / நேர்த்தியான சிறிய அளவு"),
+            PromptChipOption("psy_size_avg", "Size: Average Natural", "average medium proportional vulva, balanced natural anatomy", info = "சாதாரண நடுத்தர அளவு"),
+            PromptChipOption("psy_size_full", "Size: Full & Plump", "full plump soft vulva, rounded prominent mons pubis", info = "நிறைவான / சதைப்பற்றுள்ள அமைப்பு"),
+            PromptChipOption("psy_size_thick", "Size: Thick & Prominent", "thick plush protruding vulva, puffy rounded outer labia", info = "தடித்த / எடுப்பான வடிவம்"),
+            PromptChipOption("psy_size_wide", "Size: Extra Full", "very full wide fleshy vulva, pronounced thick soft contours", info = "மிக நிறைவான / அகன்ற அமைப்பு"),
+            PromptChipOption("psy_shp_innie", "Shape: Closed / Innie", "neat tucked innie vulva, smooth closed slit, outer labia enclosing inner", info = "உள்ளடங்கிய நேர்த்தியான Innie வடிவம்"),
+            PromptChipOption("psy_shp_outie", "Shape: Delicate Fold", "natural soft outie contour with delicate visible inner folds, realistic", info = "இயல்பான வெளிப்புற மடிப்பு வடிவம்"),
+            PromptChipOption("psy_trm_bare", "Trim: Smooth Bare", "completely smooth hairless clean-shaven lower skin", info = "முடி இல்லாத சுத்தமான Smooth"),
+            PromptChipOption("psy_trm_strip", "Trim: Light / Strip", "neat light trim or thin vertical landing strip pubic hair", info = "மெல்லிய Trim / நேர்கோடு வடிவம்"),
+            PromptChipOption("psy_trm_triangle", "Trim: Natural Triangle", "neat medium natural triangle pubic hair", info = "இயல்பான முக்கோண வடிவம்"),
+            PromptChipOption("psy_trm_full", "Trim: Full Natural", "full untouched natural dense pubic hair", info = "முழு இயல்பான அடர்த்தியான முடி")
+        )
+    )
+
     val armsSizeGroup = PromptChipGroup(
         id = "arms_size",
         title = "Arms Size",
