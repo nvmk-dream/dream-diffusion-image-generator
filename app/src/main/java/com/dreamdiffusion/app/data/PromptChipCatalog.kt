@@ -24,6 +24,7 @@ data class PromptChipGroup(
     val title: String,
     val subtitle: String,
     val options: List<PromptChipOption>,
+    val drawableRes: Int? = null,
     val thumbnailAspectRatio: Float = 0.80f,
     val fitFullImage: Boolean = false,
     val centerImage: Boolean = false,

@@ -92,6 +92,7 @@ object PromptChipCatalogExtra {
         id = "pussy_style",
         title = "அளவு",
         subtitle = "அளவு (6 tags · Multi Select · Long-press = photo)",
+        drawableRes = R.drawable.psy_size,
         thumbnailAspectRatio = 0.78f,
         isPillMode = true,
         multiSelect = true,
@@ -104,12 +105,13 @@ object PromptChipCatalogExtra {
             PromptChipOption("psy_size_full", "அளவு: நிறைவான / சதைப்பற்று", "full plump soft vulva, rounded prominent mons pubis", info = "நிறைவான / சதைப்பற்றுள்ள அமைப்பு"),
             PromptChipOption("psy_size_thick", "அளவு: தடித்த / எடுப்பான", "thick plush protruding vulva, puffy rounded outer labia", info = "தடித்த / எடுப்பான வடிவம்"),
             PromptChipOption("psy_size_wide", "அளவு: மிக நிறைவான / அகன்ற", "very full wide fleshy vulva, pronounced thick soft contours", info = "மிக நிறைவான / அகன்ற அமைப்பு"),
-            )
+            ).map { it.copy(drawableRes = R.drawable.psy_size) }
         )
     val pussyShapeGroup = PromptChipGroup(
         id = "pussy_shape",
         title = "வடிவம்",
         subtitle = "வடிவம் (12 tags · Multi Select · Long-press = photo)",
+        drawableRes = R.drawable.psy_shape,
         thumbnailAspectRatio = 0.78f,
         isPillMode = true,
         multiSelect = true,
@@ -128,12 +130,13 @@ object PromptChipCatalogExtra {
             PromptChipOption("psy_shp_horse_faint", "வடிவம்: மெல்லிய குதிரைலாட", "faint horseshoe, slight lower outward flare", info = "லேசான U வளைவு"),
             PromptChipOption("psy_shp_horse_clear", "வடிவம்: தெளிவான குதிரைலாட", "clear horseshoe curve widening downward", info = "கீழ் நோக்கி அகலும் வளைவு"),
             PromptChipOption("psy_shp_horse_broad", "வடிவம்: பரந்த குதிரைலாட", "deep broad horseshoe, wide lower sweep", info = "மிக அகன்ற ஆழ்ந்த வளைவு"),
-            )
+            ).map { it.copy(drawableRes = R.drawable.psy_shape) }
         )
     val pussyFoldGroup = PromptChipGroup(
         id = "pussy_fold",
         title = "மடிப்பு",
         subtitle = "மூடிய / மடிப்பு (2 tags · Multi Select · Long-press = photo)",
+        drawableRes = R.drawable.psy_fold,
         thumbnailAspectRatio = 0.78f,
         isPillMode = true,
         multiSelect = true,
@@ -142,12 +145,13 @@ object PromptChipCatalogExtra {
             // C. Innie / Outie (2)
             PromptChipOption("psy_shp_innie", "வடிவம்: மூடிய Innie", "neat tucked innie vulva, smooth closed slit, outer labia enclosing inner", info = "உள்ளடங்கிய நேர்த்தியான Innie வடிவம்"),
             PromptChipOption("psy_shp_outie", "வடிவம்: மடிப்பு Outie", "natural soft outie contour with delicate visible inner folds, realistic", info = "இயல்பான வெளிப்புற மடிப்பு வடிவம்"),
-            )
+            ).map { it.copy(drawableRes = R.drawable.psy_fold) }
         )
     val pussyProtrusionGroup = PromptChipGroup(
         id = "pussy_protrusion",
         title = "வெளித்தள்ளல்",
         subtitle = "வெளித்தள்ளல் (4 tags · Multi Select · Long-press = photo)",
+        drawableRes = R.drawable.psy_protrusion,
         thumbnailAspectRatio = 0.78f,
         isPillMode = true,
         multiSelect = true,
@@ -158,12 +162,13 @@ object PromptChipCatalogExtra {
             PromptChipOption("psy_shp_prot_clear", "வெளித்தள்ளல்: தெளிவு", "clear protrusion, visible inner rims outside", info = "தெளிவாக வெளியே நீட்டியது"),
             PromptChipOption("psy_shp_prot_long", "வெளித்தள்ளல்: நீண்ட", "long protrusion, elongated hanging inner lips", info = "நீண்டு தொங்கும் உதடுகள்"),
             PromptChipOption("psy_shp_prot_verylong", "வெளித்தள்ளல்: மிக நீண்ட", "very long protrusion, long drooping folds", info = "மிக நீண்ட தொங்கல்"),
-            )
+            ).map { it.copy(drawableRes = R.drawable.psy_protrusion) }
         )
     val pussyThicknessGroup = PromptChipGroup(
         id = "pussy_thickness",
         title = "உதடு பருமன்",
         subtitle = "உதடு பருமன் (5 tags · Multi Select · Long-press = photo)",
+        drawableRes = R.drawable.psy_thickness,
         thumbnailAspectRatio = 0.78f,
         isPillMode = true,
         multiSelect = true,
@@ -175,12 +180,13 @@ object PromptChipCatalogExtra {
             PromptChipOption("psy_thk_3", "பருமன்: 3/5 நடுத்தர", "medium average thickness, moderate natural flesh", info = "சாதாரண பருமன்"),
             PromptChipOption("psy_thk_4", "பருமன்: 4/5 பருத்த", "clearly plump thick lips with dense fleshy volume", info = "தெளிவான சதைப்பற்று"),
             PromptChipOption("psy_thk_5", "பருமன்: 5/5 மிகப் பருத்த", "very thick heavy fleshy lips, dense padded tissue", info = "மிகப் பருத்த சதை"),
-            )
+            ).map { it.copy(drawableRes = R.drawable.psy_thickness) }
         )
     val pussyOpeningGroup = PromptChipGroup(
         id = "pussy_opening",
         title = "திறப்பு",
         subtitle = "திறப்பு (5 tags · Multi Select · Long-press = photo)",
+        drawableRes = R.drawable.psy_opening,
         thumbnailAspectRatio = 0.78f,
         isPillMode = true,
         multiSelect = true,
@@ -192,12 +198,13 @@ object PromptChipCatalogExtra {
             PromptChipOption("psy_gap_3", "இடைவெளி: 3/5 நடுத்தர", "medium gap, clearly visible split between the lips", info = "தெளிவான பிளவு"),
             PromptChipOption("psy_gap_4", "இடைவெளி: 4/5 அகன்ற", "wide gap, lips parted broadly, inner vestibule showing", info = "பரந்து திறந்தது"),
             PromptChipOption("psy_gap_5", "இடைவெளி: 5/5 முழு திறப்பு", "maximum opening, lips fully parted wide, inner vestibule exposed", info = "முழுமையாகத் திறந்தது"),
-            )
+            ).map { it.copy(drawableRes = R.drawable.psy_opening) }
         )
     val pussyHairDensityGroup = PromptChipGroup(
         id = "pussy_hair_density",
         title = "முடி அடர்த்தி",
         subtitle = "முடி அடர்த்தி (5 tags · Multi Select · Long-press = photo)",
+        drawableRes = R.drawable.psy_hair_density,
         thumbnailAspectRatio = 0.78f,
         isPillMode = true,
         multiSelect = true,
@@ -209,12 +216,13 @@ object PromptChipCatalogExtra {
             PromptChipOption("psy_hd_3", "முடி அடர்த்தி: 3/5 நடுத்தர", "medium even pubic hair coverage, skin partly visible", info = "நடுத்தர முடி"),
             PromptChipOption("psy_hd_4", "முடி அடர்த்தி: 4/5 அடர்த்தி", "dense thick pubic hair, very little skin visible", info = "அடர்ந்த முடி"),
             PromptChipOption("psy_hd_5", "முடி அடர்த்தி: 5/5 மிக அடர்த்தி", "very dense heavy full pubic bush, skin barely visible", info = "மிக அடர்ந்த முடி"),
-            )
+            ).map { it.copy(drawableRes = R.drawable.psy_hair_density) }
         )
     val pussyHairStyleGroup = PromptChipGroup(
         id = "pussy_hair_style",
         title = "முடி வடிவம்",
         subtitle = "முடி வடிவம் (14 tags · Multi Select · Long-press = photo)",
+        drawableRes = R.drawable.psy_hair_style,
         thumbnailAspectRatio = 0.78f,
         isPillMode = true,
         multiSelect = true,
@@ -235,12 +243,13 @@ object PromptChipCatalogExtra {
             PromptChipOption("psy_hs_wild", "முடி: காட்டு வடிவம்", "asymmetric unshaped wild growth, uneven edges", info = "ஒழுங்கற்ற வடிவம்"),
             PromptChipOption("psy_hs_brazilian", "முடி: Brazilian", "all removed except a small neat triangle at the top", info = "சிறு முக்கோணம் மட்டும்"),
             PromptChipOption("psy_hs_hollywood", "முடி: Hollywood (முழு அகற்றம்)", "completely bare, fully shaved, zero hair", info = "முடி முழுவதும் அகற்றம்"),
-            )
+            ).map { it.copy(drawableRes = R.drawable.psy_hair_style) }
         )
     val pussyHairLengthGroup = PromptChipGroup(
         id = "pussy_hair_length",
         title = "முடி நீளம்",
         subtitle = "முடி நீளம் (5 tags · Multi Select · Long-press = photo)",
+        drawableRes = R.drawable.psy_hair_length,
         thumbnailAspectRatio = 0.78f,
         isPillMode = true,
         multiSelect = true,
@@ -252,12 +261,13 @@ object PromptChipCatalogExtra {
             PromptChipOption("psy_hl_3", "முடி நீளம்: 3/5 நடுத்தர", "medium about 1 cm, soft visible strands", info = "நடுத்தர நீளம்"),
             PromptChipOption("psy_hl_4", "முடி நீளம்: 4/5 நீண்ட", "long 2-3 cm, strands clearly extending", info = "நீண்ட முடி"),
             PromptChipOption("psy_hl_5", "முடி நீளம்: 5/5 மிக நீண்ட", "very long 4 cm plus, loose curly growth", info = "மிக நீண்ட சுருள்"),
-            )
+            ).map { it.copy(drawableRes = R.drawable.psy_hair_length) }
         )
     val pussyClitorisGroup = PromptChipGroup(
         id = "pussy_clitoris",
         title = "கிளிட்டோரிஸ்",
         subtitle = "கிளிட்டோரிஸ் (4 tags · Multi Select · Long-press = photo)",
+        drawableRes = R.drawable.psy_clitoris,
         thumbnailAspectRatio = 0.78f,
         isPillMode = true,
         multiSelect = true,
@@ -268,7 +278,7 @@ object PromptChipCatalogExtra {
             PromptChipOption("psy_clit_small", "கிளிட்டோரிஸ்: சிறிய தெரிவு", "small clitoris barely peeking from the hood", info = "சற்று தெரியும்"),
             PromptChipOption("psy_clit_visible", "கிளிட்டோரிஸ்: தெளிவாகத் தெரியும்", "clearly visible clitoris with retracted hood", info = "தெளிவாகத் தெரியும்"),
             PromptChipOption("psy_clit_prominent", "கிளிட்டோரிஸ்: பெரிதாக நீட்டியது", "prominent large protruding clitoris, hood pulled back", info = "பெரிதாக நீட்டியது"),
-            )
+            ).map { it.copy(drawableRes = R.drawable.psy_clitoris) }
         )
 
     val pussyGroups = listOf(
