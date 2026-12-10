@@ -672,6 +672,13 @@ fun PromptVisualPickerCard(
                                                     .background(DreamColors.RoyalIndigo)
                                             )
                                         }
+                                        group.drawableRes?.let { iconRes ->
+                                            Image(
+                                                painter = painterResource(id = iconRes),
+                                                contentDescription = group.title,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
                                         Text(
                                             text = "${group.title} ($visibleCnt)",
                                             fontSize = 11.5.sp,
@@ -2035,6 +2042,15 @@ private fun PillTagFlowGrid(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.clickable { onSelect(option) }
                 ) {
+                    option.drawableRes?.let { iconRes ->
+                        Image(
+                            painter = painterResource(id = iconRes),
+                            contentDescription = null,
+                            modifier = Modifier
+                                .padding(start = 7.dp)
+                                .size(17.dp)
+                        )
+                    }
                     Text(
                         text = option.label.replace("\n", " "),
                         fontSize = 12.sp,
