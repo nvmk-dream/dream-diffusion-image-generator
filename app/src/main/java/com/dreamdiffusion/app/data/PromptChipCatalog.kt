@@ -180,12 +180,9 @@ object PromptChipCatalog {
         thumbnailAspectRatio = 0.48f,
         fitFullImage = true,
         options = listOf(
-            PromptChipOption("height_short", "குள்ளம்
-4'10\"–5'2\"", "petite short-stature woman", drawableRes = R.drawable.height_short),
-            PromptChipOption("height_medium", "நடுத்தரம்
-5'3\"–5'6\"", "average medium height woman", drawableRes = R.drawable.height_medium),
-            PromptChipOption("height_tall", "உயரம்
-5'7\"+", "tall stature long-legged woman", drawableRes = R.drawable.height_tall)
+            PromptChipOption("height_short", "குள்ளம்\n4'10\"–5'2\"", "petite short-stature woman", drawableRes = R.drawable.height_short),
+            PromptChipOption("height_medium", "நடுத்தரம்\n5'3\"–5'6\"", "average medium height woman", drawableRes = R.drawable.height_medium),
+            PromptChipOption("height_tall", "உயரம்\n5'7\"+", "tall stature long-legged woman", drawableRes = R.drawable.height_tall)
         )
     )
 
