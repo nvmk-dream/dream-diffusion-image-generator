@@ -54,6 +54,7 @@ object CustomChipStore {
     private const val MAX_DIM_PX = 360
 
     val PRIORITY_TIERS: List<PriorityTierOption> = listOf(
+        PriorityTierOption("Quality & Style", 8, "Image quality, realism & lens"),
         PriorityTierOption("Framing", 15, "Shot distance & angle"),
         PriorityTierOption("Subject", 45, "Region, age & look"),
         PriorityTierOption("Body", 95, "Body shape & size"),
