@@ -4,7 +4,7 @@ import com.dreamdiffusion.app.R
 
 /**
  * Extended visual prompt chip groups (Region, Hips & Glutes, Lower Grooming, Limbs Size,
- * Face & Cheeks, Eyes Size/Shape, Nose Size/Shape, Lips, Mouth, Tongue, Shoulders, Bust).
+ * Face & Cheeks, Eyes Size/Shape, Nose Size/Shape, Lips, Mouth, Tongue, Shoulders, Bust, Pussy).
  */
 object PromptChipCatalogExtra {
 
@@ -88,10 +88,10 @@ object PromptChipCatalogExtra {
         )
     )
 
-    val pussyGroup = PromptChipGroup(
+    val pussySizeGroup = PromptChipGroup(
         id = "pussy_style",
-        title = "Pussy (அந்தரங்கம்)",
-        subtitle = "புண்டை அளவு (6 tags · Multi Select · Long-press = photo)",
+        title = "அளவு",
+        subtitle = "அளவு (6 tags · Multi Select · Long-press = photo)",
         thumbnailAspectRatio = 0.78f,
         isPillMode = true,
         multiSelect = true,
@@ -106,10 +106,10 @@ object PromptChipCatalogExtra {
             PromptChipOption("psy_size_wide", "அளவு: மிக நிறைவான / அகன்ற", "very full wide fleshy vulva, pronounced thick soft contours", info = "மிக நிறைவான / அகன்ற அமைப்பு"),
             )
         )
-    val pussyGroup = PromptChipGroup(
-        id = "pussy_style",
-        title = "Pussy (அந்தரங்கம்)",
-        subtitle = "புண்டை வடிவம் (12 tags · Multi Select · Long-press = photo)",
+    val pussyShapeGroup = PromptChipGroup(
+        id = "pussy_shape",
+        title = "வடிவம்",
+        subtitle = "வடிவம் (12 tags · Multi Select · Long-press = photo)",
         thumbnailAspectRatio = 0.78f,
         isPillMode = true,
         multiSelect = true,
@@ -130,10 +130,10 @@ object PromptChipCatalogExtra {
             PromptChipOption("psy_shp_horse_broad", "வடிவம்: பரந்த குதிரைலாட", "deep broad horseshoe, wide lower sweep", info = "மிக அகன்ற ஆழ்ந்த வளைவு"),
             )
         )
-    val pussyGroup = PromptChipGroup(
-        id = "pussy_style",
-        title = "Pussy (அந்தரங்கம்)",
-        subtitle = "புண்டை மூடிய/மடிப்பு (2 tags · Multi Select · Long-press = photo)",
+    val pussyFoldGroup = PromptChipGroup(
+        id = "pussy_fold",
+        title = "மடிப்பு",
+        subtitle = "மூடிய / மடிப்பு (2 tags · Multi Select · Long-press = photo)",
         thumbnailAspectRatio = 0.78f,
         isPillMode = true,
         multiSelect = true,
@@ -144,10 +144,10 @@ object PromptChipCatalogExtra {
             PromptChipOption("psy_shp_outie", "வடிவம்: மடிப்பு Outie", "natural soft outie contour with delicate visible inner folds, realistic", info = "இயல்பான வெளிப்புற மடிப்பு வடிவம்"),
             )
         )
-    val pussyGroup = PromptChipGroup(
-        id = "pussy_style",
-        title = "Pussy (அந்தரங்கம்)",
-        subtitle = "புண்டை சதை வெளித்தள்ளல் (4 tags · Multi Select · Long-press = photo)",
+    val pussyProtrusionGroup = PromptChipGroup(
+        id = "pussy_protrusion",
+        title = "வெளித்தள்ளல்",
+        subtitle = "வெளித்தள்ளல் (4 tags · Multi Select · Long-press = photo)",
         thumbnailAspectRatio = 0.78f,
         isPillMode = true,
         multiSelect = true,
@@ -160,10 +160,10 @@ object PromptChipCatalogExtra {
             PromptChipOption("psy_shp_prot_verylong", "வெளித்தள்ளல்: மிக நீண்ட", "very long protrusion, long drooping folds", info = "மிக நீண்ட தொங்கல்"),
             )
         )
-    val pussyGroup = PromptChipGroup(
-        id = "pussy_style",
-        title = "Pussy (அந்தரங்கம்)",
-        subtitle = "புண்டை பருமன் (5 tags · Multi Select · Long-press = photo)",
+    val pussyThicknessGroup = PromptChipGroup(
+        id = "pussy_thickness",
+        title = "உதடு பருமன்",
+        subtitle = "உதடு பருமன் (5 tags · Multi Select · Long-press = photo)",
         thumbnailAspectRatio = 0.78f,
         isPillMode = true,
         multiSelect = true,
@@ -177,10 +177,10 @@ object PromptChipCatalogExtra {
             PromptChipOption("psy_thk_5", "பருமன்: 5/5 மிகப் பருத்த", "very thick heavy fleshy lips, dense padded tissue", info = "மிகப் பருத்த சதை"),
             )
         )
-    val pussyGroup = PromptChipGroup(
-        id = "pussy_style",
-        title = "Pussy (அந்தரங்கம்)",
-        subtitle = "புண்டை திறப்பு (2 tags · Multi Select · Long-press = photo)",
+    val pussyOpeningGroup = PromptChipGroup(
+        id = "pussy_opening",
+        title = "திறப்பு",
+        subtitle = "திறப்பு (5 tags · Multi Select · Long-press = photo)",
         thumbnailAspectRatio = 0.78f,
         isPillMode = true,
         multiSelect = true,
@@ -194,10 +194,10 @@ object PromptChipCatalogExtra {
             PromptChipOption("psy_gap_5", "இடைவெளி: 5/5 முழு திறப்பு", "maximum opening, lips fully parted wide, inner vestibule exposed", info = "முழுமையாகத் திறந்தது"),
             )
         )
-    val pussyGroup = PromptChipGroup(
-        id = "pussy_style",
-        title = "Pussy (அந்தரங்கம்)",
-        subtitle = "புண்டை முடி (5 tags · Multi Select · Long-press = photo)",
+    val pussyHairDensityGroup = PromptChipGroup(
+        id = "pussy_hair_density",
+        title = "முடி அடர்த்தி",
+        subtitle = "முடி அடர்த்தி (5 tags · Multi Select · Long-press = photo)",
         thumbnailAspectRatio = 0.78f,
         isPillMode = true,
         multiSelect = true,
@@ -211,10 +211,10 @@ object PromptChipCatalogExtra {
             PromptChipOption("psy_hd_5", "முடி அடர்த்தி: 5/5 மிக அடர்த்தி", "very dense heavy full pubic bush, skin barely visible", info = "மிக அடர்ந்த முடி"),
             )
         )
-    val pussyGroup = PromptChipGroup(
-        id = "pussy_style",
-        title = "Pussy (அந்தரங்கம்)",
-        subtitle = "புண்டை முடி triming (14 tags · Multi Select · Long-press = photo)",
+    val pussyHairStyleGroup = PromptChipGroup(
+        id = "pussy_hair_style",
+        title = "முடி வடிவம்",
+        subtitle = "முடி வடிவம் (14 tags · Multi Select · Long-press = photo)",
         thumbnailAspectRatio = 0.78f,
         isPillMode = true,
         multiSelect = true,
@@ -237,10 +237,10 @@ object PromptChipCatalogExtra {
             PromptChipOption("psy_hs_hollywood", "முடி: Hollywood (முழு அகற்றம்)", "completely bare, fully shaved, zero hair", info = "முடி முழுவதும் அகற்றம்"),
             )
         )
-    val pussyGroup = PromptChipGroup(
-        id = "pussy_style",
-        title = "Pussy (அந்தரங்கம்)",
-        subtitle = "புண்டை முடி நீளம் (5 tags · Multi Select · Long-press = photo)",
+    val pussyHairLengthGroup = PromptChipGroup(
+        id = "pussy_hair_length",
+        title = "முடி நீளம்",
+        subtitle = "முடி நீளம் (5 tags · Multi Select · Long-press = photo)",
         thumbnailAspectRatio = 0.78f,
         isPillMode = true,
         multiSelect = true,
@@ -254,10 +254,10 @@ object PromptChipCatalogExtra {
             PromptChipOption("psy_hl_5", "முடி நீளம்: 5/5 மிக நீண்ட", "very long 4 cm plus, loose curly growth", info = "மிக நீண்ட சுருள்"),
             )
         )
-    val pussyGroup = PromptChipGroup(
-        id = "pussy_style",
-        title = "Pussy (அந்தரங்கம்)",
-        subtitle = "புண்டை clit (4 tags · Multi Select · Long-press = photo)",
+    val pussyClitorisGroup = PromptChipGroup(
+        id = "pussy_clitoris",
+        title = "கிளிட்டோரிஸ்",
+        subtitle = "கிளிட்டோரிஸ் (4 tags · Multi Select · Long-press = photo)",
         thumbnailAspectRatio = 0.78f,
         isPillMode = true,
         multiSelect = true,
@@ -270,6 +270,19 @@ object PromptChipCatalogExtra {
             PromptChipOption("psy_clit_prominent", "கிளிட்டோரிஸ்: பெரிதாக நீட்டியது", "prominent large protruding clitoris, hood pulled back", info = "பெரிதாக நீட்டியது"),
             )
         )
+
+    val pussyGroups = listOf(
+        pussySizeGroup,
+        pussyShapeGroup,
+        pussyFoldGroup,
+        pussyProtrusionGroup,
+        pussyThicknessGroup,
+        pussyOpeningGroup,
+        pussyHairDensityGroup,
+        pussyHairStyleGroup,
+        pussyHairLengthGroup,
+        pussyClitorisGroup
+    )
 
     val armsSizeGroup = PromptChipGroup(
         id = "arms_size",
