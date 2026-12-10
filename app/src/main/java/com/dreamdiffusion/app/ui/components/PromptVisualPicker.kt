@@ -90,6 +90,7 @@ import com.dreamdiffusion.app.data.UserSectionDef
 import com.dreamdiffusion.app.ui.theme.DreamColors
 import java.io.File
 
+private const val CUSTOM_CATEGORY_ID = "cat_custom"
 private const val CUSTOM_SECTION_ID = "sec_custom"
 private const val CUSTOM_GROUP_ID = "custom_chips"
 
@@ -193,12 +194,24 @@ fun PromptVisualPickerCard(
         orderedSections + customSection
     }
 
+    var selectedCategoryId by remember { mutableStateOf(PromptChipCatalog.categories.first().id) }
     var selectedSectionId by remember { mutableStateOf(allSections.first().id) }
     var selectedGroupBySection by remember {
         mutableStateOf(allSections.associate { it.id to it.groups.first().id })
     }
 
-    val activeSection = allSections.firstOrNull { it.id == selectedSectionId } ?: allSections.first()
+    val activeCategorySections = remember(selectedCategoryId, orderedSections, allSections) {
+        if (selectedCategoryId == CUSTOM_CATEGORY_ID) {
+            listOf(allSections.last())
+        } else {
+            orderedSections
+                .filter { it.categoryId == selectedCategoryId }
+                .sortedWith(compareBy({ it.categoryOrder }, { it.priorityOrder }))
+                .ifEmpty { listOf(allSections.first()) }
+        }
+    }
+    val activeSection = activeCategorySections.firstOrNull { it.id == selectedSectionId }
+        ?: activeCategorySections.first()
     val activeGroupId = selectedGroupBySection[activeSection.id] ?: activeSection.groups.first().id
     val activeGroup = activeSection.groups.firstOrNull { it.id == activeGroupId } ?: activeSection.groups.first()
     val isCustomSection = activeSection.id == CUSTOM_SECTION_ID
@@ -388,7 +401,122 @@ fun PromptVisualPickerCard(
 
             AnimatedVisibility(visible = expanded) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    // Section Tabs (A..Z + user groups + ★ Custom) + pinned "+ Group" button
+                    // Level 1: Main Categories (A..F + ★ Custom)
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        items(PromptChipCatalog.categories, key = { it.id }) { cat ->
+                            val isCatSelected = selectedCategoryId == cat.id
+                            val catCount = orderedSections
+                                .filter { it.categoryId == cat.id }
+                                .sumOf { sec ->
+                                    PromptChipCatalog.countSelectedInSection(currentPrompt, sec, groupAddedOptions)
+                                }
+                            Surface(
+                                onClick = {
+                                    selectedCategoryId = cat.id
+                                    val firstInCat = orderedSections
+                                        .filter { it.categoryId == cat.id }
+                                        .sortedWith(compareBy({ it.categoryOrder }, { it.priorityOrder }))
+                                        .firstOrNull()
+                                    if (firstInCat != null) selectedSectionId = firstInCat.id
+                                    removeMode = false
+                                },
+                                shape = RoundedCornerShape(13.dp),
+                                color = if (isCatSelected) DreamColors.RoyalIndigo else DreamColors.GlassSurfaceStrong,
+                                border = BorderStroke(
+                                    width = 1.2.dp,
+                                    color = if (isCatSelected) DreamColors.RoyalIndigo else DreamColors.GlassBorder
+                                ),
+                                modifier = Modifier.testTag("category_tab_${cat.id}")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Text(
+                                        text = "${cat.code}. ${cat.title}",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (isCatSelected) Color.White else DreamColors.DeepInk
+                                    )
+                                    if (catCount > 0) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(17.dp)
+                                                .clip(CircleShape)
+                                                .background(
+                                                    if (isCatSelected) Color.White.copy(alpha = 0.25f)
+                                                    else DreamColors.RoyalIndigo.copy(alpha = 0.16f)
+                                                ),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = "$catCount",
+                                                fontSize = 9.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = if (isCatSelected) Color.White else DreamColors.RoyalIndigo
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        item(key = CUSTOM_CATEGORY_ID) {
+                            val isCatSelected = selectedCategoryId == CUSTOM_CATEGORY_ID
+                            val cCount = activeCustomSelections.size
+                            Surface(
+                                onClick = {
+                                    selectedCategoryId = CUSTOM_CATEGORY_ID
+                                    selectedSectionId = CUSTOM_SECTION_ID
+                                    removeMode = false
+                                },
+                                shape = RoundedCornerShape(13.dp),
+                                color = if (isCatSelected) DreamColors.RoyalIndigo else DreamColors.GlassSurfaceStrong,
+                                border = BorderStroke(
+                                    width = 1.2.dp,
+                                    color = if (isCatSelected) DreamColors.RoyalIndigo else DreamColors.GlassBorder
+                                ),
+                                modifier = Modifier.testTag("category_tab_$CUSTOM_CATEGORY_ID")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Text(
+                                        text = "★. Custom",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (isCatSelected) Color.White else DreamColors.DeepInk
+                                    )
+                                    if (cCount > 0) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(17.dp)
+                                                .clip(CircleShape)
+                                                .background(
+                                                    if (isCatSelected) Color.White.copy(alpha = 0.25f)
+                                                    else DreamColors.RoyalIndigo.copy(alpha = 0.16f)
+                                                ),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = "$cCount",
+                                                fontSize = 9.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = if (isCatSelected) Color.White else DreamColors.RoyalIndigo
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Level 2: Groups inside active Category + pinned "+ Group" button
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -398,21 +526,20 @@ fun PromptVisualPickerCard(
                         horizontalArrangement = Arrangement.spacedBy(7.dp),
                         modifier = Modifier.weight(1f)
                     ) {
-                        items(allSections, key = { it.id }) { section ->
+                        items(activeCategorySections, key = { it.id }) { section ->
                             val isSelected = section.id == activeSection.id
                             val count = if (section.id == CUSTOM_SECTION_ID) {
                                 activeCustomSelections.size
                             } else {
                                 PromptChipCatalog.countSelectedInSection(currentPrompt, section, groupAddedOptions)
                             }
-                            val tabShape = RoundedCornerShape(12.dp)
-                            val isTabUser = section.id in userSectionIds
+                            val tabShape = RoundedCornerShape(11.dp)
                             Surface(
                                 shape = tabShape,
-                                color = if (isSelected) DreamColors.RoyalIndigo else DreamColors.GlassSurfaceStrong,
+                                color = if (isSelected) DreamColors.PeacockBlue else Color(0xD9FFFFFF),
                                 border = BorderStroke(
                                     width = 1.dp,
-                                    color = if (isSelected) DreamColors.RoyalIndigo else DreamColors.GlassBorder
+                                    color = if (isSelected) DreamColors.PeacockBlue else DreamColors.GlassBorder
                                 ),
                                 modifier = Modifier
                                     .clip(tabShape)
@@ -431,32 +558,32 @@ fun PromptVisualPickerCard(
                                     .testTag("section_tab_${section.id}")
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                                 ) {
                                     Text(
                                         text = "${section.code}. ${section.title}",
-                                        fontSize = 12.sp,
+                                        fontSize = 11.5.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = if (isSelected) Color.White else DreamColors.DeepInk
                                     )
                                     if (count > 0) {
                                         Box(
                                             modifier = Modifier
-                                                .size(17.dp)
+                                                .size(16.dp)
                                                 .clip(CircleShape)
                                                 .background(
                                                     if (isSelected) Color.White.copy(alpha = 0.25f)
-                                                    else DreamColors.RoyalIndigo.copy(alpha = 0.16f)
+                                                    else DreamColors.PeacockBlue.copy(alpha = 0.16f)
                                                 ),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Text(
                                                 text = "$count",
-                                                fontSize = 9.5.sp,
+                                                fontSize = 9.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                color = if (isSelected) Color.White else DreamColors.RoyalIndigo
+                                                color = if (isSelected) Color.White else DreamColors.PeacockBlue
                                             )
                                         }
                                     }
@@ -466,13 +593,13 @@ fun PromptVisualPickerCard(
                     }
                     Surface(
                         onClick = { showAddGroupDialog = true },
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(11.dp),
                         color = DreamColors.PeacockBlue.copy(alpha = 0.14f),
                         border = BorderStroke(1.2.dp, DreamColors.PeacockBlue),
                         modifier = Modifier.testTag("add_new_group_tab")
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 8.dp),
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
@@ -958,10 +1085,13 @@ fun PromptVisualPickerCard(
 
     // Create New Top-Level Group / Section Dialog
     if (showAddGroupDialog) {
+        val initialCat = if (selectedCategoryId == CUSTOM_CATEGORY_ID) "cat_e" else selectedCategoryId
+        val initialPrio = PromptChipCatalog.categories.firstOrNull { it.id == initialCat }?.defaultPriorityOrder ?: 215
         var groupName by remember { mutableStateOf("") }
         var pillStyle by remember { mutableStateOf(false) }
         var allowMulti by remember { mutableStateOf(false) }
-        var selectedPriority by remember { mutableIntStateOf(95) }
+        var selectedCategory by remember { mutableStateOf(initialCat) }
+        var selectedPriority by remember { mutableIntStateOf(initialPrio) }
         var autoAddSizeTags by remember { mutableStateOf(true) }
         AlertDialog(
             onDismissRequest = { showAddGroupDialog = false },
@@ -1050,6 +1180,42 @@ fun PromptVisualPickerCard(
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
+                            "Category (A முதல் F — எதில் சேர்க்க வேண்டும்?)",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = DreamColors.DeepInk
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            PromptChipCatalog.categories.forEach { cat ->
+                                val picked = selectedCategory == cat.id
+                                Surface(
+                                    onClick = {
+                                        selectedCategory = cat.id
+                                        selectedPriority = cat.defaultPriorityOrder
+                                    },
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = if (picked) DreamColors.PeacockBlue else Color(0xFFF1F5F9),
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (picked) DreamColors.PeacockBlue else Color(0xFFCBD5E1)
+                                    )
+                                ) {
+                                    Text(
+                                        text = "${cat.code}. ${cat.title}",
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (picked) Color.White else DreamColors.DeepInk,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
                             "Smart Prompt Priority Tier",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
@@ -1133,7 +1299,8 @@ fun PromptVisualPickerCard(
                             title = groupName,
                             isPillMode = pillStyle,
                             multiSelect = allowMulti,
-                            priorityOrder = selectedPriority
+                            priorityOrder = selectedPriority,
+                            categoryId = selectedCategory
                         )
                         if (autoAddSizeTags) {
                             groupAddedOptions = CustomChipStore.addSizePresetToGroup(
@@ -1143,6 +1310,7 @@ fun PromptVisualPickerCard(
                             )
                         }
                         userSections = list
+                        selectedCategoryId = selectedCategory
                         selectedSectionId = created.id
                         removeMode = false
                         showAddGroupDialog = false
@@ -1160,12 +1328,47 @@ fun PromptVisualPickerCard(
 
     // Edit Priority Tier Dialog for User-Created Groups
     priorityEditTarget?.let { targetSec ->
+        var chosenCategory by remember(targetSec.id) { mutableStateOf(targetSec.categoryId) }
         var chosenPriority by remember(targetSec.id) { mutableIntStateOf(targetSec.priorityOrder) }
         AlertDialog(
             onDismissRequest = { priorityEditTarget = null },
-            title = { Text("Priority Order: ${targetSec.title}", fontWeight = FontWeight.Bold, fontSize = 17.sp) },
+            title = { Text("Category & Order: ${targetSec.title}", fontWeight = FontWeight.Bold, fontSize = 17.sp) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.verticalScroll(rememberScrollState())
+                ) {
+                    Text(
+                        "Category (A முதல் F):",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = DreamColors.DeepInk
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        PromptChipCatalog.categories.forEach { cat ->
+                            val picked = chosenCategory == cat.id
+                            Surface(
+                                onClick = { chosenCategory = cat.id },
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (picked) DreamColors.PeacockBlue else Color(0xFFF1F5F9),
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (picked) DreamColors.PeacockBlue else Color(0xFFCBD5E1)
+                                )
+                            ) {
+                                Text(
+                                    text = "${cat.code}. ${cat.title}",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (picked) Color.White else DreamColors.DeepInk,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                                )
+                            }
+                        }
+                    }
                     Text(
                         "Prompt & Tab வரிசையில் இந்த group எங்கே வர வேண்டும் என்பதைத் தேர்வு செய்யவும்:",
                         fontSize = 12.sp,
@@ -1203,8 +1406,10 @@ fun PromptVisualPickerCard(
             confirmButton = {
                 Button(
                     onClick = {
+                        CustomChipStore.updateUserSectionCategory(context, targetSec.id, chosenCategory)
                         val updated = CustomChipStore.updateUserSectionPriority(context, targetSec.id, chosenPriority)
                         userSections = updated
+                        selectedCategoryId = chosenCategory
                         val newOrdered = (PromptChipCatalog.sections + updated.map { CustomChipStore.toUserChipSection(it) })
                             .sortedBy { it.priorityOrder }
                         val reordered = PromptChipCatalog.reorderPromptByPriority(currentPrompt, newOrdered, groupAddedOptions)

@@ -23,7 +23,8 @@ data class UserSectionDef(
     val title: String,
     val isPillMode: Boolean,
     val multiSelect: Boolean,
-    val priorityOrder: Int = 95
+    val priorityOrder: Int = 215,
+    val categoryId: String = "cat_e"
 )
 
 data class PriorityTierOption(
@@ -67,6 +68,15 @@ object CustomChipStore {
         return PRIORITY_TIERS.minByOrNull { kotlin.math.abs(it.priorityOrder - priorityOrder) }?.label ?: "Body"
     }
 
+    fun inferCategoryFromPriority(priorityOrder: Int): String = when {
+        priorityOrder <= 65 || priorityOrder >= 328 -> "cat_a"
+        priorityOrder in 315..327 -> "cat_b"
+        priorityOrder in 66..115 -> "cat_c"
+        priorityOrder in 116..185 || priorityOrder in 245..265 -> "cat_d"
+        priorityOrder in 186..244 -> "cat_e"
+        else -> "cat_f"
+    }
+
     fun toUserChipSection(def: UserSectionDef): PromptChipSection {
         val grpId = "ugrp_${def.id}"
         return PromptChipSection(
@@ -74,6 +84,8 @@ object CustomChipStore {
             code = "+",
             title = def.title,
             priorityOrder = def.priorityOrder,
+            categoryId = def.categoryId.ifBlank { inferCategoryFromPriority(def.priorityOrder) },
+            categoryOrder = 900,
             groups = listOf(
                 PromptChipGroup(
                     id = grpId,
@@ -298,7 +310,10 @@ object CustomChipStore {
                                 title = title,
                                 isPillMode = o.optBoolean("isPillMode", false),
                                 multiSelect = o.optBoolean("multiSelect", false),
-                                priorityOrder = o.optInt("priorityOrder", 215)
+                                priorityOrder = o.optInt("priorityOrder", 215),
+                                categoryId = o.optString("categoryId").trim().ifEmpty {
+                                    inferCategoryFromPriority(o.optInt("priorityOrder", 215))
+                                }
                             )
                         )
                     }
@@ -359,6 +374,7 @@ object CustomChipStore {
                     .put("isPillMode", s.isPillMode)
                     .put("multiSelect", s.multiSelect)
                     .put("priorityOrder", s.priorityOrder)
+                    .put("categoryId", s.categoryId)
             )
         }
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -372,7 +388,8 @@ object CustomChipStore {
         title: String,
         isPillMode: Boolean,
         multiSelect: Boolean,
-        priorityOrder: Int = 95
+        priorityOrder: Int = 215,
+        categoryId: String = inferCategoryFromPriority(priorityOrder)
     ): Pair<UserSectionDef, List<UserSectionDef>> {
         val clean = title.trim()
         val id = "usec_${System.currentTimeMillis()}"
@@ -381,7 +398,8 @@ object CustomChipStore {
             title = clean,
             isPillMode = isPillMode,
             multiSelect = multiSelect,
-            priorityOrder = priorityOrder
+            priorityOrder = priorityOrder,
+            categoryId = categoryId
         )
         val updated = loadUserSections(context) + def
         saveUserSections(context, updated)
@@ -395,6 +413,18 @@ object CustomChipStore {
     ): List<UserSectionDef> {
         val updated = loadUserSections(context).map {
             if (it.id == sectionId) it.copy(priorityOrder = priorityOrder) else it
+        }
+        saveUserSections(context, updated)
+        return updated
+    }
+
+    fun updateUserSectionCategory(
+        context: Context,
+        sectionId: String,
+        categoryId: String
+    ): List<UserSectionDef> {
+        val updated = loadUserSections(context).map {
+            if (it.id == sectionId) it.copy(categoryId = categoryId) else it
         }
         saveUserSections(context, updated)
         return updated

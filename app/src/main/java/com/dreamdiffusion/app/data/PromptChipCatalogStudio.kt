@@ -11,177 +11,177 @@ object PromptChipCatalogStudio {
 
     val eyeColourGroup = PromptChipGroup(
         id = "eye_colour",
-        title = "Eye Colour",
-        subtitle = "கண் நிறம் (12 Color Swatches)",
+        title = "கண் நிறம்",
+        subtitle = "கண் நிறம் (12 வண்ணங்கள்)",
         options = listOf(
-            PromptChipOption("ecol_dark_brown", "Dark Brown", "dark brown eyes", swatchColors = listOf(0xFF2B180E, 0xFF4A2B1A)),
-            PromptChipOption("ecol_black", "Deep Black", "deep black expressive eyes", swatchColors = listOf(0xFF0E0E12, 0xFF24242C)),
-            PromptChipOption("ecol_hazel", "Warm Hazel", "warm hazel eyes", swatchColors = listOf(0xFF6B532B, 0xFF997A3E)),
-            PromptChipOption("ecol_amber", "Honey Amber", "golden honey amber eyes", swatchColors = listOf(0xFF9E661F, 0xFFD49235)),
-            PromptChipOption("ecol_light_brown", "Light Brown", "light brown eyes", swatchColors = listOf(0xFF6E4326, 0xFF9E653D)),
-            PromptChipOption("ecol_emerald", "Emerald Green", "emerald green eyes", swatchColors = listOf(0xFF1F6341, 0xFF399464)),
-            PromptChipOption("ecol_olive", "Olive Green", "olive green eyes", swatchColors = listOf(0xFF4E5E2D, 0xFF7B8F4A)),
-            PromptChipOption("ecol_ocean_blue", "Ocean Blue", "deep ocean blue eyes", swatchColors = listOf(0xFF1A4B7A, 0xFF3479B8)),
-            PromptChipOption("ecol_ice_blue", "Ice Blue", "light ice blue eyes", swatchColors = listOf(0xFF6BA3C7, 0xFFA3CFE8)),
-            PromptChipOption("ecol_grey", "Storm Grey", "cool grey eyes", swatchColors = listOf(0xFF5D6670, 0xFF8C97A3)),
-            PromptChipOption("ecol_violet", "Soft Violet", "subtle violet eyes", swatchColors = listOf(0xFF553B7A, 0xFF8262B0)),
-            PromptChipOption("ecol_hetero", "Heterochromia", "heterochromia one brown one green eye", swatchColors = listOf(0xFF4A2B1A, 0xFF2E7D52))
+            PromptChipOption("ecol_dark_brown", "அடர் பழுப்பு", "dark brown eyes", swatchColors = listOf(0xFF2B180E, 0xFF4A2B1A)),
+            PromptChipOption("ecol_black", "கருங்கருப்பு", "deep black expressive eyes", swatchColors = listOf(0xFF0E0E12, 0xFF24242C)),
+            PromptChipOption("ecol_hazel", "ஹேசல் பழுப்பு", "warm hazel eyes", swatchColors = listOf(0xFF6B532B, 0xFF997A3E)),
+            PromptChipOption("ecol_amber", "தேன் நிறம்", "golden honey amber eyes", swatchColors = listOf(0xFF9E661F, 0xFFD49235)),
+            PromptChipOption("ecol_light_brown", "வெளிர் பழுப்பு", "light brown eyes", swatchColors = listOf(0xFF6E4326, 0xFF9E653D)),
+            PromptChipOption("ecol_emerald", "மரகதப் பச்சை", "emerald green eyes", swatchColors = listOf(0xFF1F6341, 0xFF399464)),
+            PromptChipOption("ecol_olive", "ஆலிவ் பச்சை", "olive green eyes", swatchColors = listOf(0xFF4E5E2D, 0xFF7B8F4A)),
+            PromptChipOption("ecol_ocean_blue", "கடல் நீலம்", "deep ocean blue eyes", swatchColors = listOf(0xFF1A4B7A, 0xFF3479B8)),
+            PromptChipOption("ecol_ice_blue", "பனி நீலம்", "light ice blue eyes", swatchColors = listOf(0xFF6BA3C7, 0xFFA3CFE8)),
+            PromptChipOption("ecol_grey", "சாம்பல் நிறம்", "cool grey eyes", swatchColors = listOf(0xFF5D6670, 0xFF8C97A3)),
+            PromptChipOption("ecol_violet", "மென் ஊதா", "subtle violet eyes", swatchColors = listOf(0xFF553B7A, 0xFF8262B0)),
+            PromptChipOption("ecol_hetero", "இரு நிறக் கண்", "heterochromia one brown one green eye", swatchColors = listOf(0xFF4A2B1A, 0xFF2E7D52))
         )
     )
 
     val ageGroup = PromptChipGroup(
         id = "age_selection",
-        title = "Age",
-        subtitle = "வயது (Adult age range · Single Select)",
+        title = "வயது",
+        subtitle = "வயது (முதிர்ந்த வயது · Single Select)",
         isPillMode = true,
         options = listOf(
-            PromptChipOption("age_18_21", "18–21 (Young Adult)", "20-year-old young adult woman", info = "Fresh youthful adult appearance (18–21)"),
-            PromptChipOption("age_22_25", "22–25 (Early 20s)", "24-year-old woman", info = "Balanced early twenties adult look"),
-            PromptChipOption("age_26_29", "26–29 (Late 20s)", "28-year-old woman", info = "Poised late twenties look"),
-            PromptChipOption("age_30_35", "30–35 (Early 30s)", "32-year-old woman", info = "Mature natural early thirties look"),
-            PromptChipOption("age_36_40", "36–40 (Late 30s)", "38-year-old woman", info = "Refined late thirties look"),
-            PromptChipOption("age_41_50", "41–50 (40s)", "45-year-old graceful woman", info = "Confident forties mature features"),
-            PromptChipOption("age_50_plus", "50+ (Mature)", "55-year-old elegant mature woman", info = "Natural graceful fifties+ appearance")
+            PromptChipOption("age_18_21", "18–21 (இளமை)", "20-year-old young adult woman", info = "Fresh youthful adult appearance (18–21)"),
+            PromptChipOption("age_22_25", "22–25 (இளம்பருவம்)", "24-year-old woman", info = "Balanced early twenties adult look"),
+            PromptChipOption("age_26_29", "26–29 (நடுத்தர இளமை)", "28-year-old woman", info = "Poised late twenties look"),
+            PromptChipOption("age_30_35", "30–35 (முப்பது தொடக்கம்)", "32-year-old woman", info = "Mature natural early thirties look"),
+            PromptChipOption("age_36_40", "36–40 (நடுத்தர வயது)", "38-year-old woman", info = "Refined late thirties look"),
+            PromptChipOption("age_41_50", "41–50 (நாற்பதுகள்)", "45-year-old graceful woman", info = "Confident forties mature features"),
+            PromptChipOption("age_50_plus", "50+ (முதிர்ச்சி)", "55-year-old elegant mature woman", info = "Natural graceful fifties+ appearance")
         )
     )
 
     val expressionGroup = PromptChipGroup(
         id = "facial_expression",
-        title = "Expression",
+        title = "முகபாவனை",
         subtitle = "முகபாவனை (8 photo cards · Single Select)",
         thumbnailAspectRatio = 0.88f,
         options = listOf(
-            PromptChipOption("expr_soft_smile", "Soft Smile", "gentle soft closed-lip smile", drawableRes = R.drawable.expr_soft_smile),
-            PromptChipOption("expr_natural_laugh", "Natural Laugh", "joyful candid natural laugh", drawableRes = R.drawable.expr_natural_laugh),
-            PromptChipOption("expr_neutral_serious", "Neutral / Serious", "calm neutral serious expression", drawableRes = R.drawable.expr_neutral_serious),
-            PromptChipOption("expr_shy_gaze", "Shy Gaze", "shy modest slight downward gaze", drawableRes = R.drawable.expr_shy_gaze),
-            PromptChipOption("expr_looking_away", "Looking Away", "candid looking away to the side", drawableRes = R.drawable.expr_looking_away),
-            PromptChipOption("expr_confident", "Confident", "confident bold direct eye contact", drawableRes = R.drawable.expr_confident),
-            PromptChipOption("expr_winking", "Winking", "playful cute one-eye wink smile", drawableRes = R.drawable.expr_winking),
-            PromptChipOption("expr_surprised", "Surprised", "softly surprised wide eyes expression", drawableRes = R.drawable.expr_surprised)
+            PromptChipOption("expr_soft_smile", "மென் புன்னகை", "gentle soft closed-lip smile", drawableRes = R.drawable.expr_soft_smile),
+            PromptChipOption("expr_natural_laugh", "இயல்பு சிரிப்பு", "joyful candid natural laugh", drawableRes = R.drawable.expr_natural_laugh),
+            PromptChipOption("expr_neutral_serious", "சாதாரண / தீவிரம்", "calm neutral serious expression", drawableRes = R.drawable.expr_neutral_serious),
+            PromptChipOption("expr_shy_gaze", "நாணப் பார்வை", "shy modest slight downward gaze", drawableRes = R.drawable.expr_shy_gaze),
+            PromptChipOption("expr_looking_away", "பக்கப் பார்வை", "candid looking away to the side", drawableRes = R.drawable.expr_looking_away),
+            PromptChipOption("expr_confident", "தன்னம்பிக்கை", "confident bold direct eye contact", drawableRes = R.drawable.expr_confident),
+            PromptChipOption("expr_winking", "கண் சிமிட்டல்", "playful cute one-eye wink smile", drawableRes = R.drawable.expr_winking),
+            PromptChipOption("expr_surprised", "வியப்பு", "softly surprised wide eyes expression", drawableRes = R.drawable.expr_surprised)
         )
     )
 
     val armPoseGroup = PromptChipGroup(
         id = "arm_pose",
-        title = "Arm Pose",
+        title = "கை Pose",
         subtitle = "கரங்களின் நிலை (14 photo cards · Single Select)",
         thumbnailAspectRatio = 0.78f,
         options = listOf(
-            PromptChipOption("arm_relaxed", "Relaxed at Sides", "arms relaxed naturally at sides", info = "Natural resting arms down along body", drawableRes = R.drawable.arm_relaxed),
-            PromptChipOption("arm_hips", "Hands on Hips", "hands resting on hips", info = "Confident fashion pose with hands on waist/hips", drawableRes = R.drawable.arm_hips),
-            PromptChipOption("arm_crossed", "Arms Crossed", "arms folded across chest", info = "Poised crossed-arm stance", drawableRes = R.drawable.arm_crossed),
-            PromptChipOption("arm_one_head", "One Hand Behind Head", "one hand resting behind head", info = "Casual open shoulder gesture", drawableRes = R.drawable.arm_one_head),
-            PromptChipOption("arm_both_head", "Both Hands Behind Head", "both hands behind head elbows out", info = "Relaxed stretching / portrait frame", drawableRes = R.drawable.arm_both_head),
-            PromptChipOption("arm_chin", "Hand on Chin", "hand gently resting on chin", info = "Thoughtful close-up portrait pose", drawableRes = R.drawable.arm_chin),
-            PromptChipOption("arm_hair", "Touching Hair", "fingers gently tucking hair behind ear", info = "Candid natural feminine gesture", drawableRes = R.drawable.arm_hair),
-            PromptChipOption("arm_waving", "Waving", "one hand raised waving warmly", info = "Friendly greeting pose", drawableRes = R.drawable.arm_waving),
-            PromptChipOption("arm_namaste", "Namaste / Folded", "palms pressed together in namaste gesture", info = "Traditional warm Indian greeting", drawableRes = R.drawable.arm_namaste),
-            PromptChipOption("arm_pocket", "Hands in Pockets", "hands tucked casually in pockets", info = "Laid-back street style pose", drawableRes = R.drawable.arm_pocket),
-            PromptChipOption("arm_behind_back", "Hands Behind Back", "hands clasped gently behind back", info = "Polite upright posture", drawableRes = R.drawable.arm_behind_back),
-            PromptChipOption("arm_elbow_lean", "Leaning on Elbow", "leaning comfortably on one elbow", info = "Seated table or cafe candid pose", drawableRes = R.drawable.arm_elbow_lean),
-            PromptChipOption("arm_reaching", "Reaching Out", "one arm reaching toward camera", info = "Dynamic depth perspective", drawableRes = R.drawable.arm_reaching),
-            PromptChipOption("arm_holding_dup", "Holding Saree / Dupatta", "one hand gracefully holding saree pallu", info = "Classic traditional portrait hand pose", drawableRes = R.drawable.arm_holding_dup)
+            PromptChipOption("arm_relaxed", "பக்கத்தில் இயல்பு", "arms relaxed naturally at sides", info = "Natural resting arms down along body", drawableRes = R.drawable.arm_relaxed),
+            PromptChipOption("arm_hips", "இடுப்பில் கை", "hands resting on hips", info = "Confident fashion pose with hands on waist/hips", drawableRes = R.drawable.arm_hips),
+            PromptChipOption("arm_crossed", "கை கட்டிய நிலை", "arms folded across chest", info = "Poised crossed-arm stance", drawableRes = R.drawable.arm_crossed),
+            PromptChipOption("arm_one_head", "ஒரு கை தலையில்", "one hand resting behind head", info = "Casual open shoulder gesture", drawableRes = R.drawable.arm_one_head),
+            PromptChipOption("arm_both_head", "இரு கை தலையில்", "both hands behind head elbows out", info = "Relaxed stretching / portrait frame", drawableRes = R.drawable.arm_both_head),
+            PromptChipOption("arm_chin", "தாடையில் கை", "hand gently resting on chin", info = "Thoughtful close-up portrait pose", drawableRes = R.drawable.arm_chin),
+            PromptChipOption("arm_hair", "முடியைத் தொடுதல்", "fingers gently tucking hair behind ear", info = "Candid natural feminine gesture", drawableRes = R.drawable.arm_hair),
+            PromptChipOption("arm_waving", "கையசைத்தல்", "one hand raised waving warmly", info = "Friendly greeting pose", drawableRes = R.drawable.arm_waving),
+            PromptChipOption("arm_namaste", "வணக்கம் நிலை", "palms pressed together in namaste gesture", info = "Traditional warm Indian greeting", drawableRes = R.drawable.arm_namaste),
+            PromptChipOption("arm_pocket", "பாக்கெட்டில் கை", "hands tucked casually in pockets", info = "Laid-back street style pose", drawableRes = R.drawable.arm_pocket),
+            PromptChipOption("arm_behind_back", "முதுகின் பின் கை", "hands clasped gently behind back", info = "Polite upright posture", drawableRes = R.drawable.arm_behind_back),
+            PromptChipOption("arm_elbow_lean", "முழங்கை சாய்வு", "leaning comfortably on one elbow", info = "Seated table or cafe candid pose", drawableRes = R.drawable.arm_elbow_lean),
+            PromptChipOption("arm_reaching", "முன் நீட்டும் கை", "one arm reaching toward camera", info = "Dynamic depth perspective", drawableRes = R.drawable.arm_reaching),
+            PromptChipOption("arm_holding_dup", "துப்பட்டா பிடித்தல்", "one hand gracefully holding saree pallu", info = "Classic traditional portrait hand pose", drawableRes = R.drawable.arm_holding_dup)
         )
     )
 
     val bodyPoseGroup = PromptChipGroup(
         id = "body_pose",
-        title = "Body Pose",
+        title = "உடல் Pose",
         subtitle = "உடல் நிலை / போஸ் (15 photo cards · Single Select)",
         thumbnailAspectRatio = 0.78f,
         fitFullImage = true,
         centerImage = true,
         options = listOf(
-            PromptChipOption("pose_standing", "Standing Straight", "standing naturally facing camera", info = "Balanced full or medium upright pose", drawableRes = R.drawable.pose_standing),
-            PromptChipOption("pose_contrapposto", "Hip Tilt", "standing in relaxed contrapposto hip tilt pose", info = "Weight shifted on one leg for natural curve", drawableRes = R.drawable.pose_contrapposto),
-            PromptChipOption("pose_walking", "Walking Candid", "walking forward mid-stride candid photo", info = "Natural street motion shot", drawableRes = R.drawable.pose_walking),
-            PromptChipOption("pose_sitting_casual", "Sitting Casual", "sitting comfortably in a casual pose", info = "Relaxed chair, bench, or sofa pose", drawableRes = R.drawable.pose_sitting_casual),
-            PromptChipOption("pose_sitting_cross", "Cross-Legged", "sitting cross-legged relaxed posture", info = "Cozy floor, bed, or terrace pose", drawableRes = R.drawable.pose_sitting_cross),
-            PromptChipOption("pose_sitting_edge", "Sitting on Edge", "sitting gracefully on edge of seat", info = "Elongated posture portrait", drawableRes = R.drawable.pose_sitting_edge),
-            PromptChipOption("pose_leaning_wall", "Leaning on Wall", "leaning casually against a wall", info = "Relaxed urban or indoor backdrop pose", drawableRes = R.drawable.pose_leaning_wall),
-            PromptChipOption("pose_over_shoulder", "Looking Back", "turned away looking back over shoulder", info = "Highlights hair, profile, and candid mood", drawableRes = R.drawable.pose_over_shoulder),
-            PromptChipOption("pose_side_profile", "Side Profile", "standing in clean side profile pose", info = "Shows side silhouette and jawline", drawableRes = R.drawable.pose_side_profile),
-            PromptChipOption("pose_turning", "Mid-Turn Twirl", "gently turning around candid motion", info = "Great for flowing sarees, dresses & hair", drawableRes = R.drawable.pose_turning),
-            PromptChipOption("pose_kneeling", "Kneeling", "kneeling gracefully upright", info = "Soft indoor or garden portrait", drawableRes = R.drawable.pose_kneeling),
-            PromptChipOption("pose_stretching", "Stretching", "gentle morning stretch posture", info = "Natural relaxed lifestyle shot", drawableRes = R.drawable.pose_stretching),
-            PromptChipOption("pose_lounging", "Lounging / Reclining", "lounging relaxed on sofa leaning back", info = "Comfortable cozy indoor frame", drawableRes = R.drawable.pose_lounging),
-            PromptChipOption("pose_dancing", "Graceful Dance", "graceful expressive Indian dance pose", info = "Dynamic artistic movement", drawableRes = R.drawable.pose_dancing),
-            PromptChipOption("pose_railing", "Leaning on Railing", "leaning forward gently on balcony railing", info = "Scenic outdoor / sunset portrait", drawableRes = R.drawable.pose_railing)
+            PromptChipOption("pose_standing", "நேர் நிற்றல்", "standing naturally facing camera", info = "Balanced full or medium upright pose", drawableRes = R.drawable.pose_standing),
+            PromptChipOption("pose_contrapposto", "இடுப்பு சாய்வு", "standing in relaxed contrapposto hip tilt pose", info = "Weight shifted on one leg for natural curve", drawableRes = R.drawable.pose_contrapposto),
+            PromptChipOption("pose_walking", "நடை போஸ்", "walking forward mid-stride candid photo", info = "Natural street motion shot", drawableRes = R.drawable.pose_walking),
+            PromptChipOption("pose_sitting_casual", "சாதாரண அமர்வு", "sitting comfortably in a casual pose", info = "Relaxed chair, bench, or sofa pose", drawableRes = R.drawable.pose_sitting_casual),
+            PromptChipOption("pose_sitting_cross", "சம்மணமிட்டு அமர்வு", "sitting cross-legged relaxed posture", info = "Cozy floor, bed, or terrace pose", drawableRes = R.drawable.pose_sitting_cross),
+            PromptChipOption("pose_sitting_edge", "விளிம்பில் அமர்வு", "sitting gracefully on edge of seat", info = "Elongated posture portrait", drawableRes = R.drawable.pose_sitting_edge),
+            PromptChipOption("pose_leaning_wall", "சுவரில் சாய்ந்து", "leaning casually against a wall", info = "Relaxed urban or indoor backdrop pose", drawableRes = R.drawable.pose_leaning_wall),
+            PromptChipOption("pose_over_shoulder", "திரும்பிப் பார்த்தல்", "turned away looking back over shoulder", info = "Highlights hair, profile, and candid mood", drawableRes = R.drawable.pose_over_shoulder),
+            PromptChipOption("pose_side_profile", "பக்கவாட்டு போஸ்", "standing in clean side profile pose", info = "Shows side silhouette and jawline", drawableRes = R.drawable.pose_side_profile),
+            PromptChipOption("pose_turning", "திரும்பும் அசைவு", "gently turning around candid motion", info = "Great for flowing sarees, dresses & hair", drawableRes = R.drawable.pose_turning),
+            PromptChipOption("pose_kneeling", "முழங்கால் நிலை", "kneeling gracefully upright", info = "Soft indoor or garden portrait", drawableRes = R.drawable.pose_kneeling),
+            PromptChipOption("pose_stretching", "உடல் நீட்டல்", "gentle morning stretch posture", info = "Natural relaxed lifestyle shot", drawableRes = R.drawable.pose_stretching),
+            PromptChipOption("pose_lounging", "சாய்ந்து ஓய்வு", "lounging relaxed on sofa leaning back", info = "Comfortable cozy indoor frame", drawableRes = R.drawable.pose_lounging),
+            PromptChipOption("pose_dancing", "நடன போஸ்", "graceful expressive Indian dance pose", info = "Dynamic artistic movement", drawableRes = R.drawable.pose_dancing),
+            PromptChipOption("pose_railing", "கைப்பிடியில் சாய்வு", "leaning forward gently on balcony railing", info = "Scenic outdoor / sunset portrait", drawableRes = R.drawable.pose_railing)
         )
     )
 
     val dressTraditionalGroup = PromptChipGroup(
         id = "dress_traditional",
-        title = "Indian Traditional",
+        title = "பாரம்பரிய உடை",
         subtitle = "பாரம்பரிய உடைகள் (8 photo cards · Single Select)",
         thumbnailAspectRatio = 0.72f,
         fitFullImage = true,
         centerImage = true,
         options = listOf(
-            PromptChipOption("dr_silk_saree", "Silk Saree", "wearing traditional Kanchipuram silk saree with matching blouse", info = "Rich festive woven silk saree", drawableRes = R.drawable.dr_silk_saree),
-            PromptChipOption("dr_cotton_saree", "Cotton Saree", "wearing soft handloom cotton saree neatly draped", info = "Everyday authentic South Indian look", drawableRes = R.drawable.dr_cotton_saree),
-            PromptChipOption("dr_designer_saree", "Designer Saree", "wearing modern chiffon designer saree", info = "Light flowing party / event saree", drawableRes = R.drawable.dr_designer_saree),
-            PromptChipOption("dr_half_saree", "Half Saree", "wearing traditional South Indian half saree langa voni", info = "Classic festive South Indian outfit", drawableRes = R.drawable.dr_half_saree),
-            PromptChipOption("dr_lehenga", "Lehenga Choli", "wearing embroidered festive lehenga choli with dupatta", info = "Wedding / celebration outfit", drawableRes = R.drawable.dr_lehenga),
-            PromptChipOption("dr_anarkali", "Anarkali Suit", "wearing flowing floor-length Anarkali kurta with dupatta", info = "Graceful flared ethnic dress", drawableRes = R.drawable.dr_anarkali),
-            PromptChipOption("dr_salwar", "Salwar / Churidar", "wearing colorful salwar kameez churidar with dupatta", info = "Classic comfortable Indian wear", drawableRes = R.drawable.dr_salwar),
-            PromptChipOption("dr_kurti", "Kurti & Leggings", "wearing casual printed cotton kurti with pants", info = "Simple everyday college/office wear", drawableRes = R.drawable.dr_kurti)
+            PromptChipOption("dr_silk_saree", "பட்டுப் புடவை", "wearing traditional Kanchipuram silk saree with matching blouse", info = "Rich festive woven silk saree", drawableRes = R.drawable.dr_silk_saree),
+            PromptChipOption("dr_cotton_saree", "பருத்திப் புடவை", "wearing soft handloom cotton saree neatly draped", info = "Everyday authentic South Indian look", drawableRes = R.drawable.dr_cotton_saree),
+            PromptChipOption("dr_designer_saree", "டிசைனர் புடவை", "wearing modern chiffon designer saree", info = "Light flowing party / event saree", drawableRes = R.drawable.dr_designer_saree),
+            PromptChipOption("dr_half_saree", "பாவாடை தாவணி", "wearing traditional South Indian half saree langa voni", info = "Classic festive South Indian outfit", drawableRes = R.drawable.dr_half_saree),
+            PromptChipOption("dr_lehenga", "லெஹங்கா சோளி", "wearing embroidered festive lehenga choli with dupatta", info = "Wedding / celebration outfit", drawableRes = R.drawable.dr_lehenga),
+            PromptChipOption("dr_anarkali", "அனார்கலி உடை", "wearing flowing floor-length Anarkali kurta with dupatta", info = "Graceful flared ethnic dress", drawableRes = R.drawable.dr_anarkali),
+            PromptChipOption("dr_salwar", "சல்வார் / சுடிதார்", "wearing colorful salwar kameez churidar with dupatta", info = "Classic comfortable Indian wear", drawableRes = R.drawable.dr_salwar),
+            PromptChipOption("dr_kurti", "குர்த்தி & லெக்கின்ஸ்", "wearing casual printed cotton kurti with pants", info = "Simple everyday college/office wear", drawableRes = R.drawable.dr_kurti)
         )
     )
 
     val dressModernGroup = PromptChipGroup(
         id = "dress_modern",
-        title = "Modern & Casual",
+        title = "நவீன உடை",
         subtitle = "நவீன உடைகள் (9 photo cards · Single Select)",
         thumbnailAspectRatio = 0.76f,
         fitFullImage = true,
         centerImage = true,
         options = listOf(
-            PromptChipOption("dr_tshirt_jeans", "T-Shirt & Jeans", "wearing casual fitted cotton t-shirt and blue denim jeans", info = "Relaxed everyday western wear", drawableRes = R.drawable.dr_tshirt_jeans),
-            PromptChipOption("dr_crop_skirt", "Crop Top & Skirt", "wearing stylish casual top and flowing midi skirt", info = "Trendy daytime outing look", drawableRes = R.drawable.dr_crop_skirt),
-            PromptChipOption("dr_sundress", "Summer Sundress", "wearing light floral summer sundress", info = "Breezy beach, park or garden dress", drawableRes = R.drawable.dr_sundress),
-            PromptChipOption("dr_maxi", "Maxi Dress", "wearing elegant full-length casual maxi dress", info = "Flowing comfortable resort look", drawableRes = R.drawable.dr_maxi),
-            PromptChipOption("dr_gown", "Evening Gown", "wearing elegant formal evening gown dress", info = "Glamorous night event / party look", drawableRes = R.drawable.dr_gown),
-            PromptChipOption("dr_blazer", "Formal Blazer", "wearing tailored modern office blazer and shirt", info = "Sharp professional corporate portrait", drawableRes = R.drawable.dr_blazer),
-            PromptChipOption("dr_hoodie", "Hoodie & Joggers", "wearing cozy oversized hoodie and joggers", info = "Streetwear / home relaxed vibe", drawableRes = R.drawable.dr_hoodie),
-            PromptChipOption("dr_activewear", "Activewear / Gym", "wearing modern fitted athletic sports top and leggings", info = "Fitness / yoga lifestyle shot", drawableRes = R.drawable.dr_activewear),
-            PromptChipOption("dr_resort", "Resort / Beach Dress", "wearing breezy white linen beach cover-up dress", info = "Coastal holiday aesthetic", drawableRes = R.drawable.dr_resort)
+            PromptChipOption("dr_tshirt_jeans", "டீ-சர்ட் & ஜீன்ஸ்", "wearing casual fitted cotton t-shirt and blue denim jeans", info = "Relaxed everyday western wear", drawableRes = R.drawable.dr_tshirt_jeans),
+            PromptChipOption("dr_crop_skirt", "கிராப் டாப் & பாவாடை", "wearing stylish casual top and flowing midi skirt", info = "Trendy daytime outing look", drawableRes = R.drawable.dr_crop_skirt),
+            PromptChipOption("dr_sundress", "சம்மர் சண்ட்ரெஸ்", "wearing light floral summer sundress", info = "Breezy beach, park or garden dress", drawableRes = R.drawable.dr_sundress),
+            PromptChipOption("dr_maxi", "மேக்சி உடை", "wearing elegant full-length casual maxi dress", info = "Flowing comfortable resort look", drawableRes = R.drawable.dr_maxi),
+            PromptChipOption("dr_gown", "ஈவினிங் கவுன்", "wearing elegant formal evening gown dress", info = "Glamorous night event / party look", drawableRes = R.drawable.dr_gown),
+            PromptChipOption("dr_blazer", "ஃபார்மல் பிளேசர்", "wearing tailored modern office blazer and shirt", info = "Sharp professional corporate portrait", drawableRes = R.drawable.dr_blazer),
+            PromptChipOption("dr_hoodie", "ஹூடி & ஜாகர்ஸ்", "wearing cozy oversized hoodie and joggers", info = "Streetwear / home relaxed vibe", drawableRes = R.drawable.dr_hoodie),
+            PromptChipOption("dr_activewear", "ஜிம் / ஸ்போர்ட்ஸ் உடை", "wearing modern fitted athletic sports top and leggings", info = "Fitness / yoga lifestyle shot", drawableRes = R.drawable.dr_activewear),
+            PromptChipOption("dr_resort", "பீச் / ரிசார்ட் உடை", "wearing breezy white linen beach cover-up dress", info = "Coastal holiday aesthetic", drawableRes = R.drawable.dr_resort)
         )
     )
 
     val locationOutdoorGroup = PromptChipGroup(
         id = "loc_outdoor",
-        title = "Outdoor",
+        title = "வெளிப்புற இடம்",
         subtitle = "வெளிப்புற இடம் (Single Select)",
         isPillMode = true,
         options = listOf(
-            PromptChipOption("loc_beach", "Beach Sunset", "on a scenic sandy beach at golden sunset ocean waves", info = "Warm coastal horizon backdrop"),
-            PromptChipOption("loc_temple", "Temple Courtyard", "in a historic South Indian stone temple courtyard", info = "Carved pillars and warm heritage light"),
-            PromptChipOption("loc_park", "Lush Garden / Park", "in a lush green botanical garden park with trees", info = "Soft natural leafy bokeh"),
-            PromptChipOption("loc_street_day", "City Street", "on a bustling candid Indian city street background", info = "Authentic urban street photography"),
-            PromptChipOption("loc_street_night", "Night City Lights", "on a city street at night with soft glowing bokeh lights", info = "Rich evening atmosphere"),
-            PromptChipOption("loc_mountain", "Mountain View", "with misty green hills and mountain valley view", info = "Hill station scenic backdrop"),
-            PromptChipOption("loc_rooftop", "Rooftop Terrace", "on an open city rooftop terrace at dusk", info = "Open sky and skyline view"),
-            PromptChipOption("loc_flowers", "Flower Field", "surrounded by blooming colorful outdoor flower field", info = "Bright vibrant natural colors"),
-            PromptChipOption("loc_rain", "Rainy Street", "on a wet rainy street holding clear umbrella", info = "Moody reflections & soft diffused light")
+            PromptChipOption("loc_beach", "கடற்கரை மாலை", "on a scenic sandy beach at golden sunset ocean waves", info = "Warm coastal horizon backdrop"),
+            PromptChipOption("loc_temple", "கோவில் முற்றம்", "in a historic South Indian stone temple courtyard", info = "Carved pillars and warm heritage light"),
+            PromptChipOption("loc_park", "பசுமைப் பூங்கா", "in a lush green botanical garden park with trees", info = "Soft natural leafy bokeh"),
+            PromptChipOption("loc_street_day", "நகர வீதி (பகல்)", "on a bustling candid Indian city street background", info = "Authentic urban street photography"),
+            PromptChipOption("loc_street_night", "இரவு நகர விளக்கு", "on a city street at night with soft glowing bokeh lights", info = "Rich evening atmosphere"),
+            PromptChipOption("loc_mountain", "மலைக் காட்சி", "with misty green hills and mountain valley view", info = "Hill station scenic backdrop"),
+            PromptChipOption("loc_rooftop", "மொட்டை மாடி", "on an open city rooftop terrace at dusk", info = "Open sky and skyline view"),
+            PromptChipOption("loc_flowers", "பூந்தோட்டம்", "surrounded by blooming colorful outdoor flower field", info = "Bright vibrant natural colors"),
+            PromptChipOption("loc_rain", "மழைத் தெரு", "on a wet rainy street holding clear umbrella", info = "Moody reflections & soft diffused light")
         )
     )
 
     val locationIndoorGroup = PromptChipGroup(
         id = "loc_indoor",
-        title = "Indoor",
+        title = "உட்புற இடம்",
         subtitle = "உட்புற இடம் (Single Select)",
         isPillMode = true,
         options = listOf(
-            PromptChipOption("loc_bedroom", "Cozy Bedroom", "inside a cozy sunlit modern bedroom soft bedding", info = "Warm relaxed home setting"),
-            PromptChipOption("loc_living", "Living Room", "in a stylish modern living room with indoor plants", info = "Clean lifestyle interior"),
-            PromptChipOption("loc_cafe", "Aesthetic Cafe", "sitting inside a cozy warm coffee shop cafe", info = "Soft wooden tables and warm bulbs"),
-            PromptChipOption("loc_studio_grey", "Studio Plain Grey", "against a clean neutral light grey photography studio backdrop", info = "Classic distraction-free portrait"),
-            PromptChipOption("loc_window", "Near Bright Window", "standing beside a sunlit window with sheer white curtains", info = "Flattering soft directional light"),
-            PromptChipOption("loc_veranda", "Traditional Veranda", "on a traditional South Indian wooden house veranda", info = "Warm heritage home ambience"),
-            PromptChipOption("loc_office", "Modern Office", "inside a bright modern glass office workspace", info = "Clean corporate portrait backdrop"),
-            PromptChipOption("loc_hotel", "Luxury Lobby", "inside an upscale warm-lit luxury hotel lobby", info = "Elegant eveningwear backdrop")
+            PromptChipOption("loc_bedroom", "படுக்கையறை", "inside a cozy sunlit modern bedroom soft bedding", info = "Warm relaxed home setting"),
+            PromptChipOption("loc_living", "வரவேற்பறை", "in a stylish modern living room with indoor plants", info = "Clean lifestyle interior"),
+            PromptChipOption("loc_cafe", "அழகிய கஃபே", "sitting inside a cozy warm coffee shop cafe", info = "Soft wooden tables and warm bulbs"),
+            PromptChipOption("loc_studio_grey", "ஸ்டுடியோ சாம்பல்", "against a clean neutral light grey photography studio backdrop", info = "Classic distraction-free portrait"),
+            PromptChipOption("loc_window", "பிரகாச ஜன்னல்", "standing beside a sunlit window with sheer white curtains", info = "Flattering soft directional light"),
+            PromptChipOption("loc_veranda", "திண்ணை / தாழ்வாரம்", "on a traditional South Indian wooden house veranda", info = "Warm heritage home ambience"),
+            PromptChipOption("loc_office", "நவீன அலுவலகம்", "inside a bright modern glass office workspace", info = "Clean corporate portrait backdrop"),
+            PromptChipOption("loc_hotel", "ஆடம்பர ஹோட்டல்", "inside an upscale warm-lit luxury hotel lobby", info = "Elegant eveningwear backdrop")
         )
     )
 
@@ -258,36 +258,36 @@ object PromptChipCatalogStudio {
 
     val makeupGroup = PromptChipGroup(
         id = "makeup_style",
-        title = "Makeup",
+        title = "மேக்கப்",
         subtitle = "மேக்கப் (8 photo cards · Single Select)",
         thumbnailAspectRatio = 0.82f,
         options = listOf(
-            PromptChipOption("mkp_none", "No Makeup", "bare no-makeup natural skin with visible pores", drawableRes = R.drawable.mkp_no_makeup),
-            PromptChipOption("mkp_light", "Light Everyday", "minimal light everyday natural makeup", drawableRes = R.drawable.mkp_light_everyday),
-            PromptChipOption("mkp_kajal", "Kajal & Nude", "classic dark kajal eyeliner with matte nude lips", drawableRes = R.drawable.mkp_kajal_nude),
-            PromptChipOption("mkp_gold", "Soft Gold Glam", "warm soft gold shimmer eye makeup", drawableRes = R.drawable.mkp_soft_gold_glam),
-            PromptChipOption("mkp_festive", "Festive Bridal", "traditional South Indian festive bridal makeup", drawableRes = R.drawable.mkp_festive_bridal),
-            PromptChipOption("mkp_red_lip", "Bold Red Lip", "classic bold matte red lipstick with winged eyeliner", drawableRes = R.drawable.mkp_bold_red_lip),
-            PromptChipOption("mkp_smokey", "Smokey Eyes", "defined dark smokey eye makeup with nude lips", drawableRes = R.drawable.mkp_smokey_eyes),
-            PromptChipOption("mkp_dewy", "Dewy Glossy", "radiant dewy glass-skin makeup with glossy lips", drawableRes = R.drawable.mkp_dewy_glossy)
+            PromptChipOption("mkp_none", "மேக்கப் இல்லை (இயல்பு)", "bare no-makeup natural skin with visible pores", drawableRes = R.drawable.mkp_no_makeup),
+            PromptChipOption("mkp_light", "இலகு தினசரி மேக்கப்", "minimal light everyday natural makeup", drawableRes = R.drawable.mkp_light_everyday),
+            PromptChipOption("mkp_kajal", "கண் மை & நியூட்", "classic dark kajal eyeliner with matte nude lips", drawableRes = R.drawable.mkp_kajal_nude),
+            PromptChipOption("mkp_gold", "மென் தங்க ஒப்பனை", "warm soft gold shimmer eye makeup", drawableRes = R.drawable.mkp_soft_gold_glam),
+            PromptChipOption("mkp_festive", "விழா / மணப்பெண்", "traditional South Indian festive bridal makeup", drawableRes = R.drawable.mkp_festive_bridal),
+            PromptChipOption("mkp_red_lip", "அடர் சிவப்பு உதடு", "classic bold matte red lipstick with winged eyeliner", drawableRes = R.drawable.mkp_bold_red_lip),
+            PromptChipOption("mkp_smokey", "ஸ்மோக்கி கண்கள்", "defined dark smokey eye makeup with nude lips", drawableRes = R.drawable.mkp_smokey_eyes),
+            PromptChipOption("mkp_dewy", "பளபளப்பு மேக்கப்", "radiant dewy glass-skin makeup with glossy lips", drawableRes = R.drawable.mkp_dewy_glossy)
         )
     )
 
     val accessoriesGroup = PromptChipGroup(
         id = "accessories",
-        title = "Accessories",
+        title = "நகை & அணிகலன்",
         subtitle = "நகை & அணிகலன்கள் (8 photo cards · Multi Select)",
         thumbnailAspectRatio = 0.90f,
         multiSelect = true,
         options = listOf(
-            PromptChipOption("acc_jhumka", "Jhumka", "wearing traditional gold jhumka earrings", drawableRes = R.drawable.acc_jhumka),
-            PromptChipOption("acc_bindi", "Bindi / Pottu", "small traditional maroon bindi pottu on forehead", drawableRes = R.drawable.acc_bindi),
-            PromptChipOption("acc_jasmine", "Jasmine Flowers", "fresh white jasmine mallipoo flowers in hair", drawableRes = R.drawable.acc_jasmine),
-            PromptChipOption("acc_necklace", "Gold Necklace", "traditional gold temple necklace", drawableRes = R.drawable.acc_gold_necklace),
-            PromptChipOption("acc_bangles", "Glass Bangles", "colorful traditional glass and gold bangles", drawableRes = R.drawable.acc_bangles),
-            PromptChipOption("acc_nose_ring", "Nose Ring", "delicate small gold stud nose ring mookuthi", drawableRes = R.drawable.acc_nose_ring),
-            PromptChipOption("acc_sunglasses", "Sunglasses", "wearing stylish dark aviator sunglasses", drawableRes = R.drawable.acc_sunglasses),
-            PromptChipOption("acc_watch", "Wrist Watch", "wearing classic analog metal wrist watch", drawableRes = R.drawable.acc_watch)
+            PromptChipOption("acc_jhumka", "ஜிமிக்கி கம்மல்", "wearing traditional gold jhumka earrings", drawableRes = R.drawable.acc_jhumka),
+            PromptChipOption("acc_bindi", "பொட்டு / திலகம்", "small traditional maroon bindi pottu on forehead", drawableRes = R.drawable.acc_bindi),
+            PromptChipOption("acc_jasmine", "மல்லிகைப் பூ", "fresh white jasmine mallipoo flowers in hair", drawableRes = R.drawable.acc_jasmine),
+            PromptChipOption("acc_necklace", "தங்க நெக்லஸ்", "traditional gold temple necklace", drawableRes = R.drawable.acc_gold_necklace),
+            PromptChipOption("acc_bangles", "கண்ணாடி வளையல்", "colorful traditional glass and gold bangles", drawableRes = R.drawable.acc_bangles),
+            PromptChipOption("acc_nose_ring", "மூக்குத்தி", "delicate small gold stud nose ring mookuthi", drawableRes = R.drawable.acc_nose_ring),
+            PromptChipOption("acc_sunglasses", "கூலிங் கிளாஸ்", "wearing stylish dark aviator sunglasses", drawableRes = R.drawable.acc_sunglasses),
+            PromptChipOption("acc_watch", "கைக்கடிகாரம்", "wearing classic analog metal wrist watch", drawableRes = R.drawable.acc_watch)
         )
     )
 

@@ -35,165 +35,177 @@ data class PromptChipGroup(
 /**
  * Top-level section ordered strictly by Smart Prompt Priority (1 = highest SD 1.5 attention).
  */
+data class PromptCategory(
+    val id: String,
+    val code: String,
+    val title: String,
+    val defaultPriorityOrder: Int
+)
+
 data class PromptChipSection(
     val id: String,
     val code: String,
     val title: String,
     val groups: List<PromptChipGroup>,
-    val priorityOrder: Int = 100
+    val priorityOrder: Int = 100,
+    val categoryId: String = "cat_c",
+    val categoryOrder: Int = 100
 )
 
 object PromptChipCatalog {
 
     val hairLengthGroup = PromptChipGroup(
         id = "hair_length",
-        title = "Length",
-        subtitle = "முடி நீளம்",
+        title = "முடி நீளம்",
+        subtitle = "முடியின் நீளம் (5 வகைகள் · Single Select)",
         options = listOf(
-            PromptChipOption("len_very_short", "Very Short", "very short pixie length hair", drawableRes = R.drawable.hair_len_very_short),
-            PromptChipOption("len_chin", "Chin Length", "chin-length short hair", drawableRes = R.drawable.hair_len_chin),
-            PromptChipOption("len_shoulder", "Shoulder", "shoulder-length medium hair", drawableRes = R.drawable.hair_len_shoulder),
-            PromptChipOption("len_mid_back", "Mid-Back", "mid-back long hair", drawableRes = R.drawable.hair_len_mid_back),
-            PromptChipOption("len_waist", "Waist Long", "very long waist-length hair", drawableRes = R.drawable.hair_len_waist)
+            PromptChipOption("len_very_short", "மிகக் குட்டை", "very short pixie length hair", drawableRes = R.drawable.hair_len_very_short),
+            PromptChipOption("len_chin", "தாடை வரை", "chin-length short hair", drawableRes = R.drawable.hair_len_chin),
+            PromptChipOption("len_shoulder", "தோள் வரை", "shoulder-length medium hair", drawableRes = R.drawable.hair_len_shoulder),
+            PromptChipOption("len_mid_back", "முதுகு வரை", "mid-back long hair", drawableRes = R.drawable.hair_len_mid_back),
+            PromptChipOption("len_waist", "இடுப்பு வரை நீளம்", "very long waist-length hair", drawableRes = R.drawable.hair_len_waist)
         )
     )
 
     val hairCutGroup = PromptChipGroup(
         id = "hair_cut",
-        title = "Hair Cut",
-        subtitle = "ஹேர் கட் (17 styles)",
+        title = "ஹேர் கட்",
+        subtitle = "முடி வெட்டு ஸ்டைல்கள் (17 வகைகள்)",
         options = listOf(
-            PromptChipOption("cut_shag", "Shag Cut", "shag haircut", drawableRes = R.drawable.hair_cut_shag),
-            PromptChipOption("cut_shaggy", "Shaggy Cut", "shaggy layered haircut", drawableRes = R.drawable.hair_cut_shaggy),
-            PromptChipOption("cut_wolf", "Wolf Cut", "wolf cut hairstyle", drawableRes = R.drawable.hair_cut_wolf),
-            PromptChipOption("cut_straight", "Straight Cut", "straight cut sleek hair", drawableRes = R.drawable.hair_cut_straight),
-            PromptChipOption("cut_blunt", "Blunt Cut", "blunt cut hair", drawableRes = R.drawable.hair_cut_blunt),
-            PromptChipOption("cut_asymmetrical", "Asymmetrical", "asymmetrical haircut", drawableRes = R.drawable.hair_cut_asymmetrical),
-            PromptChipOption("cut_butterfly", "Butterfly Cut", "butterfly cut voluminous layered hair", drawableRes = R.drawable.hair_cut_butterfly),
-            PromptChipOption("cut_hime", "Hime Cut", "hime cut with straight bangs", drawableRes = R.drawable.hair_cut_hime),
-            PromptChipOption("cut_layered", "Layered Cut", "layered haircut", drawableRes = R.drawable.hair_cut_layered),
-            PromptChipOption("cut_face_framing", "Face Framing", "face framing layered hair", drawableRes = R.drawable.hair_cut_face_framing),
-            PromptChipOption("cut_long_bob", "Long Bob (Lob)", "long bob lob haircut", drawableRes = R.drawable.hair_cut_long_bob),
-            PromptChipOption("cut_wispy_bangs", "Wispy Bangs", "wispy bangs hairstyle", drawableRes = R.drawable.hair_cut_wispy_bangs),
-            PromptChipOption("cut_curtain_bangs", "Curtain Bangs", "curtain bangs hairstyle", drawableRes = R.drawable.hair_cut_curtain_bangs),
-            PromptChipOption("cut_short_bob", "Short Bob", "short bob haircut", drawableRes = R.drawable.hair_cut_short_bob),
-            PromptChipOption("cut_pixie", "Pixie Cut", "pixie cut short hair", drawableRes = R.drawable.hair_cut_pixie),
-            PromptChipOption("cut_u_cut", "U Cut", "U-cut long hair", drawableRes = R.drawable.hair_cut_u_cut),
-            PromptChipOption("cut_v_cut", "V Cut", "V-cut layered long hair", drawableRes = R.drawable.hair_cut_v_cut)
+            PromptChipOption("cut_shag", "ஷாக் கட்", "shag haircut", drawableRes = R.drawable.hair_cut_shag),
+            PromptChipOption("cut_shaggy", "அடுக்கு ஷாகி", "shaggy layered haircut", drawableRes = R.drawable.hair_cut_shaggy),
+            PromptChipOption("cut_wolf", "வுல்ஃப் கட்", "wolf cut hairstyle", drawableRes = R.drawable.hair_cut_wolf),
+            PromptChipOption("cut_straight", "நேர் வெட்டு", "straight cut sleek hair", drawableRes = R.drawable.hair_cut_straight),
+            PromptChipOption("cut_blunt", "சம வெட்டு", "blunt cut hair", drawableRes = R.drawable.hair_cut_blunt),
+            PromptChipOption("cut_asymmetrical", "சீரற்ற கட்", "asymmetrical haircut", drawableRes = R.drawable.hair_cut_asymmetrical),
+            PromptChipOption("cut_butterfly", "பட்டர்ஃபிளை கட்", "butterfly cut voluminous layered hair", drawableRes = R.drawable.hair_cut_butterfly),
+            PromptChipOption("cut_hime", "ஹிமே கட்", "hime cut with straight bangs", drawableRes = R.drawable.hair_cut_hime),
+            PromptChipOption("cut_layered", "லேயர் கட்", "layered haircut", drawableRes = R.drawable.hair_cut_layered),
+            PromptChipOption("cut_face_framing", "முக அடுக்கு கட்", "face framing layered hair", drawableRes = R.drawable.hair_cut_face_framing),
+            PromptChipOption("cut_long_bob", "லாங் பாப் (Lob)", "long bob lob haircut", drawableRes = R.drawable.hair_cut_long_bob),
+            PromptChipOption("cut_wispy_bangs", "மெல்லிய முன் முடி", "wispy bangs hairstyle", drawableRes = R.drawable.hair_cut_wispy_bangs),
+            PromptChipOption("cut_curtain_bangs", "திரை முன் முடி", "curtain bangs hairstyle", drawableRes = R.drawable.hair_cut_curtain_bangs),
+            PromptChipOption("cut_short_bob", "குட்டை பாப்", "short bob haircut", drawableRes = R.drawable.hair_cut_short_bob),
+            PromptChipOption("cut_pixie", "பிக்சி கட்", "pixie cut short hair", drawableRes = R.drawable.hair_cut_pixie),
+            PromptChipOption("cut_u_cut", "U வெட்டு", "U-cut long hair", drawableRes = R.drawable.hair_cut_u_cut),
+            PromptChipOption("cut_v_cut", "V வெட்டு", "V-cut layered long hair", drawableRes = R.drawable.hair_cut_v_cut)
         )
     )
 
     val hairTiedGroup = PromptChipGroup(
         id = "hair_tied",
-        title = "Tied & Bun",
-        subtitle = "போனிடெயில், பன் & கட்டிய ஸ்டைல்",
+        title = "கட்டிய முடி & பன்",
+        subtitle = "போனிடெயில் & கொண்டை வகைகள்",
         options = listOf(
-            PromptChipOption("tied_half_up", "Half-Up Hair", "half-up half-down hairstyle", drawableRes = R.drawable.hair_tied_half_up),
-            PromptChipOption("tied_one_side_up", "One Side Up", "one side up hairstyle", drawableRes = R.drawable.hair_tied_one_side_up),
-            PromptChipOption("tied_ponytail", "Ponytail", "neat ponytail", drawableRes = R.drawable.hair_tied_ponytail),
-            PromptChipOption("tied_high_ponytail", "High Ponytail", "high ponytail", drawableRes = R.drawable.hair_tied_high_ponytail),
-            PromptChipOption("tied_low_ponytail", "Low Ponytail", "low ponytail", drawableRes = R.drawable.hair_tied_low_ponytail),
-            PromptChipOption("tied_side_ponytail", "Side Ponytail", "side ponytail", drawableRes = R.drawable.hair_tied_side_ponytail),
-            PromptChipOption("tied_twintails", "Twintails", "twintails pigtails hairstyle", drawableRes = R.drawable.hair_tied_twintails),
-            PromptChipOption("tied_low_twintails", "Low Twintails", "low twintails hairstyle", drawableRes = R.drawable.hair_tied_low_twintails),
-            PromptChipOption("tied_bun", "Hair Bun", "hair bun updo", drawableRes = R.drawable.hair_tied_bun),
-            PromptChipOption("tied_double_bun", "Double Bun", "double space buns hairstyle", drawableRes = R.drawable.hair_tied_double_bun)
+            PromptChipOption("tied_half_up", "பாதி கட்டியது", "half-up half-down hairstyle", drawableRes = R.drawable.hair_tied_half_up),
+            PromptChipOption("tied_one_side_up", "ஒரு பக்கம் கட்டியது", "one side up hairstyle", drawableRes = R.drawable.hair_tied_one_side_up),
+            PromptChipOption("tied_ponytail", "போனிடெயில்", "neat ponytail", drawableRes = R.drawable.hair_tied_ponytail),
+            PromptChipOption("tied_high_ponytail", "உயர் போனிடெயில்", "high ponytail", drawableRes = R.drawable.hair_tied_high_ponytail),
+            PromptChipOption("tied_low_ponytail", "தாழ் போனிடெயில்", "low ponytail", drawableRes = R.drawable.hair_tied_low_ponytail),
+            PromptChipOption("tied_side_ponytail", "பக்க போனிடெயில்", "side ponytail", drawableRes = R.drawable.hair_tied_side_ponytail),
+            PromptChipOption("tied_twintails", "இரட்டை போனி", "twintails pigtails hairstyle", drawableRes = R.drawable.hair_tied_twintails),
+            PromptChipOption("tied_low_twintails", "தாழ் இரட்டை போனி", "low twintails hairstyle", drawableRes = R.drawable.hair_tied_low_twintails),
+            PromptChipOption("tied_bun", "கொண்டை (Bun)", "hair bun updo", drawableRes = R.drawable.hair_tied_bun),
+            PromptChipOption("tied_double_bun", "இரட்டை கொண்டை", "double space buns hairstyle", drawableRes = R.drawable.hair_tied_double_bun)
         )
     )
 
     val hairBraidGroup = PromptChipGroup(
         id = "hair_braids",
-        title = "Braids",
-        subtitle = "பின்னல் வகைகள்",
+        title = "பின்னல்",
+        subtitle = "பின்னல் வகைகள் (7 வகைகள்)",
         options = listOf(
-            PromptChipOption("braid_braided", "Braided", "braided hair", drawableRes = R.drawable.hair_braid_braided),
-            PromptChipOption("braid_single", "Single Braid", "single long braid", drawableRes = R.drawable.hair_braid_single),
-            PromptChipOption("braid_side", "Side Braid", "side braid over shoulder", drawableRes = R.drawable.hair_braid_side),
-            PromptChipOption("braid_twin", "Twin Braids", "twin double braids", drawableRes = R.drawable.hair_braid_twin),
-            PromptChipOption("braid_crown", "Crown Braid", "crown halo braid", drawableRes = R.drawable.hair_braid_crown),
-            PromptChipOption("braid_cornrows", "Cornrows", "cornrows braided hair", drawableRes = R.drawable.hair_braid_cornrows),
-            PromptChipOption("braid_dreadlocks", "Dreadlocks", "dreadlocks hairstyle", drawableRes = R.drawable.hair_braid_dreadlocks)
+            PromptChipOption("braid_braided", "பின்னல் முடி", "braided hair", drawableRes = R.drawable.hair_braid_braided),
+            PromptChipOption("braid_single", "ஒற்றைப் பின்னல்", "single long braid", drawableRes = R.drawable.hair_braid_single),
+            PromptChipOption("braid_side", "பக்கப் பின்னல்", "side braid over shoulder", drawableRes = R.drawable.hair_braid_side),
+            PromptChipOption("braid_twin", "இரட்டைப் பின்னல்", "twin double braids", drawableRes = R.drawable.hair_braid_twin),
+            PromptChipOption("braid_crown", "கிரீடப் பின்னல்", "crown halo braid", drawableRes = R.drawable.hair_braid_crown),
+            PromptChipOption("braid_cornrows", "கார்ன்ரோஸ்", "cornrows braided hair", drawableRes = R.drawable.hair_braid_cornrows),
+            PromptChipOption("braid_dreadlocks", "சடை முடி", "dreadlocks hairstyle", drawableRes = R.drawable.hair_braid_dreadlocks)
         )
     )
 
     val hairColourGroup = PromptChipGroup(
         id = "hair_colour",
-        title = "Hair Colour",
-        subtitle = "முடி நிறம் (Color Swatches)",
+        title = "முடி நிறம்",
+        subtitle = "முடி நிறங்கள் (16 வண்ணங்கள்)",
         options = listOf(
-            PromptChipOption("col_jet_black", "Jet Black", "jet black hair", swatchColors = listOf(0xFF0A0A0D, 0xFF1F2229)),
-            PromptChipOption("col_nat_black", "Natural Black", "natural dark black hair", swatchColors = listOf(0xFF1C1817, 0xFF2E2724)),
-            PromptChipOption("col_dark_brown", "Dark Brown", "dark brown hair", swatchColors = listOf(0xFF332117, 0xFF4A3123)),
-            PromptChipOption("col_chestnut", "Chestnut", "chestnut brown hair", swatchColors = listOf(0xFF5C3320, 0xFF7A472D)),
-            PromptChipOption("col_caramel", "Caramel", "warm caramel brown hair", swatchColors = listOf(0xFF8C582B, 0xFFB87B42)),
-            PromptChipOption("col_auburn", "Auburn", "auburn reddish brown hair", swatchColors = listOf(0xFF6B281B, 0xFF943C29)),
-            PromptChipOption("col_burgundy", "Burgundy", "deep burgundy wine red hair", swatchColors = listOf(0xFF4D1221, 0xFF7D2239)),
-            PromptChipOption("col_copper", "Copper Red", "copper ginger red hair", swatchColors = listOf(0xFFA84420, 0xFFD46233)),
-            PromptChipOption("col_honey_blonde", "Honey Blonde", "honey blonde hair", swatchColors = listOf(0xFFB88B44, 0xFFD9B266)),
-            PromptChipOption("col_platinum", "Platinum", "platinum blonde hair", swatchColors = listOf(0xFFD9D5C7, 0xFFF2EFE6)),
-            PromptChipOption("col_ash_grey", "Ash Grey", "ash grey hair", swatchColors = listOf(0xFF6E7175, 0xFF9B9FA6)),
-            PromptChipOption("col_silver", "Silver White", "silver white hair", swatchColors = listOf(0xFFC4C9D1, 0xFFEDF0F5)),
-            PromptChipOption("col_rose_pink", "Rose Pink", "soft rose pink hair", swatchColors = listOf(0xFFC46B84, 0xFFE699AE)),
-            PromptChipOption("col_midnight_blue", "Midnight Blue", "midnight dark blue hair", swatchColors = listOf(0xFF102042, 0xFF24427A)),
-            PromptChipOption("col_highlights", "Highlights", "dark hair with caramel balayage highlights", swatchColors = listOf(0xFF2B1C14, 0xFFB88346, 0xFF3B261B)),
-            PromptChipOption("col_ombre", "Ombre", "dark roots to warm brown ombre hair", swatchColors = listOf(0xFF1A1412, 0xFF6E4326, 0xFFC79458))
+            PromptChipOption("col_jet_black", "கருங்கருப்பு", "jet black hair", swatchColors = listOf(0xFF0A0A0D, 0xFF1F2229)),
+            PromptChipOption("col_nat_black", "இயற்கை கருப்பு", "natural dark black hair", swatchColors = listOf(0xFF1C1817, 0xFF2E2724)),
+            PromptChipOption("col_dark_brown", "அடர் பழுப்பு", "dark brown hair", swatchColors = listOf(0xFF332117, 0xFF4A3123)),
+            PromptChipOption("col_chestnut", "செஸ்ட்நட் பழுப்பு", "chestnut brown hair", swatchColors = listOf(0xFF5C3320, 0xFF7A472D)),
+            PromptChipOption("col_caramel", "கேரமல் பழுப்பு", "warm caramel brown hair", swatchColors = listOf(0xFF8C582B, 0xFFB87B42)),
+            PromptChipOption("col_auburn", "ஆபர்ன் சிவப்பு", "auburn reddish brown hair", swatchColors = listOf(0xFF6B281B, 0xFF943C29)),
+            PromptChipOption("col_burgundy", "பர்கண்டி சிவப்பு", "deep burgundy wine red hair", swatchColors = listOf(0xFF4D1221, 0xFF7D2239)),
+            PromptChipOption("col_copper", "செப்பு சிவப்பு", "copper ginger red hair", swatchColors = listOf(0xFFA84420, 0xFFD46233)),
+            PromptChipOption("col_honey_blonde", "தேன் பொன்னிறம்", "honey blonde hair", swatchColors = listOf(0xFFB88B44, 0xFFD9B266)),
+            PromptChipOption("col_platinum", "பிளாட்டினம்", "platinum blonde hair", swatchColors = listOf(0xFFD9D5C7, 0xFFF2EFE6)),
+            PromptChipOption("col_ash_grey", "சாம்பல் நிறம்", "ash grey hair", swatchColors = listOf(0xFF6E7175, 0xFF9B9FA6)),
+            PromptChipOption("col_silver", "வெள்ளி வெள்ளை", "silver white hair", swatchColors = listOf(0xFFC4C9D1, 0xFFEDF0F5)),
+            PromptChipOption("col_rose_pink", "ரோஸ் பிங்க்", "soft rose pink hair", swatchColors = listOf(0xFFC46B84, 0xFFE699AE)),
+            PromptChipOption("col_midnight_blue", "நள்ளிரவு நீலம்", "midnight dark blue hair", swatchColors = listOf(0xFF102042, 0xFF24427A)),
+            PromptChipOption("col_highlights", "ஹைலைட்ஸ்", "dark hair with caramel balayage highlights", swatchColors = listOf(0xFF2B1C14, 0xFFB88346, 0xFF3B261B)),
+            PromptChipOption("col_ombre", "ஓம்ப்ரே நிறம்", "dark roots to warm brown ombre hair", swatchColors = listOf(0xFF1A1412, 0xFF6E4326, 0xFFC79458))
         )
     )
 
     // Upgraded strong anatomical cues so SD 1.5 renders curvy/plus-size builds accurately instead of defaulting to slim
     val bodyTypeGroup = PromptChipGroup(
         id = "body_type",
-        title = "Body Type",
-        subtitle = "உடல் அமைப்பு (13 body types · SD 1.5 strong cues)",
+        title = "உடல் அமைப்பு",
+        subtitle = "உடல் அமைப்பு (13 வகைகள் · துல்லியமான SD 1.5)",
         thumbnailAspectRatio = 0.44f,
         fitFullImage = true,
         options = listOf(
-            PromptChipOption("body_slim", "Slim", "slim slender narrow-waisted woman", drawableRes = R.drawable.body_slim),
-            PromptChipOption("body_lean", "Lean", "lean athletic toned slim woman", drawableRes = R.drawable.body_lean),
-            PromptChipOption("body_average", "Average", "average natural proportionate body woman", drawableRes = R.drawable.body_average),
-            PromptChipOption("body_medium", "Medium", "medium build woman with soft balanced curves", drawableRes = R.drawable.body_medium),
-            PromptChipOption("body_medium_build", "Medium Build", "medium sturdy balanced athletic body woman", drawableRes = R.drawable.body_medium_build),
-            PromptChipOption("body_medium_curvy", "Medium Curvy", "medium curvy hourglass woman with defined hips and waist", drawableRes = R.drawable.body_medium_curvy),
-            PromptChipOption("body_full_curvy", "Full Curvy", "full curvy voluptuous thick woman with wide curvy hips, thick thighs, soft curves", drawableRes = R.drawable.body_full_curvy),
-            PromptChipOption("body_chubby", "Chubby", "chubby soft plump woman with thick curvy body, fuller tummy and arms", drawableRes = R.drawable.body_chubby),
-            PromptChipOption("body_full_figured", "Full-Figured", "full-figured voluptuous curvy thick woman with wide hips and full chest", drawableRes = R.drawable.body_full_figured),
-            PromptChipOption("body_plus_size", "Plus Size", "plus size full-bodied plump woman with wide hips, thick thighs, fuller waist", drawableRes = R.drawable.body_plus_size),
-            PromptChipOption("body_heavyset", "Heavyset", "heavyset thick broad plus-size woman with heavy plump build", drawableRes = R.drawable.body_heavyset),
-            PromptChipOption("body_very_plus_size", "Very Plus Size", "very plus size heavy plush curvy woman, wide hips, very thick thighs", drawableRes = R.drawable.body_very_plus_size),
-            PromptChipOption("body_bbw", "BBW", "BBW big beautiful woman, very heavy plush full-figured curvy body", drawableRes = R.drawable.body_bbw)
+            PromptChipOption("body_slim", "மெலிந்த உடல்", "slim slender narrow-waisted woman", drawableRes = R.drawable.body_slim),
+            PromptChipOption("body_lean", "திடமான மெல்லிய", "lean athletic toned slim woman", drawableRes = R.drawable.body_lean),
+            PromptChipOption("body_average", "சாதாரண அளவு", "average natural proportionate body woman", drawableRes = R.drawable.body_average),
+            PromptChipOption("body_medium", "நடுத்தர உடல்", "medium build woman with soft balanced curves", drawableRes = R.drawable.body_medium),
+            PromptChipOption("body_medium_build", "உறுதியான நடுத்தரம்", "medium sturdy balanced athletic body woman", drawableRes = R.drawable.body_medium_build),
+            PromptChipOption("body_medium_curvy", "நடுத்தர வளைவு", "medium curvy hourglass woman with defined hips and waist", drawableRes = R.drawable.body_medium_curvy),
+            PromptChipOption("body_full_curvy", "நிறைவான வளைவு", "full curvy voluptuous thick woman with wide curvy hips, thick thighs, soft curves", drawableRes = R.drawable.body_full_curvy),
+            PromptChipOption("body_chubby", "சதைப்பற்று (Chubby)", "chubby soft plump woman with thick curvy body, fuller tummy and arms", drawableRes = R.drawable.body_chubby),
+            PromptChipOption("body_full_figured", "பூரண உடல் (Full)", "full-figured voluptuous curvy thick woman with wide hips and full chest", drawableRes = R.drawable.body_full_figured),
+            PromptChipOption("body_plus_size", "பெரிய அளவு (Plus)", "plus size full-bodied plump woman with wide hips, thick thighs, fuller waist", drawableRes = R.drawable.body_plus_size),
+            PromptChipOption("body_heavyset", "அகன்ற பருமன்", "heavyset thick broad plus-size woman with heavy plump build", drawableRes = R.drawable.body_heavyset),
+            PromptChipOption("body_very_plus_size", "மிகப் பெரிய (Very Plus)", "very plus size heavy plush curvy woman, wide hips, very thick thighs", drawableRes = R.drawable.body_very_plus_size),
+            PromptChipOption("body_bbw", "BBW (பருமனான)", "BBW big beautiful woman, very heavy plush full-figured curvy body", drawableRes = R.drawable.body_bbw)
         )
     )
 
     val heightGroup = PromptChipGroup(
         id = "body_height",
-        title = "Height",
-        subtitle = "உயரம் (Short · Medium · Tall)",
+        title = "உயரம்",
+        subtitle = "உயரம் (குள்ளம் · நடுத்தரம் · உயரம்)",
         thumbnailAspectRatio = 0.48f,
         fitFullImage = true,
         options = listOf(
-            PromptChipOption("height_short", "Short\n4'10\"–5'2\"", "petite short-stature woman", drawableRes = R.drawable.height_short),
-            PromptChipOption("height_medium", "Medium\n5'3\"–5'6\"", "average medium height woman", drawableRes = R.drawable.height_medium),
-            PromptChipOption("height_tall", "Tall\n5'7\"+", "tall stature long-legged woman", drawableRes = R.drawable.height_tall)
+            PromptChipOption("height_short", "குள்ளம்
+4'10\"–5'2\"", "petite short-stature woman", drawableRes = R.drawable.height_short),
+            PromptChipOption("height_medium", "நடுத்தரம்
+5'3\"–5'6\"", "average medium height woman", drawableRes = R.drawable.height_medium),
+            PromptChipOption("height_tall", "உயரம்
+5'7\"+", "tall stature long-legged woman", drawableRes = R.drawable.height_tall)
         )
     )
 
     val skinToneGroup = PromptChipGroup(
         id = "skin_tone",
-        title = "Skin Tone",
-        subtitle = "சரும நிறம் (Natural Skin Swatches)",
+        title = "தோல் நிறம்",
+        subtitle = "இயற்கையான தோல் நிறங்கள் (12 வண்ணங்கள்)",
         options = listOf(
-            PromptChipOption("skin_porcelain", "Porcelain Fair", "porcelain fair skin tone", swatchColors = listOf(0xFFFCE9DF, 0xFFF5D8C9)),
-            PromptChipOption("skin_fair_ivory", "Fair Ivory", "fair ivory skin tone", swatchColors = listOf(0xFFF6DDC9, 0xFFEBCBB2)),
-            PromptChipOption("skin_light_fair", "Light Fair", "light fair warm skin tone", swatchColors = listOf(0xFFF1CFB3, 0xFFE3BC9C)),
-            PromptChipOption("skin_fair_rosy", "Fair Rosy", "fair rosy undertone skin tone", swatchColors = listOf(0xFFF3CFC6, 0xFFE4B8AD)),
-            PromptChipOption("skin_light_wheat", "Light Wheatish", "light wheatish Indian skin tone", swatchColors = listOf(0xFFE5BA96, 0xFFD4A37D)),
-            PromptChipOption("skin_wheatish", "Wheatish", "natural wheatish Indian skin tone", swatchColors = listOf(0xFFD6A47B, 0xFFC28E65)),
-            PromptChipOption("skin_golden_wheat", "Golden Wheat", "warm golden wheatish skin tone", swatchColors = listOf(0xFFC99364, 0xFFB37D4F)),
-            PromptChipOption("skin_medium_olive", "Medium Olive", "medium olive skin tone", swatchColors = listOf(0xFFB88D68, 0xFFA17753)),
-            PromptChipOption("skin_warm_tan", "Warm Tan", "warm tan caramel brown skin tone", swatchColors = listOf(0xFFA66F48, 0xFF8E5B37)),
-            PromptChipOption("skin_dusky", "Dusky Brown", "natural dusky brown South Indian skin tone", swatchColors = listOf(0xFF8A5636, 0xFF734428)),
-            PromptChipOption("skin_rich_dark", "Rich Dark", "rich dark brown skin tone", swatchColors = listOf(0xFF6B3E24, 0xFF542E18)),
-            PromptChipOption("skin_deep_ebony", "Deep Ebony", "deep ebony dark skin tone", swatchColors = listOf(0xFF472718, 0xFF331B10))
+            PromptChipOption("skin_porcelain", "பளிங்கு வெள்ளை", "porcelain fair skin tone", swatchColors = listOf(0xFFFCE9DF, 0xFFF5D8C9)),
+            PromptChipOption("skin_fair_ivory", "தந்த நிறம் (Ivory)", "fair ivory skin tone", swatchColors = listOf(0xFFF6DDC9, 0xFFEBCBB2)),
+            PromptChipOption("skin_light_fair", "வெளிர் சிவப்பு", "light fair warm skin tone", swatchColors = listOf(0xFFF1CFB3, 0xFFE3BC9C)),
+            PromptChipOption("skin_fair_rosy", "ரோஜா நிறம்", "fair rosy undertone skin tone", swatchColors = listOf(0xFFF3CFC6, 0xFFE4B8AD)),
+            PromptChipOption("skin_light_wheat", "வெளிர் கோதுமை", "light wheatish Indian skin tone", swatchColors = listOf(0xFFE5BA96, 0xFFD4A37D)),
+            PromptChipOption("skin_wheatish", "கோதுமை நிறம்", "natural wheatish Indian skin tone", swatchColors = listOf(0xFFD6A47B, 0xFFC28E65)),
+            PromptChipOption("skin_golden_wheat", "பொன் கோதுமை", "warm golden wheatish skin tone", swatchColors = listOf(0xFFC99364, 0xFFB37D4F)),
+            PromptChipOption("skin_medium_olive", "ஆலிவ் நிறம்", "medium olive skin tone", swatchColors = listOf(0xFFB88D68, 0xFFA17753)),
+            PromptChipOption("skin_warm_tan", "பழுப்பு நிறம் (Tan)", "warm tan caramel brown skin tone", swatchColors = listOf(0xFFA66F48, 0xFF8E5B37)),
+            PromptChipOption("skin_dusky", "மாநிறம் (Dusky)", "natural dusky brown South Indian skin tone", swatchColors = listOf(0xFF8A5636, 0xFF734428)),
+            PromptChipOption("skin_rich_dark", "அடர் பழுப்பு", "rich dark brown skin tone", swatchColors = listOf(0xFF6B3E24, 0xFF542E18)),
+            PromptChipOption("skin_deep_ebony", "கருமை நிறம்", "deep ebony dark skin tone", swatchColors = listOf(0xFF472718, 0xFF331B10))
         )
     )
 
@@ -205,21 +217,49 @@ object PromptChipCatalog {
      * 18. Face -> 19. Expression -> 20. Eyes -> 21. Nose -> 22. Lips -> 23. Mouth -> 24. Tongue ->
      * 25. Makeup -> 26. Jewelry -> 27. Location -> 28. Lighting -> 29. Film Look
      */
+    val categories: List<PromptCategory> = listOf(
+        PromptCategory("cat_a", "A", "Photography & Quality", 25),
+        PromptCategory("cat_b", "B", "இடம் / பின்னணி", 320),
+        PromptCategory("cat_c", "C", "நபர் & தோற்றம்", 95),
+        PromptCategory("cat_d", "D", "முகம் & முடி", 155),
+        PromptCategory("cat_e", "E", "உடல் அமைப்பு", 215),
+        PromptCategory("cat_f", "F", "ஆடை & Pose", 295)
+    )
+
     val sections: List<PromptChipSection> by lazy {
         listOf(
-            PromptChipSection("sec_image_quality", "1", "Image Quality", listOf(PromptChipCatalogQuality.imageQualityGroup), priorityOrder = 10),
-            PromptChipSection("sec_photorealism", "2", "Photorealism", listOf(PromptChipCatalogQuality.photorealismGroup), priorityOrder = 20),
-            PromptChipSection("sec_photography_style", "3", "Photo Style", listOf(PromptChipCatalogQuality.photographyStyleGroup), priorityOrder = 30),
-            PromptChipSection("sec_camera_lens_quality", "4", "Camera & Lens", listOf(PromptChipCatalogQuality.cameraLensQualityGroup), priorityOrder = 40),
-            PromptChipSection("sec_distance", "5", "Distance", listOf(PromptChipCatalogStudio.viewingDistanceGroup), priorityOrder = 50),
-            PromptChipSection("sec_angle", "6", "Cam Angle", listOf(PromptChipCatalogStudio.cameraAngleGroup), priorityOrder = 60),
-            PromptChipSection("sec_region", "7", "Region", listOf(PromptChipCatalogExtra.regionGroup), priorityOrder = 70),
-            PromptChipSection("sec_age", "8", "Age", listOf(PromptChipCatalogStudio.ageGroup), priorityOrder = 80),
-            PromptChipSection("sec_height", "9", "Height", listOf(heightGroup), priorityOrder = 90),
-            PromptChipSection("sec_body_type", "10", "Body Type", listOf(bodyTypeGroup), priorityOrder = 100),
-            PromptChipSection("sec_skin_tone", "11", "Skin Tone", listOf(skinToneGroup), priorityOrder = 110),
+            // A. Photography & Quality Detail (1..10 UI order; Smart CLIP priorityOrder kept!)
+            PromptChipSection("sec_image_quality", "1", "Image Quality", listOf(PromptChipCatalogQuality.imageQualityGroup), priorityOrder = 10, categoryId = "cat_a", categoryOrder = 1),
+            PromptChipSection("sec_photorealism", "2", "Photorealism", listOf(PromptChipCatalogQuality.photorealismGroup), priorityOrder = 20, categoryId = "cat_a", categoryOrder = 2),
+            PromptChipSection("sec_photography_style", "3", "Photo Style", listOf(PromptChipCatalogQuality.photographyStyleGroup), priorityOrder = 30, categoryId = "cat_a", categoryOrder = 3),
+            PromptChipSection("sec_camera_lens_quality", "4", "Camera & Lens", listOf(PromptChipCatalogQuality.cameraLensQualityGroup), priorityOrder = 40, categoryId = "cat_a", categoryOrder = 4),
+            PromptChipSection("sec_distance", "5", "Distance", listOf(PromptChipCatalogStudio.viewingDistanceGroup), priorityOrder = 50, categoryId = "cat_a", categoryOrder = 5),
+            PromptChipSection("sec_angle", "6", "Cam Angle", listOf(PromptChipCatalogStudio.cameraAngleGroup), priorityOrder = 60, categoryId = "cat_a", categoryOrder = 6),
+            PromptChipSection("sec_lighting_quality", "7", "Light Quality", listOf(PromptChipCatalogQuality.lightingQualityGroup), priorityOrder = 330, categoryId = "cat_a", categoryOrder = 7),
+            PromptChipSection("sec_lighting", "8", "Lighting", listOf(PromptChipCatalogStudio.lightingGroup), priorityOrder = 340, categoryId = "cat_a", categoryOrder = 8),
+            PromptChipSection("sec_cam_look", "9", "Film Look", listOf(PromptChipCatalogStudio.cameraLookGroup), priorityOrder = 350, categoryId = "cat_a", categoryOrder = 9),
+            PromptChipSection("sec_image_finishing", "10", "Finishing", listOf(PromptChipCatalogQuality.imageFinishingGroup), priorityOrder = 360, categoryId = "cat_a", categoryOrder = 10),
+
+            // B. Location / Background
             PromptChipSection(
-                "sec_face", "12", "Face",
+                "sec_location", "1", "இடம் / பின்னணி",
+                listOf(
+                    PromptChipCatalogStudio.locationOutdoorGroup,
+                    PromptChipCatalogStudio.locationIndoorGroup
+                ),
+                priorityOrder = 320, categoryId = "cat_b", categoryOrder = 1
+            ),
+
+            // C. Subject & Character (1..5)
+            PromptChipSection("sec_region", "1", "நாடு / இனம்", listOf(PromptChipCatalogExtra.regionGroup), priorityOrder = 70, categoryId = "cat_c", categoryOrder = 1),
+            PromptChipSection("sec_age", "2", "வயது", listOf(PromptChipCatalogStudio.ageGroup), priorityOrder = 80, categoryId = "cat_c", categoryOrder = 2),
+            PromptChipSection("sec_height", "3", "உயரம்", listOf(heightGroup), priorityOrder = 90, categoryId = "cat_c", categoryOrder = 3),
+            PromptChipSection("sec_body_type", "4", "உடல் அமைப்பு", listOf(bodyTypeGroup), priorityOrder = 100, categoryId = "cat_c", categoryOrder = 4),
+            PromptChipSection("sec_skin_tone", "5", "தோல் நிறம்", listOf(skinToneGroup), priorityOrder = 110, categoryId = "cat_c", categoryOrder = 5),
+
+            // D. Body Identity (1..9)
+            PromptChipSection(
+                "sec_face", "1", "முகம்",
                 listOf(
                     PromptChipCatalogExtra.faceShapeGroup,
                     PromptChipCatalogExtra.faceCheekFullnessGroup,
@@ -228,37 +268,36 @@ object PromptChipCatalog {
                     PromptChipCatalogExtra.faceJawGroup,
                     PromptChipCatalogExtra.faceOverallGroup
                 ),
-                priorityOrder = 120
+                priorityOrder = 120, categoryId = "cat_d", categoryOrder = 1
             ),
-            PromptChipSection("sec_expression", "13", "Expression", listOf(PromptChipCatalogStudio.expressionGroup), priorityOrder = 130),
             PromptChipSection(
-                "sec_eyes", "14", "Eyes",
+                "sec_eyes", "2", "கண்கள்",
                 listOf(
                     PromptChipCatalogExtra.eyesGroup,
                     PromptChipCatalogExtra.eyeSizeGroup,
                     PromptChipCatalogStudio.eyeColourGroup
                 ),
-                priorityOrder = 140
+                priorityOrder = 140, categoryId = "cat_d", categoryOrder = 2
             ),
             PromptChipSection(
-                "sec_nose", "15", "Nose",
+                "sec_nose", "3", "மூக்கு",
                 listOf(
                     PromptChipCatalogExtra.noseGroup,
                     PromptChipCatalogExtra.noseSizeGroup
                 ),
-                priorityOrder = 150
+                priorityOrder = 150, categoryId = "cat_d", categoryOrder = 3
             ),
-            PromptChipSection("sec_lips", "16", "Lips", listOf(PromptChipCatalogExtra.lipsGroup), priorityOrder = 160),
+            PromptChipSection("sec_lips", "4", "உதடு", listOf(PromptChipCatalogExtra.lipsGroup), priorityOrder = 160, categoryId = "cat_d", categoryOrder = 4),
             PromptChipSection(
-                "sec_mouth", "17", "Mouth",
+                "sec_mouth", "5", "வாய்",
                 listOf(
                     PromptChipCatalogExtra.mouthTeethGroup,
                     PromptChipCatalogExtra.mouthPoseGroup
                 ),
-                priorityOrder = 170
+                priorityOrder = 170, categoryId = "cat_d", categoryOrder = 5
             ),
             PromptChipSection(
-                "sec_tongue", "18", "Tongue",
+                "sec_tongue", "6", "நாக்கு",
                 listOf(
                     PromptChipCatalogExtra.tongueShapeGroup,
                     PromptChipCatalogExtra.tongueThicknessGroup,
@@ -266,10 +305,19 @@ object PromptChipCatalog {
                     PromptChipCatalogExtra.tongueTipGroup,
                     PromptChipCatalogExtra.tongueVarGroup
                 ),
-                priorityOrder = 180
+                priorityOrder = 180, categoryId = "cat_d", categoryOrder = 6
             ),
             PromptChipSection(
-                "sec_bust", "19", "Bust",
+                "sec_hair_style", "7", "முடி ஸ்டைல்",
+                listOf(hairLengthGroup, hairCutGroup, hairTiedGroup, hairBraidGroup),
+                priorityOrder = 250, categoryId = "cat_d", categoryOrder = 7
+            ),
+            PromptChipSection("sec_hair_colour", "8", "முடி நிறம்", listOf(hairColourGroup), priorityOrder = 260, categoryId = "cat_d", categoryOrder = 8),
+            PromptChipSection("sec_expression", "9", "முகபாவனை", listOf(PromptChipCatalogStudio.expressionGroup), priorityOrder = 130, categoryId = "cat_d", categoryOrder = 9),
+
+            // E. Body Anatomy & Proportions (1..6)
+            PromptChipSection(
+                "sec_bust", "1", "மார்பகம்",
                 listOf(
                     PromptChipCatalogExtra.bustSizeGroup,
                     PromptChipCatalogExtra.bustShapeGroup,
@@ -277,34 +325,34 @@ object PromptChipCatalog {
                     PromptChipCatalogExtra.bustFullnessGroup,
                     PromptChipCatalogExtra.bustVarGroup
                 ),
-                priorityOrder = 190
+                priorityOrder = 190, categoryId = "cat_e", categoryOrder = 1
             ),
             PromptChipSection(
-                "sec_hips_glutes", "20", "Hips & Glutes",
+                "sec_hips_glutes", "2", "இடுப்பு & பின்புறம்",
                 listOf(
                     PromptChipCatalogExtra.hipsGlutesGroup,
                     PromptChipCatalogExtra.glutesShapeGroup
                 ),
-                priorityOrder = 200
+                priorityOrder = 200, categoryId = "cat_e", categoryOrder = 2
             ),
             PromptChipSection(
-                "sec_lower_styling", "21", "Lower Groom",
+                "sec_lower_styling", "3", "கீழ் சுத்தம்",
                 listOf(
                     PromptChipCatalogExtra.lowerContourGroup,
                     PromptChipCatalogExtra.lowerGroomingGroup
                 ),
-                priorityOrder = 210
+                priorityOrder = 210, categoryId = "cat_e", categoryOrder = 3
             ),
             PromptChipSection(
-                "sec_limbs_size", "22", "Arms & Thighs",
+                "sec_limbs_size", "4", "கை & தொடை",
                 listOf(
                     PromptChipCatalogExtra.armsSizeGroup,
                     PromptChipCatalogExtra.thighsSizeGroup
                 ),
-                priorityOrder = 220
+                priorityOrder = 220, categoryId = "cat_e", categoryOrder = 4
             ),
             PromptChipSection(
-                "sec_shoulders", "23", "Shoulders",
+                "sec_shoulders", "5", "தோள்பட்டை",
                 listOf(
                     PromptChipCatalogExtra.shoulderStructureGroup,
                     PromptChipCatalogExtra.shoulderSizeGroup,
@@ -313,39 +361,23 @@ object PromptChipCatalog {
                     PromptChipCatalogExtra.shoulderWidthGroup,
                     PromptChipCatalogExtra.shoulderFeatGroup
                 ),
-                priorityOrder = 230
+                priorityOrder = 230, categoryId = "cat_e", categoryOrder = 5
             ),
-            PromptChipSection("sec_pussy", "24", "pussy", listOf(PromptChipCatalogExtra.pussyGroup), priorityOrder = 240),
+            PromptChipSection("sec_pussy", "6", "Pussy (அந்தரங்கம்)", listOf(PromptChipCatalogExtra.pussyGroup), priorityOrder = 240, categoryId = "cat_e", categoryOrder = 6),
+
+            // F. Fashion (1..5)
             PromptChipSection(
-                "sec_hair_style", "25", "Hair Style",
-                listOf(hairLengthGroup, hairCutGroup, hairTiedGroup, hairBraidGroup),
-                priorityOrder = 250
-            ),
-            PromptChipSection("sec_hair_colour", "26", "Hair Colour", listOf(hairColourGroup), priorityOrder = 260),
-            PromptChipSection(
-                "sec_dress", "27", "Dress",
+                "sec_dress", "1", "உடை",
                 listOf(
                     PromptChipCatalogStudio.dressTraditionalGroup,
                     PromptChipCatalogStudio.dressModernGroup
                 ),
-                priorityOrder = 270
+                priorityOrder = 270, categoryId = "cat_f", categoryOrder = 1
             ),
-            PromptChipSection("sec_accessories", "28", "Jewelry", listOf(PromptChipCatalogStudio.accessoriesGroup), priorityOrder = 280),
-            PromptChipSection("sec_makeup", "29", "Makeup", listOf(PromptChipCatalogStudio.makeupGroup), priorityOrder = 290),
-            PromptChipSection("sec_body_pose", "30", "Body Pose", listOf(PromptChipCatalogStudio.bodyPoseGroup), priorityOrder = 300),
-            PromptChipSection("sec_arm_pose", "31", "Arm Pose", listOf(PromptChipCatalogStudio.armPoseGroup), priorityOrder = 310),
-            PromptChipSection(
-                "sec_location", "32", "Location",
-                listOf(
-                    PromptChipCatalogStudio.locationOutdoorGroup,
-                    PromptChipCatalogStudio.locationIndoorGroup
-                ),
-                priorityOrder = 320
-            ),
-            PromptChipSection("sec_lighting_quality", "33", "Light Quality", listOf(PromptChipCatalogQuality.lightingQualityGroup), priorityOrder = 330),
-            PromptChipSection("sec_lighting", "34", "Lighting", listOf(PromptChipCatalogStudio.lightingGroup), priorityOrder = 340),
-            PromptChipSection("sec_cam_look", "35", "Film Look", listOf(PromptChipCatalogStudio.cameraLookGroup), priorityOrder = 350),
-            PromptChipSection("sec_image_finishing", "36", "Finishing", listOf(PromptChipCatalogQuality.imageFinishingGroup), priorityOrder = 360)
+            PromptChipSection("sec_accessories", "2", "நகை & அணிகலன்", listOf(PromptChipCatalogStudio.accessoriesGroup), priorityOrder = 280, categoryId = "cat_f", categoryOrder = 2),
+            PromptChipSection("sec_makeup", "3", "மேக்கப்", listOf(PromptChipCatalogStudio.makeupGroup), priorityOrder = 290, categoryId = "cat_f", categoryOrder = 3),
+            PromptChipSection("sec_body_pose", "4", "உடல் Pose", listOf(PromptChipCatalogStudio.bodyPoseGroup), priorityOrder = 300, categoryId = "cat_f", categoryOrder = 4),
+            PromptChipSection("sec_arm_pose", "5", "கை Pose", listOf(PromptChipCatalogStudio.armPoseGroup), priorityOrder = 310, categoryId = "cat_f", categoryOrder = 5)
         )
     }
 
