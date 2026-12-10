@@ -95,14 +95,89 @@ object PromptChipCatalogExtra {
         isPillMode = true,
         multiSelect = true,
         options = listOf(
+             // A. அளவு (6)
             PromptChipOption("psy_size_petite", "அளவு: மிகச் சிறிய / இறுக்கம்", "petite narrow tight vulva, compact delicate anatomy", info = "மிகச் சிறிய / இறுக்கமான அளவு"),
             PromptChipOption("psy_size_slim", "அளவு: மெல்லிய / நேர்த்தி", "slim neat compact vulva, minimal soft outer contour", info = "மெல்லிய / நேர்த்தியான சிறிய அளவு"),
             PromptChipOption("psy_size_avg", "அளவு: சாதாரண நடுத்தரம்", "average medium proportional vulva, balanced natural anatomy", info = "சாதாரண நடுத்தர அளவு"),
             PromptChipOption("psy_size_full", "அளவு: நிறைவான / சதைப்பற்று", "full plump soft vulva, rounded prominent mons pubis", info = "நிறைவான / சதைப்பற்றுள்ள அமைப்பு"),
             PromptChipOption("psy_size_thick", "அளவு: தடித்த / எடுப்பான", "thick plush protruding vulva, puffy rounded outer labia", info = "தடித்த / எடுப்பான வடிவம்"),
             PromptChipOption("psy_size_wide", "அளவு: மிக நிறைவான / அகன்ற", "very full wide fleshy vulva, pronounced thick soft contours", info = "மிக நிறைவான / அகன்ற அமைப்பு"),
+
+            // B. வடிவம் (12)
+            PromptChipOption("psy_shp_hidden_full", "வடிவம்: முழு மறைவு", "fully hidden vulva, closed outer lips, thin slit line", info = "சிறிய உதடுகள் முழுவதும் மறைந்தது"),
+            PromptChipOption("psy_shp_hidden_partial", "வடிவம்: பகுதி மறைவு", "partially hidden vulva, only upper edge showing", info = "மேல் ஓரம் மட்டும் தெரியும்"),
+            PromptChipOption("psy_shp_closed_tight", "வடிவம்: இறுக்கமாக மூடியது", "tightly closed sealed labia, narrow tight line", info = "உதடுகள் இறுக்கமாக ஒட்டியது"),
+            PromptChipOption("psy_shp_tulip_small", "வடிவம்: சிறு Tulip", "small tulip, gentle petal fold at the edges", info = "மெல்லிய இதழ் மடிப்பு"),
+            PromptChipOption("psy_shp_tulip_medium", "வடிவம்: நடுத்தர Tulip", "medium tulip, clearly spread petals", info = "இதழ்கள் தெளிவாக விரிந்தது"),
+            PromptChipOption("psy_shp_tulip_open", "வடிவம்: திறந்த Tulip", "large open tulip, fully spread wide", info = "முழுமையாக விரிந்த மலர் வடிவம்"),
+            PromptChipOption("psy_shp_puff_light", "வடிவம்: லேசான பருத்தம்", "slight puffiness, soft plush mound", info = "லேசான பஞ்சு போன்ற வீக்கம்"),
+            PromptChipOption("psy_shp_puff_medium", "வடிவம்: நடுத்தர பருத்தம்", "medium puffy, thick padded labia", info = "தடிமனான சதைப்பற்று"),
+            PromptChipOption("psy_shp_puff_extreme", "வடிவம்: அதிக பருத்தம்", "extreme puffy, heavy swollen cushion mound", info = "மிக அதிக வீக்கம்"),
+            PromptChipOption("psy_shp_horse_faint", "வடிவம்: மெல்லிய குதிரைலாட", "faint horseshoe, slight lower outward flare", info = "லேசான U வளைவு"),
+            PromptChipOption("psy_shp_horse_clear", "வடிவம்: தெளிவான குதிரைலாட", "clear horseshoe curve widening downward", info = "கீழ் நோக்கி அகலும் வளைவு"),
+            PromptChipOption("psy_shp_horse_broad", "வடிவம்: பரந்த குதிரைலாட", "deep broad horseshoe, wide lower sweep", info = "மிக அகன்ற ஆழ்ந்த வளைவு"),
+
+            // C. Innie / Outie (2)
             PromptChipOption("psy_shp_innie", "வடிவம்: மூடிய Innie", "neat tucked innie vulva, smooth closed slit, outer labia enclosing inner", info = "உள்ளடங்கிய நேர்த்தியான Innie வடிவம்"),
             PromptChipOption("psy_shp_outie", "வடிவம்: மடிப்பு Outie", "natural soft outie contour with delicate visible inner folds, realistic", info = "இயல்பான வெளிப்புற மடிப்பு வடிவம்"),
+
+            // D. வெளித்தள்ளல் (4)
+            PromptChipOption("psy_shp_prot_slight", "வெளித்தள்ளல்: லேசான", "slight protrusion, edge barely past the lips", info = "ஓரம் சற்று வெளியே"),
+            PromptChipOption("psy_shp_prot_clear", "வெளித்தள்ளல்: தெளிவு", "clear protrusion, visible inner rims outside", info = "தெளிவாக வெளியே நீட்டியது"),
+            PromptChipOption("psy_shp_prot_long", "வெளித்தள்ளல்: நீண்ட", "long protrusion, elongated hanging inner lips", info = "நீண்டு தொங்கும் உதடுகள்"),
+            PromptChipOption("psy_shp_prot_verylong", "வெளித்தள்ளல்: மிக நீண்ட", "very long protrusion, long drooping folds", info = "மிக நீண்ட தொங்கல்"),
+
+            // E. உதடு பருமன் 1–5
+            PromptChipOption("psy_thk_1", "பருமன்: 1/5 மிக மெல்லிய", "extremely thin paper-like labia edges, almost no flesh", info = "மிக மெல்லிய ஓரம்"),
+            PromptChipOption("psy_thk_2", "பருமன்: 2/5 மெல்லிய", "thin lips with a little flesh, slender narrow rims", info = "மெல்லிய சதை"),
+            PromptChipOption("psy_thk_3", "பருமன்: 3/5 நடுத்தர", "medium average thickness, moderate natural flesh", info = "சாதாரண பருமன்"),
+            PromptChipOption("psy_thk_4", "பருமன்: 4/5 பருத்த", "clearly plump thick lips with dense fleshy volume", info = "தெளிவான சதைப்பற்று"),
+            PromptChipOption("psy_thk_5", "பருமன்: 5/5 மிகப் பருத்த", "very thick heavy fleshy lips, dense padded tissue", info = "மிகப் பருத்த சதை"),
+
+            // F. இடைவெளி 1–5
+            PromptChipOption("psy_gap_1", "இடைவெளி: 1/5 இல்லை", "fully sealed, lips joined together, no visible gap", info = "இடைவெளி இல்லை"),
+            PromptChipOption("psy_gap_2", "இடைவெளி: 2/5 மிகச் சிறு", "very small gap, only a thin line of separation", info = "மெல்லிய கோடு"),
+            PromptChipOption("psy_gap_3", "இடைவெளி: 3/5 நடுத்தர", "medium gap, clearly visible split between the lips", info = "தெளிவான பிளவு"),
+            PromptChipOption("psy_gap_4", "இடைவெளி: 4/5 அகன்ற", "wide gap, lips parted broadly, inner vestibule showing", info = "பரந்து திறந்தது"),
+            PromptChipOption("psy_gap_5", "இடைவெளி: 5/5 முழு திறப்பு", "maximum opening, lips fully parted wide, inner vestibule exposed", info = "முழுமையாகத் திறந்தது"),
+
+            // G. முடி அடர்த்தி 1–5
+            PromptChipOption("psy_hd_1", "முடி அடர்த்தி: 1/5 மிகக் குறைவு", "very sparse pubic hair, few scattered fine hairs", info = "மிகக் குறைந்த முடி"),
+            PromptChipOption("psy_hd_2", "முடி அடர்த்தி: 2/5 குறைவு", "sparse thin light pubic hair coverage, skin visible", info = "குறைந்த முடி"),
+            PromptChipOption("psy_hd_3", "முடி அடர்த்தி: 3/5 நடுத்தர", "medium even pubic hair coverage, skin partly visible", info = "நடுத்தர முடி"),
+            PromptChipOption("psy_hd_4", "முடி அடர்த்தி: 4/5 அடர்த்தி", "dense thick pubic hair, very little skin visible", info = "அடர்ந்த முடி"),
+            PromptChipOption("psy_hd_5", "முடி அடர்த்தி: 5/5 மிக அடர்த்தி", "very dense heavy full pubic bush, skin barely visible", info = "மிக அடர்ந்த முடி"),
+
+            // H. முடி வடிவம் (14)
+            PromptChipOption("psy_hs_natural", "முடி: இயற்கை வளர்ப்பு", "natural unshaped pubic hair, ragged edges", info = "வெட்டப்படாத இயற்கை"),
+            PromptChipOption("psy_hs_triangle", "முடி: முக்கோணம்", "dense neat triangle pointing downward", info = "கீழ்நோக்கி முக்கோணம்"),
+            PromptChipOption("psy_hs_inv_triangle", "முடி: தலைகீழ் முக்கோணம்", "wide block at top narrowing down to a point", info = "தலைகீழ் முக்கோணம்"),
+            PromptChipOption("psy_hs_rect", "முடி: செவ்வகம்", "straight-edged rectangular block, clean square borders", info = "செவ்வக வடிவம்"),
+            PromptChipOption("psy_hs_strip", "முடி: செங்குத்து பட்டை", "one narrow vertical strip down the center, sides bare", info = "Landing strip"),
+            PromptChipOption("psy_hs_pencil", "முடி: மெல்லிய கோடு", "single very thin vertical pencil line", info = "மிக மெல்லிய கோடு"),
+            PromptChipOption("psy_hs_heart", "முடி: இதயம்", "hair trimmed into a clear heart outline", info = "இதய வடிவம்"),
+            PromptChipOption("psy_hs_diamond", "முடி: வைரம்", "hair shaped into a sharp diamond", info = "வைர வடிவம்"),
+            PromptChipOption("psy_hs_v", "முடி: V / அம்பு", "hair forming a downward V arrow shape", info = "V வடிவம்"),
+            PromptChipOption("psy_hs_side_strips", "முடி: இரு பக்கப் பட்டைகள்", "two parallel vertical side strips, center bare", info = "இரு பக்கப் பட்ட பட்டைகள்"),
+            PromptChipOption("psy_hs_patch", "முடி: சிறு மேல் திட்டு", "small compact patch only at the upper mons", info = "சிறு திட்டு மட்டும்"),
+            PromptChipOption("psy_hs_wild", "முடி: காட்டு வடிவம்", "asymmetric unshaped wild growth, uneven edges", info = "ஒழுங்கற்ற வடிவம்"),
+            PromptChipOption("psy_hs_brazilian", "முடி: Brazilian", "all removed except a small neat triangle at the top", info = "சிறு முக்கோணம் மட்டும்"),
+            PromptChipOption("psy_hs_hollywood", "முடி: Hollywood (முழு அகற்றம்)", "completely bare, fully shaved, zero hair", info = "முடி முழுவதும் அகற்றம்"),
+
+            // I. முடி நீளம் 1–5
+            PromptChipOption("psy_hl_1", "முடி நீளம்: 1/5 மழித்த தாடி", "fresh stubble 1-2 mm, sandpaper texture", info = "மிகக் குறுகிய ஸ்டப்பிள்"),
+            PromptChipOption("psy_hl_2", "முடி நீளம்: 2/5 குறுகிய", "short trimmed 3-5 mm, neat and even", info = "குறுகிய ட்ரிம்"),
+            PromptChipOption("psy_hl_3", "முடி நீளம்: 3/5 நடுத்தர", "medium about 1 cm, soft visible strands", info = "நடுத்தர நீளம்"),
+            PromptChipOption("psy_hl_4", "முடி நீளம்: 4/5 நீண்ட", "long 2-3 cm, strands clearly extending", info = "நீண்ட முடி"),
+            PromptChipOption("psy_hl_5", "முடி நீளம்: 5/5 மிக நீண்ட", "very long 4 cm plus, loose curly growth", info = "மிக நீண்ட சுருள்"),
+
+            // J. கிளிட்டோரிஸ் (4)
+            PromptChipOption("psy_clit_hidden", "கிளிட்டோரிஸ்: மறைந்த", "clitoris fully hidden under the hood, not visible", info = "முழுவதும் மறைந்தது"),
+            PromptChipOption("psy_clit_small", "கிளிட்டோரிஸ்: சிறிய தெரிவு", "small clitoris barely peeking from the hood", info = "சற்று தெரியும்"),
+            PromptChipOption("psy_clit_visible", "கிளிட்டோரிஸ்: தெளிவாகத் தெரியும்", "clearly visible clitoris with retracted hood", info = "தெளிவாகத் தெரியும்"),
+            PromptChipOption("psy_clit_prominent", "கிளிட்டோரிஸ்: பெரிதாக நீட்டியது", "prominent large protruding clitoris, hood pulled back", info = "பெரிதாக நீட்டியது"),
+
+            // K. விரைவு Trim
             PromptChipOption("psy_trm_bare", "Trim: சுத்தமான Smooth", "completely smooth hairless clean-shaven lower skin", info = "முடி இல்லாத சுத்தமான Smooth"),
             PromptChipOption("psy_trm_strip", "Trim: மெல்லிய நேர்கோடு", "neat light trim or thin vertical landing strip pubic hair", info = "மெல்லிய Trim / நேர்கோடு வடிவம்"),
             PromptChipOption("psy_trm_triangle", "Trim: இயல்பு முக்கோணம்", "neat medium natural triangle pubic hair", info = "இயல்பான முக்கோண வடிவம்"),
