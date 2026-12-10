@@ -91,9 +91,11 @@ object PromptChipCatalogExtra {
     val pussyGroup = PromptChipGroup(
         id = "pussy_style",
         title = "Pussy (அந்தரங்கம்)",
-        subtitle = "உண்மையான வடிவம் & அளவு (12 tags · Multi Select · Long-press = photo)",
-        isPillMode = true,
-        multiSelect = true,
+        subtitle = "உதடு வடிவம் & வெளித்தள்ளல் (16 photo cards · Single Select)",
+        thumbnailAspectRatio = 0.90f,
+        fitFullImage = true,
+        centerImage = true,
+        columns = 3
         options = listOf(
              // A. அளவு (6)
             PromptChipOption("psy_size_petite", "அளவு: மிகச் சிறிய / இறுக்கம்", "petite narrow tight vulva, compact delicate anatomy", info = "மிகச் சிறிய / இறுக்கமான அளவு"),
