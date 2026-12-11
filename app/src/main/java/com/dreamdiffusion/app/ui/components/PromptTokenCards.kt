@@ -176,6 +176,7 @@ fun ClipTokenMeterBar(
                     }
                 }
             }
+        }
     }
 }
 
@@ -751,7 +752,6 @@ fun EmbeddingsManagerCard(
                     }
                 }
             }
-        }
         }
     }
 }
