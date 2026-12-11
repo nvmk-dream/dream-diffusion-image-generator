@@ -59,7 +59,7 @@ object HandDetailer {
             pose = pose,
             elbowType = PoseLandmark.LEFT_ELBOW,
             wristType = PoseLandmark.LEFT_WRIST,
-            fingerTypes = intArrayOf(
+            fingerTypes = listOf(
                 PoseLandmark.LEFT_THUMB,
                 PoseLandmark.LEFT_INDEX,
                 PoseLandmark.LEFT_PINKY
@@ -72,7 +72,7 @@ object HandDetailer {
             pose = pose,
             elbowType = PoseLandmark.RIGHT_ELBOW,
             wristType = PoseLandmark.RIGHT_WRIST,
-            fingerTypes = intArrayOf(
+            fingerTypes = listOf(
                 PoseLandmark.RIGHT_THUMB,
                 PoseLandmark.RIGHT_INDEX,
                 PoseLandmark.RIGHT_PINKY
@@ -100,7 +100,7 @@ object HandDetailer {
         pose: Pose,
         elbowType: Int,
         wristType: Int,
-        fingerTypes: IntArray,
+        fingerTypes: List<Int>,
         imgW: Int,
         imgH: Int
     ): Rect? {
