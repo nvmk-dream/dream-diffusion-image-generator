@@ -2071,8 +2071,9 @@ private fun PillTagFlowGrid(
                     )
                 ) {
                     if (pillCustomThumb != null) {
+                        val context = LocalContext.current
                         val req = remember(pillCustomThumb, thumbVersion) {
-                            ImageRequest.Builder(LocalContext.current)
+                            ImageRequest.Builder(context)
                                 .data(File(pillCustomThumb))
                                 .memoryCacheKey("${pillCustomThumb}_$thumbVersion")
                                 .diskCacheKey("${pillCustomThumb}_$thumbVersion")
