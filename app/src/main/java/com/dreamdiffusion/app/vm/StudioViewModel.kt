@@ -809,7 +809,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 updateNegativePrompt(nextNeg)
             }
             val tokCount = if (LocalDreamEngine.isServerReady()) {
-                LocalDreamEngine.tokenize(nextNeg).count
+                LocalDreamEngine.tokenize(nextNeg)?.count ?: PromptChipCatalog.estimateClipTokens(nextNeg)
             } else {
                 PromptChipCatalog.estimateClipTokens(nextNeg)
             }
