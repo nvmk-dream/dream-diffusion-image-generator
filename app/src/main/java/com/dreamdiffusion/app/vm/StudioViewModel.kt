@@ -659,8 +659,161 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 } else {
                     _ui.update { it.copy(importedEmbeddings = refreshed) }
                 }
-                _toast.tryEmit("Auto-downloaded SD1.5 Token Savers (EasyNegative + badhandv4 ✓)")
+                _toast.tryEmit("Smart Boosters ready (Portrait + Negative Saver ✓)")
             }
+        }
+    }
+
+    fun togglePositivePortraitBooster(enable: Boolean) {
+        val stem = BuiltInEmbeddingCatalog.POSITIVE_BOOSTER_STEM
+        if (!enable) {
+            val next = PromptCompressor.stripTokens(_ui.value.prompt, setOf(stem))
+            applyPositiveAndSyncNegative(next)
+            _toast.tryEmit("Positive Portrait Booster OFF")
+            return
+        }
+        val preset = BuiltInEmbeddingCatalog.presets.first {
+            it.id == BuiltInEmbeddingCatalog.POSITIVE_BOOSTER_ID
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            val existing = EmbeddingManager.listImported(appCtx)
+            val alreadyInstalled = existing.any { it.fileName.equals(preset.fileName, ignoreCase = true) }
+            if (!alreadyInstalled) {
+                _ui.update {
+                    it.copy(
+                        downloadingEmbeddingIds = it.downloadingEmbeddingIds + preset.id,
+                        embeddingWarning = null
+                    )
+                }
+                when (val outcome = EmbeddingManager.downloadPreset(appCtx, preset)) {
+                    is ImportEmbeddingOutcome.InvalidFormat -> {
+                        _ui.update {
+                            it.copy(
+                                downloadingEmbeddingIds = it.downloadingEmbeddingIds - preset.id,
+                                embeddingWarning = outcome.warningMessage
+                            )
+                        }
+                        _toast.tryEmit(outcome.warningMessage.take(120))
+                        return@launch
+                    }
+                    is ImportEmbeddingOutcome.Success -> {
+                        settingsStore.markAutoEmbeddingSeeded()
+                        val refreshed = EmbeddingManager.listImported(appCtx)
+                        val canReloadNow = !_ui.value.isGenerating && !_ui.value.isLoadingModel && _ui.value.isActiveModelDownloaded
+                        if (canReloadNow && _ui.value.loadedModelId != null) {
+                            LocalDreamEngine.unload()
+                            _ui.update {
+                                it.copy(
+                                    downloadingEmbeddingIds = it.downloadingEmbeddingIds - preset.id,
+                                    importedEmbeddings = refreshed,
+                                    loadedModelId = null
+                                )
+                            }
+                            preloadModel(_ui.value.activeModel)
+                        } else {
+                            _ui.update {
+                                it.copy(
+                                    downloadingEmbeddingIds = it.downloadingEmbeddingIds - preset.id,
+                                    importedEmbeddings = refreshed
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            val currentTokens = PromptChipCatalog.splitTokens(_ui.value.prompt)
+            val nextPrompt = if (currentTokens.any { it.equals(stem, ignoreCase = true) }) {
+                _ui.value.prompt.trim()
+            } else if (currentTokens.isEmpty()) {
+                stem
+            } else {
+                (currentTokens + stem).joinToString(", ")
+            }
+            withContext(Dispatchers.Main) {
+                applyPositiveAndSyncNegative(nextPrompt)
+            }
+            _toast.tryEmit("Positive Portrait Booster ON ($stem · 16 tok ✓)")
+        }
+    }
+
+    fun toggleNegativeTokenSaver(enable: Boolean) {
+        val stems = setOf(
+            BuiltInEmbeddingCatalog.NEGATIVE_EASY_STEM,
+            BuiltInEmbeddingCatalog.NEGATIVE_HAND_STEM
+        )
+        if (!enable) {
+            val nextNeg = PromptCompressor.stripTokens(_ui.value.settings.negativePrompt, stems)
+            updateNegativePrompt(nextNeg)
+            _toast.tryEmit("Negative Token Saver OFF")
+            return
+        }
+        val targets = BuiltInEmbeddingCatalog.presets.filter {
+            it.id == BuiltInEmbeddingCatalog.NEGATIVE_EASY_ID ||
+                it.id == BuiltInEmbeddingCatalog.NEGATIVE_HAND_ID
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            val existingNames = EmbeddingManager.listImported(appCtx)
+                .map { it.fileName.lowercase() }
+                .toSet()
+            val missing = targets.filter { it.fileName.lowercase() !in existingNames }
+            if (missing.isNotEmpty()) {
+                val ids = missing.map { it.id }.toSet()
+                _ui.update {
+                    it.copy(
+                        downloadingEmbeddingIds = it.downloadingEmbeddingIds + ids,
+                        embeddingWarning = null
+                    )
+                }
+                var okAny = false
+                var firstErr: String? = null
+                for (preset in missing) {
+                    when (val outcome = EmbeddingManager.downloadPreset(appCtx, preset)) {
+                        is ImportEmbeddingOutcome.Success -> okAny = true
+                        is ImportEmbeddingOutcome.InvalidFormat -> if (firstErr == null) firstErr = outcome.warningMessage
+                    }
+                }
+                val refreshed = EmbeddingManager.listImported(appCtx)
+                val stillMissing = targets.any { t ->
+                    refreshed.none { it.fileName.equals(t.fileName, ignoreCase = true) }
+                }
+                val canReloadNow = !_ui.value.isGenerating && !_ui.value.isLoadingModel && _ui.value.isActiveModelDownloaded
+                if (okAny && canReloadNow && _ui.value.loadedModelId != null) {
+                    LocalDreamEngine.unload()
+                    _ui.update {
+                        it.copy(
+                            downloadingEmbeddingIds = it.downloadingEmbeddingIds - ids,
+                            importedEmbeddings = refreshed,
+                            embeddingWarning = firstErr,
+                            loadedModelId = null
+                        )
+                    }
+                    preloadModel(_ui.value.activeModel)
+                } else {
+                    _ui.update {
+                        it.copy(
+                            downloadingEmbeddingIds = it.downloadingEmbeddingIds - ids,
+                            importedEmbeddings = refreshed,
+                            embeddingWarning = firstErr
+                        )
+                    }
+                }
+                if (stillMissing) {
+                    _toast.tryEmit((firstErr ?: "Download failed — check internet").take(120))
+                    return@launch
+                }
+                settingsStore.markAutoEmbeddingSeeded()
+            }
+
+            val nextNeg = PromptCompressor.compressNegativeWithEmbeddings(_ui.value.settings.negativePrompt)
+            withContext(Dispatchers.Main) {
+                updateNegativePrompt(nextNeg)
+            }
+            val tokCount = if (LocalDreamEngine.isServerReady()) {
+                LocalDreamEngine.tokenize(nextNeg).count
+            } else {
+                PromptChipCatalog.estimateClipTokens(nextNeg)
+            }
+            _toast.tryEmit("Negative Token Saver ON ($tokCount / 77 tok ✓)")
         }
     }
 
@@ -771,7 +924,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     fun insertEmbeddingToken(stem: String, intoNegative: Boolean) {
         if (intoNegative) {
             val cur = _ui.value.settings.negativePrompt.trim()
-            val exists = cur.split(",").any { it.trim().equals(stem, ignoreCase = true) }
+            val exists = PromptChipCatalog.splitTokens(cur).any { it.equals(stem, ignoreCase = true) }
             if (exists) {
                 _toast.tryEmit("'$stem' ஏற்கனவே Negative-ல் உள்ளது")
                 return
@@ -781,7 +934,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             _toast.tryEmit("Added '$stem' to Negative prompt")
         } else {
             val cur = _ui.value.prompt.trim()
-            val exists = cur.split(",").any { it.trim().equals(stem, ignoreCase = true) }
+            val exists = PromptChipCatalog.splitTokens(cur).any { it.equals(stem, ignoreCase = true) }
             if (exists) {
                 _toast.tryEmit("'$stem' ஏற்கனவே Prompt-ல் உள்ளது")
                 return

@@ -22,18 +22,20 @@ import androidx.compose.material.icons.filled.Compress
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.SwapVert
-import androidx.compose.material.icons.filled.CloudDownload
-import androidx.compose.material.icons.filled.DownloadForOffline
+import androidx.compose.material.icons.filled.FaceRetouchingNatural
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.UploadFile
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -50,8 +52,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dreamdiffusion.app.data.BuiltInEmbeddingCatalog
-import com.dreamdiffusion.app.data.EmbeddingPreset
 import com.dreamdiffusion.app.data.ImportedEmbedding
+import com.dreamdiffusion.app.data.PromptChipCatalog
 import com.dreamdiffusion.app.data.SavedPromptCombo
 import com.dreamdiffusion.app.data.TokenizeResult
 import com.dreamdiffusion.app.ui.theme.DreamColors
@@ -410,16 +412,17 @@ fun SavedCombosCard(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun EmbeddingsManagerCard(
+    positivePrompt: String,
+    negativePrompt: String,
     embeddings: List<ImportedEmbedding>,
     isImporting: Boolean,
     downloadingIds: Set<String>,
     warningMessage: String?,
+    onTogglePositiveBooster: (Boolean) -> Unit,
+    onToggleNegativeSaver: (Boolean) -> Unit,
     onImportUri: (Uri) -> Unit,
-    onDownloadPreset: (EmbeddingPreset) -> Unit,
-    onAutoDownloadRecommended: () -> Unit,
     onInsertEmbedding: (stem: String, intoNegative: Boolean) -> Unit,
     onDeleteEmbedding: (fileName: String) -> Unit,
     onDismissWarning: () -> Unit
@@ -430,12 +433,33 @@ fun EmbeddingsManagerCard(
         if (uri != null) onImportUri(uri)
     }
 
-    val installedNames = embeddings.map { it.fileName.lowercase() }.toSet()
-    val missingPresets = BuiltInEmbeddingCatalog.presets.filter {
-        it.fileName.lowercase() !in installedNames
+    val isPositiveBoosterOn = remember(positivePrompt) {
+        PromptChipCatalog.splitTokens(positivePrompt).any {
+            it.equals(BuiltInEmbeddingCatalog.POSITIVE_BOOSTER_STEM, ignoreCase = true)
+        }
     }
-    val hasMissingRecommended = missingPresets.any { it.recommendedAuto }
-    val isBatchDownloading = downloadingIds.isNotEmpty()
+    val isNegativeSaverOn = remember(negativePrompt) {
+        val tokens = PromptChipCatalog.splitTokens(negativePrompt)
+        tokens.any { it.equals(BuiltInEmbeddingCatalog.NEGATIVE_EASY_STEM, ignoreCase = true) } &&
+            tokens.any { it.equals(BuiltInEmbeddingCatalog.NEGATIVE_HAND_STEM, ignoreCase = true) }
+    }
+
+    val posInstalled = embeddings.any {
+        it.stem.equals(BuiltInEmbeddingCatalog.POSITIVE_BOOSTER_STEM, ignoreCase = true)
+    }
+    val negInstalled = embeddings.any {
+        it.stem.equals(BuiltInEmbeddingCatalog.NEGATIVE_EASY_STEM, ignoreCase = true)
+    } && embeddings.any {
+        it.stem.equals(BuiltInEmbeddingCatalog.NEGATIVE_HAND_STEM, ignoreCase = true)
+    }
+
+    val isPosDownloading = BuiltInEmbeddingCatalog.POSITIVE_BOOSTER_ID in downloadingIds
+    val isNegDownloading = BuiltInEmbeddingCatalog.NEGATIVE_EASY_ID in downloadingIds ||
+        BuiltInEmbeddingCatalog.NEGATIVE_HAND_ID in downloadingIds
+
+    val customEmbeddings = remember(embeddings) {
+        embeddings.filter { it.fileName.lowercase() !in BuiltInEmbeddingCatalog.builtInFileNamesLower }
+    }
 
     GlassCard(
         modifier = Modifier.fillMaxWidth(),
@@ -460,83 +484,42 @@ fun EmbeddingsManagerCard(
                     )
                     Column {
                         Text(
-                            text = "Embeddings (.safetensors) · Token Saver",
+                            text = "Smart Token Saver · AI Boosters",
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             color = DreamColors.DeepInk
                         )
                         Text(
-                            text = "1-Touch Auto Download · SD1.5 (768-dim) மட்டும்",
+                            text = "1-Tap ON/OFF · Auto-downloads SD1.5 (.safetensors)",
                             fontSize = 11.sp,
                             color = DreamColors.MutedInk
                         )
                     }
                 }
 
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                Surface(
+                    onClick = { if (!isImporting) filePicker.launch(arrayOf("*/*")) },
+                    shape = RoundedCornerShape(10.dp),
+                    color = DreamColors.PeacockBlue,
+                    modifier = Modifier.testTag("import_embedding_button")
                 ) {
-                    if (hasMissingRecommended) {
-                        Surface(
-                            onClick = { if (!isBatchDownloading) onAutoDownloadRecommended() },
-                            shape = RoundedCornerShape(10.dp),
-                            color = DreamColors.SuccessTeal,
-                            modifier = Modifier.testTag("auto_download_embeddings_button")
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                if (isBatchDownloading) {
-                                    CircularProgressIndicator(
-                                        strokeWidth = 2.dp,
-                                        color = Color.White,
-                                        modifier = Modifier.size(13.dp)
-                                    )
-                                } else {
-                                    Icon(
-                                        imageVector = Icons.Filled.DownloadForOffline,
-                                        contentDescription = "Auto download token savers",
-                                        tint = Color.White,
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                }
-                                Text(
-                                    text = if (isBatchDownloading) "Getting…" else "Auto Get",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White
-                                )
-                            }
-                        }
-                    }
-
-                    Surface(
-                        onClick = { if (!isImporting) filePicker.launch(arrayOf("*/*")) },
-                        shape = RoundedCornerShape(10.dp),
-                        color = DreamColors.PeacockBlue,
-                        modifier = Modifier.testTag("import_embedding_button")
+                    Row(
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.UploadFile,
-                                contentDescription = "Import .safetensors embedding",
-                                tint = Color.White,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Text(
-                                text = if (isImporting) "Checking…" else "+ Import",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White
-                            )
-                        }
+                        Icon(
+                            imageVector = Icons.Filled.UploadFile,
+                            contentDescription = "Import .safetensors embedding",
+                            tint = Color.White,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = if (isImporting) "Checking…" else "+ Import",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
                     }
                 }
             }
@@ -583,15 +566,199 @@ fun EmbeddingsManagerCard(
                 }
             }
 
-            if (embeddings.isEmpty()) {
-                Text(
-                    text = "Downloads-லிருந்து SD1.5 (768-dim) .safetensors file-ஐ '+ Import' மூலம் சேர்த்தால், நிறைய tokens மிச்சமாகும். (.pt அல்லது SDXL files-ஐ app தானாகத் தடுத்து warning காட்டும்.)",
-                    fontSize = 11.5.sp,
-                    color = DreamColors.MutedInk
-                )
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    embeddings.forEach { emb ->
+            // Switch 1: Positive Portrait Booster (fcDetailPortrait · 16 tok)
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = if (isPositiveBoosterOn) DreamColors.RoyalIndigo.copy(alpha = 0.10f) else DreamColors.GlassSurfaceStrong,
+                border = BorderStroke(
+                    1.dp,
+                    if (isPositiveBoosterOn) DreamColors.RoyalIndigo.copy(alpha = 0.48f) else DreamColors.RoyalIndigo.copy(alpha = 0.22f)
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("card_positive_booster")
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.FaceRetouchingNatural,
+                            contentDescription = null,
+                            tint = DreamColors.RoyalIndigo,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = "Positive Portrait Booster",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = DreamColors.DeepInk,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = if (posInstalled) DreamColors.SuccessTeal.copy(alpha = 0.14f) else DreamColors.RoyalIndigo.copy(alpha = 0.12f)
+                                ) {
+                                    Text(
+                                        text = when {
+                                            isPosDownloading -> "Saving…"
+                                            posInstalled -> "Ready ✓"
+                                            else -> "Auto-Get"
+                                        },
+                                        fontSize = 9.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (posInstalled) DreamColors.SuccessTeal else DreamColors.RoyalIndigo,
+                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                    )
+                                }
+                            }
+                            Text(
+                                text = "fcDetailPortrait · 16 tok — முகம், தோல் & கண் detail கூட்டும்",
+                                fontSize = 11.sp,
+                                color = DreamColors.MutedInk,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+
+                    if (isPosDownloading) {
+                        CircularProgressIndicator(
+                            strokeWidth = 2.5.dp,
+                            color = DreamColors.RoyalIndigo,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    } else {
+                        Switch(
+                            checked = isPositiveBoosterOn,
+                            onCheckedChange = onTogglePositiveBooster,
+                            colors = SwitchDefaults.colors(
+                                checkedTrackColor = DreamColors.RoyalIndigo,
+                                checkedThumbColor = Color.White
+                            ),
+                            modifier = Modifier.testTag("switch_positive_booster")
+                        )
+                    }
+                }
+            }
+
+            // Switch 2: Negative Token Saver (EasyNegative + badhandv4 · 14 tok)
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = if (isNegativeSaverOn) DreamColors.SuccessTeal.copy(alpha = 0.10f) else DreamColors.GlassSurfaceStrong,
+                border = BorderStroke(
+                    1.dp,
+                    if (isNegativeSaverOn) DreamColors.SuccessTeal.copy(alpha = 0.48f) else DreamColors.PeacockBlue.copy(alpha = 0.24f)
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("card_negative_saver")
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Shield,
+                            contentDescription = null,
+                            tint = DreamColors.SuccessTeal,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = "Negative Token Saver",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = DreamColors.DeepInk,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = if (negInstalled) DreamColors.SuccessTeal.copy(alpha = 0.14f) else DreamColors.PeacockBlue.copy(alpha = 0.12f)
+                                ) {
+                                    Text(
+                                        text = when {
+                                            isNegDownloading -> "Saving…"
+                                            negInstalled -> "Ready ✓"
+                                            else -> "Auto-Get"
+                                        },
+                                        fontSize = 9.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (negInstalled) DreamColors.SuccessTeal else DreamColors.PeacockBlue,
+                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                    )
+                                }
+                            }
+                            Text(
+                                text = "EasyNegative + badhandv4 · 14 tok — நீளமான negative-ஐ ≤55/77 ஆக சுருக்கும்",
+                                fontSize = 11.sp,
+                                color = DreamColors.MutedInk,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+
+                    if (isNegDownloading) {
+                        CircularProgressIndicator(
+                            strokeWidth = 2.5.dp,
+                            color = DreamColors.SuccessTeal,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    } else {
+                        Switch(
+                            checked = isNegativeSaverOn,
+                            onCheckedChange = onToggleNegativeSaver,
+                            colors = SwitchDefaults.colors(
+                                checkedTrackColor = DreamColors.SuccessTeal,
+                                checkedThumbColor = Color.White
+                            ),
+                            modifier = Modifier.testTag("switch_negative_saver")
+                        )
+                    }
+                }
+            }
+
+            if (customEmbeddings.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = "Custom Imported (.safetensors)",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = DreamColors.PeacockBlue
+                    )
+                    customEmbeddings.forEach { emb ->
                         Surface(
                             shape = RoundedCornerShape(12.dp),
                             color = DreamColors.GlassSurfaceStrong,
@@ -660,90 +827,6 @@ fun EmbeddingsManagerCard(
                                             contentDescription = "Delete embedding",
                                             tint = DreamColors.DangerRed,
                                             modifier = Modifier.size(16.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            if (missingPresets.isNotEmpty()) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = "One-Touch Download (SD1.5 Verified)",
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = DreamColors.RoyalIndigo
-                    )
-                    missingPresets.forEach { preset ->
-                        val isDl = preset.id in downloadingIds
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = DreamColors.GlassSurface,
-                            border = BorderStroke(1.dp, DreamColors.RoyalIndigo.copy(alpha = 0.22f)),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .padding(end = 8.dp)
-                                ) {
-                                    Text(
-                                        text = "${preset.displayTitle} · ${preset.vectorTokens} tok · ${preset.sizeLabel}",
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = DreamColors.DeepInk,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = preset.description,
-                                        fontSize = 10.5.sp,
-                                        color = DreamColors.MutedInk,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-
-                                Surface(
-                                    onClick = { if (!isDl) onDownloadPreset(preset) },
-                                    shape = RoundedCornerShape(9.dp),
-                                    color = DreamColors.RoyalIndigo,
-                                    modifier = Modifier.testTag("download_preset_${preset.id}")
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        if (isDl) {
-                                            CircularProgressIndicator(
-                                                strokeWidth = 2.dp,
-                                                color = Color.White,
-                                                modifier = Modifier.size(12.dp)
-                                            )
-                                        } else {
-                                            Icon(
-                                                imageVector = Icons.Filled.CloudDownload,
-                                                contentDescription = "Download ${preset.displayTitle}",
-                                                tint = Color.White,
-                                                modifier = Modifier.size(13.dp)
-                                            )
-                                        }
-                                        Text(
-                                            text = if (isDl) "Saving…" else "Get",
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color.White
                                         )
                                     }
                                 }

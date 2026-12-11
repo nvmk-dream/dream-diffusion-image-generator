@@ -148,10 +148,10 @@ class SettingsStore(context: Context) {
             .apply()
     }
 
-    fun isAutoEmbeddingSeeded(): Boolean = prefs.getBoolean("auto_emb_seeded_v1", false)
+    fun isAutoEmbeddingSeeded(): Boolean = prefs.getBoolean("auto_emb_seeded_v2", false)
 
     fun markAutoEmbeddingSeeded() {
-        prefs.edit().putBoolean("auto_emb_seeded_v1", true).apply()
+        prefs.edit().putBoolean("auto_emb_seeded_v2", true).apply()
     }
 
     private fun appendMissingFaceGuards(base: String): String {

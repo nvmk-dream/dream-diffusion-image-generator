@@ -242,6 +242,42 @@ object PromptCompressor {
         if (sb.isNotEmpty()) out.add(sb.toString())
         return out
     }
+
+    private val negativeSaverCoveredTags = setOf(
+        "cyberrealistic_negative_new",
+        "easynegative",
+        "badhandv4",
+        "painting", "oil painting", "digital art", "illustration", "3d render", "cgi",
+        "semi-realistic", "anime", "cartoon", "sketch", "drawing", "airbrushed",
+        "plastic skin", "overly smooth skin", "wax figure", "doll", "over-processed",
+        "hdr look", "deformed", "bad anatomy", "bad hands", "extra fingers",
+        "bad hand structure", "blurry", "watermark", "text", "low quality",
+        "worst quality", "normal quality"
+    )
+
+    fun stripTokens(prompt: String, stemsToRemove: Set<String>): String {
+        val removeLower = stemsToRemove.map { it.lowercase() }.toSet()
+        return splitTopLevelCommas(prompt)
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && it.lowercase() !in removeLower }
+            .joinToString(", ")
+    }
+
+    fun compressNegativeWithEmbeddings(prompt: String): String {
+        val kept = mutableListOf<String>()
+        val seen = HashSet<String>()
+        for (rawSeg in splitTopLevelCommas(prompt)) {
+            val seg = rawSeg.trim()
+            if (seg.isEmpty()) continue
+            val lower = seg.lowercase()
+            if (lower in negativeSaverCoveredTags) continue
+            if (seen.add(lower)) {
+                kept.add(seg)
+            }
+        }
+        val prefix = listOf("EasyNegative", "badhandv4")
+        return (prefix + kept).joinToString(", ")
+    }
 }
 
 object EmbeddingManager {
@@ -673,11 +709,30 @@ data class EmbeddingPreset(
 )
 
 object BuiltInEmbeddingCatalog {
+    const val POSITIVE_BOOSTER_ID = "fc_detail_portrait"
+    const val POSITIVE_BOOSTER_STEM = "fcDetailPortrait"
+    const val NEGATIVE_EASY_ID = "easynegative"
+    const val NEGATIVE_EASY_STEM = "EasyNegative"
+    const val NEGATIVE_HAND_ID = "badhandv4"
+    const val NEGATIVE_HAND_STEM = "badhandv4"
+
     val presets = listOf(
         EmbeddingPreset(
-            id = "easynegative",
+            id = POSITIVE_BOOSTER_ID,
+            fileName = "fcDetailPortrait.safetensors",
+            stem = POSITIVE_BOOSTER_STEM,
+            displayTitle = "Positive Portrait Booster",
+            description = "முகம், தோல் & கண் detail கூட்டும் (16 tokens)",
+            sizeLabel = "48 KB",
+            vectorTokens = 16,
+            defaultNegative = false,
+            recommendedAuto = true,
+            downloadUrl = "https://huggingface.co/Namaku/sd15_embeddings_in_safetensors/resolve/main/fcDetailPortrait.safetensors"
+        ),
+        EmbeddingPreset(
+            id = NEGATIVE_EASY_ID,
             fileName = "EasyNegative.safetensors",
-            stem = "EasyNegative",
+            stem = NEGATIVE_EASY_STEM,
             displayTitle = "EasyNegative",
             description = "~35 negative words-க்கு பதில் ஒரே word (8 tokens)",
             sizeLabel = "24 KB",
@@ -687,9 +742,9 @@ object BuiltInEmbeddingCatalog {
             downloadUrl = "https://huggingface.co/embed/EasyNegative/resolve/main/EasyNegative.safetensors"
         ),
         EmbeddingPreset(
-            id = "badhandv4",
+            id = NEGATIVE_HAND_ID,
             fileName = "badhandv4.safetensors",
-            stem = "badhandv4",
+            stem = NEGATIVE_HAND_STEM,
             displayTitle = "badhandv4",
             description = "கூடுதல் விரல்கள் / கை பிழைகளைத் தடுக்க (6 tokens)",
             sizeLabel = "18 KB",
@@ -697,18 +752,8 @@ object BuiltInEmbeddingCatalog {
             defaultNegative = true,
             recommendedAuto = true,
             downloadUrl = "https://huggingface.co/Eugeoter/badhandv4/resolve/main/badhandv4.safetensors"
-        ),
-        EmbeddingPreset(
-            id = "cyberrealistic_neg",
-            fileName = "CyberRealistic_Negative_New.safetensors",
-            stem = "CyberRealistic_Negative_New",
-            displayTitle = "CyberRealistic Neg",
-            description = "Photorealistic negative pack (69 tok · தனியாக போடவும்)",
-            sizeLabel = "207 KB",
-            vectorTokens = 69,
-            defaultNegative = true,
-            recommendedAuto = false,
-            downloadUrl = "https://huggingface.co/cyberdelia/CyberRealistic_Negative/resolve/main/CyberRealistic_Negative_New.safetensors"
         )
     )
+
+    val builtInFileNamesLower: Set<String> = presets.map { it.fileName.lowercase() }.toSet()
 }

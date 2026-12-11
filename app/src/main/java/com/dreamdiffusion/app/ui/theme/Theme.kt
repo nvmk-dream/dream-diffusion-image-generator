@@ -83,14 +83,12 @@ private val DreamTypography = Typography(
     bodyMedium = TextStyle(
         fontWeight = FontWeight.Normal,
         fontSize = 13.5.sp,
-        lineHeight = 19.sp,
-        color = DreamColors.SlateInk
+        lineHeight = 19.sp
     ),
     labelMedium = TextStyle(
         fontWeight = FontWeight.Medium,
         fontSize = 12.sp,
-        lineHeight = 16.sp,
-        color = DreamColors.SlateInk
+        lineHeight = 16.sp
     )
 )
 

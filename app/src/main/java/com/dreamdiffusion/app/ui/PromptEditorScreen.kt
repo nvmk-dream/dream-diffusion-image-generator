@@ -28,7 +28,6 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.runtime.LaunchedEffect
-import com.dreamdiffusion.app.data.EmbeddingPreset
 import com.dreamdiffusion.app.data.SavedPromptCombo
 import com.dreamdiffusion.app.ui.components.ClipTokenMeterBar
 import com.dreamdiffusion.app.ui.components.EmbeddingsManagerCard
@@ -81,9 +80,9 @@ fun PromptEditorScreen(
     onSaveCombo: (name: String, includeNegative: Boolean) -> Unit,
     onApplyCombo: (combo: SavedPromptCombo, append: Boolean) -> Unit,
     onDeleteCombo: (id: String) -> Unit,
+    onTogglePositiveBooster: (Boolean) -> Unit,
+    onToggleNegativeSaver: (Boolean) -> Unit,
     onImportEmbedding: (Uri) -> Unit,
-    onDownloadEmbeddingPreset: (EmbeddingPreset) -> Unit,
-    onAutoDownloadEmbeddings: () -> Unit,
     onInsertEmbedding: (stem: String, intoNegative: Boolean) -> Unit,
     onDeleteEmbedding: (fileName: String) -> Unit,
     onDismissEmbeddingWarning: () -> Unit,
@@ -523,13 +522,15 @@ fun PromptEditorScreen(
 
         // Offline Textual Inversion Embeddings (.safetensors · 768-dim SD1.5)
         EmbeddingsManagerCard(
+            positivePrompt = ui.prompt,
+            negativePrompt = ui.settings.negativePrompt,
             embeddings = ui.importedEmbeddings,
             isImporting = ui.isImportingEmbedding,
             downloadingIds = ui.downloadingEmbeddingIds,
             warningMessage = ui.embeddingWarning,
+            onTogglePositiveBooster = onTogglePositiveBooster,
+            onToggleNegativeSaver = onToggleNegativeSaver,
             onImportUri = onImportEmbedding,
-            onDownloadPreset = onDownloadEmbeddingPreset,
-            onAutoDownloadRecommended = onAutoDownloadEmbeddings,
             onInsertEmbedding = onInsertEmbedding,
             onDeleteEmbedding = onDeleteEmbedding,
             onDismissWarning = onDismissEmbeddingWarning
