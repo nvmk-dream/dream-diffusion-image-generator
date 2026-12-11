@@ -783,6 +783,8 @@ fun PromptVisualPickerCard(
                             options = visibleOptions,
                             selectedIds = selectedIds,
                             removeMode = removeMode,
+                            customThumbs = customThumbs,
+                            thumbVersion = thumbVersion,
                             onSelect = { opt ->
                                 if (removeMode) handleRemoveOrHide(opt)
                                 else onPromptChange(
@@ -794,6 +796,14 @@ fun PromptVisualPickerCard(
                                             orderedSections = orderedSections,
                                             extraByGroup = groupAddedOptions
                                         )
+                                )
+                            },
+                            onLongPress = { opt ->
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                longPressedInfo = Triple(
+                                    opt,
+                                    activeGroup.id,
+                                    isCustomSection || opt.id in userAddedIdsInActive
                                 )
                             },
                             onShowInfo = { opt -> infoDialogOption = opt }
@@ -826,6 +836,8 @@ fun PromptVisualPickerCard(
                                 options = extraTextItems,
                                 selectedIds = selectedIds,
                                 removeMode = removeMode,
+                                customThumbs = customThumbs,
+                                thumbVersion = thumbVersion,
                                 onSelect = { opt ->
                                     if (removeMode) handleRemoveOrHide(opt)
                                     else onPromptChange(
@@ -837,6 +849,14 @@ fun PromptVisualPickerCard(
                                             orderedSections = orderedSections,
                                             extraByGroup = groupAddedOptions
                                         )
+                                    )
+                                },
+                                onLongPress = { opt ->
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    longPressedInfo = Triple(
+                                        opt,
+                                        activeGroup.id,
+                                        isCustomSection || opt.id in userAddedIdsInActive
                                     )
                                 },
                                 onShowInfo = { opt -> infoDialogOption = opt }
@@ -2000,13 +2020,16 @@ private fun GroupTagActionRow(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
 private fun PillTagFlowGrid(
     options: List<PromptChipOption>,
     selectedIds: Set<String>,
     removeMode: Boolean,
+    customThumbs: Map<String, String> = emptyMap(),
+    thumbVersion: Int = 0,
     onSelect: (PromptChipOption) -> Unit,
+    onLongPress: (PromptChipOption) -> Unit = {},
     onShowInfo: (PromptChipOption) -> Unit
 ) {
     FlowRow(
@@ -2038,18 +2061,42 @@ private fun PillTagFlowGrid(
                 border = BorderStroke(if (isSelected || removeMode) 1.5.dp else 1.dp, borderColor),
                 modifier = Modifier.testTag("chip_option_${option.id}")
             ) {
+                val safeKey = CustomChipStore.safeKey(option.id)
+                val pillCustomThumb = customThumbs[safeKey]
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.clickable { onSelect(option) }
+                    modifier = Modifier.combinedClickable(
+                        onClick = { onSelect(option) },
+                        onLongClick = { onLongPress(option) }
+                    )
                 ) {
-                    option.drawableRes?.let { iconRes ->
-                        Image(
-                            painter = painterResource(id = iconRes),
+                    if (pillCustomThumb != null) {
+                        val req = remember(pillCustomThumb, thumbVersion) {
+                            ImageRequest.Builder(LocalContext.current)
+                                .data(File(pillCustomThumb))
+                                .memoryCacheKey("${pillCustomThumb}_$thumbVersion")
+                                .diskCacheKey("${pillCustomThumb}_$thumbVersion")
+                                .build()
+                        }
+                        AsyncImage(
+                            model = req,
                             contentDescription = null,
+                            contentScale = ContentScale.Crop,
                             modifier = Modifier
                                 .padding(start = 7.dp)
-                                .size(17.dp)
+                                .size(22.dp)
+                                .clip(RoundedCornerShape(6.dp))
                         )
+                    } else {
+                        option.drawableRes?.let { iconRes ->
+                            Image(
+                                painter = painterResource(id = iconRes),
+                                contentDescription = null,
+                                modifier = Modifier
+                                    .padding(start = 7.dp)
+                                    .size(17.dp)
+                            )
+                        }
                     }
                     Text(
                         text = option.label.replace("\n", " "),
@@ -2251,8 +2298,8 @@ private fun ThumbnailOptionCard(
                     AsyncImage(
                         model = req,
                         contentDescription = option.label.replace("\n", " "),
-                        contentScale = contentScale,
-                        alignment = alignment,
+                        contentScale = ContentScale.Crop,
+                        alignment = Alignment.Center,
                         modifier = Modifier.fillMaxSize()
                     )
                 } else if (option.drawableRes != null) {
