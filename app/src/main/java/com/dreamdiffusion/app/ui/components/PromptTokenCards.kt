@@ -176,91 +176,6 @@ fun ClipTokenMeterBar(
                     }
                 }
             }
-
-            if (missingPresets.isNotEmpty()) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = "One-Touch Download (SD1.5 Verified)",
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = DreamColors.RoyalIndigo
-                    )
-                    missingPresets.forEach { preset ->
-                        val isDl = preset.id in downloadingIds
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = DreamColors.GlassSurface,
-                            border = BorderStroke(1.dp, DreamColors.RoyalIndigo.copy(alpha = 0.22f)),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .padding(end = 8.dp)
-                                ) {
-                                    Text(
-                                        text = "${preset.displayTitle} · ${preset.vectorTokens} tok · ${preset.sizeLabel}",
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = DreamColors.DeepInk,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = preset.description,
-                                        fontSize = 10.5.sp,
-                                        color = DreamColors.MutedInk,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-
-                                Surface(
-                                    onClick = { if (!isDl) onDownloadPreset(preset) },
-                                    shape = RoundedCornerShape(9.dp),
-                                    color = DreamColors.RoyalIndigo,
-                                    modifier = Modifier.testTag("download_preset_${preset.id}")
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        if (isDl) {
-                                            CircularProgressIndicator(
-                                                strokeWidth = 2.dp,
-                                                color = Color.White,
-                                                modifier = Modifier.size(12.dp)
-                                            )
-                                        } else {
-                                            Icon(
-                                                imageVector = Icons.Filled.CloudDownload,
-                                                contentDescription = "Download ${preset.displayTitle}",
-                                                tint = Color.White,
-                                                modifier = Modifier.size(13.dp)
-                                            )
-                                        }
-                                        Text(
-                                            text = if (isDl) "Saving…" else "Get",
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color.White
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
     }
 }
 
@@ -752,6 +667,91 @@ fun EmbeddingsManagerCard(
                     }
                 }
             }
+
+            if (missingPresets.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = "One-Touch Download (SD1.5 Verified)",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = DreamColors.RoyalIndigo
+                    )
+                    missingPresets.forEach { preset ->
+                        val isDl = preset.id in downloadingIds
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = DreamColors.GlassSurface,
+                            border = BorderStroke(1.dp, DreamColors.RoyalIndigo.copy(alpha = 0.22f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(end = 8.dp)
+                                ) {
+                                    Text(
+                                        text = "${preset.displayTitle} · ${preset.vectorTokens} tok · ${preset.sizeLabel}",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = DreamColors.DeepInk,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = preset.description,
+                                        fontSize = 10.5.sp,
+                                        color = DreamColors.MutedInk,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+
+                                Surface(
+                                    onClick = { if (!isDl) onDownloadPreset(preset) },
+                                    shape = RoundedCornerShape(9.dp),
+                                    color = DreamColors.RoyalIndigo,
+                                    modifier = Modifier.testTag("download_preset_${preset.id}")
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        if (isDl) {
+                                            CircularProgressIndicator(
+                                                strokeWidth = 2.dp,
+                                                color = Color.White,
+                                                modifier = Modifier.size(12.dp)
+                                            )
+                                        } else {
+                                            Icon(
+                                                imageVector = Icons.Filled.CloudDownload,
+                                                contentDescription = "Download ${preset.displayTitle}",
+                                                tint = Color.White,
+                                                modifier = Modifier.size(13.dp)
+                                            )
+                                        }
+                                        Text(
+                                            text = if (isDl) "Saving…" else "Get",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color.White
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
         }
     }
 }
