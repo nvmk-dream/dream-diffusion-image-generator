@@ -21,6 +21,7 @@ data class StudioSettings(
     val autoEnhancePrompt: Boolean = false,
     val useOpenCl: Boolean = false,
     val autoFaceDetailer: Boolean = false,
+    val autoHandDetailer: Boolean = false,
     val faceDetailerSteps: Int = 12,
     val faceDetailerStrength: Float = 0.38f
 ) {
@@ -123,6 +124,7 @@ class SettingsStore(context: Context) {
             autoEnhancePrompt = prefs.getBoolean("auto_enhance_prompt", false),
             useOpenCl = prefs.getBoolean("use_opencl", false),
             autoFaceDetailer = prefs.getBoolean("auto_face_detailer", false),
+            autoHandDetailer = prefs.getBoolean("auto_hand_detailer", false),
             faceDetailerSteps = prefs.getInt("face_detailer_steps", 12).coerceIn(6, 28),
             faceDetailerStrength = prefs.getFloat("face_detailer_strength", 0.38f).coerceIn(0.25f, 0.55f)
         )
@@ -143,6 +145,7 @@ class SettingsStore(context: Context) {
             .putBoolean("auto_enhance_prompt", s.autoEnhancePrompt)
             .putBoolean("use_opencl", s.useOpenCl)
             .putBoolean("auto_face_detailer", s.autoFaceDetailer)
+            .putBoolean("auto_hand_detailer", s.autoHandDetailer)
             .putInt("face_detailer_steps", s.faceDetailerSteps.coerceIn(6, 28))
             .putFloat("face_detailer_strength", s.faceDetailerStrength)
             .apply()
@@ -175,7 +178,10 @@ class SettingsStore(context: Context) {
         val resolutionPresets = listOf(
             ResolutionPreset("512×512 (Fast NPU)", 512, 512),
             ResolutionPreset("384×512 (CPU)", 384, 512),
-            ResolutionPreset("512×640 (CPU)", 512, 640)
+            ResolutionPreset("512×640 (CPU)", 512, 640),
+            ResolutionPreset("512×768 (CPU Portrait)", 512, 768),
+            ResolutionPreset("768×512 (CPU Wide)", 768, 512),
+            ResolutionPreset("768×768 (CPU HD)", 768, 768)
         )
 
         val stepPresets = listOf(10, 16, 22, 28)

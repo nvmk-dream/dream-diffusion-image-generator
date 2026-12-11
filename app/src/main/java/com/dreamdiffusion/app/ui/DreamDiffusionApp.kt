@@ -336,6 +336,9 @@ fun DreamDiffusionApp(viewModel: StudioViewModel) {
                             onToggleAutoFace = { enabled ->
                                 viewModel.updateSettings { it.copy(autoFaceDetailer = enabled) }
                             },
+                            onToggleAutoHands = { enabled ->
+                                viewModel.updateSettings { it.copy(autoHandDetailer = enabled) }
+                            },
                             onFixFace = { item ->
                                 viewModel.fixFaceOnGalleryItem(
                                     item = item,

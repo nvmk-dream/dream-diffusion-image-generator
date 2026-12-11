@@ -32,6 +32,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.FaceRetouchingNatural
+import androidx.compose.material.icons.filled.PanTool
 import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
@@ -105,6 +106,7 @@ fun GenerateScreen(
     onUseInImg2Img: (GalleryItem) -> Unit,
     onDelete: (String) -> Unit,
     onToggleAutoFace: (Boolean) -> Unit,
+    onToggleAutoHands: (Boolean) -> Unit,
     onFixFace: (GalleryItem) -> Unit,
     onToast: (String) -> Unit
 ) {
@@ -589,6 +591,45 @@ fun GenerateScreen(
                         )
                     }
                 }
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (ui.settings.autoHandDetailer) {
+                        DreamColors.RoyalIndigo.copy(alpha = 0.14f)
+                    } else {
+                        Color(0xCCFFFFFF)
+                    },
+                    border = BorderStroke(
+                        0.9.dp,
+                        if (ui.settings.autoHandDetailer) DreamColors.RoyalIndigo else Color(0x99CBE4EE)
+                    )
+                ) {
+                    Row(
+                        modifier = Modifier.padding(start = 8.dp, end = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.PanTool,
+                            contentDescription = "HD Hands Switch",
+                            tint = if (ui.settings.autoHandDetailer) DreamColors.RoyalIndigo else DreamColors.MutedInk,
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Text(
+                            text = "HD Hands ${ui.settings.faceDetailerSteps}s",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (ui.settings.autoHandDetailer) DreamColors.RoyalIndigo else DreamColors.SlateInk
+                        )
+                        Switch(
+                            checked = ui.settings.autoHandDetailer,
+                            onCheckedChange = onToggleAutoHands,
+                            colors = SwitchDefaults.colors(checkedTrackColor = DreamColors.RoyalIndigo),
+                            modifier = Modifier
+                                .scale(0.66f)
+                                .testTag("toggle_hd_hands_switch")
+                        )
+                    }
+                }
                 MiniInfoPill("${ui.settings.width}×${ui.settings.height}")
                 MiniInfoPill("${ui.settings.steps} steps")
                 MiniInfoPill("CFG ${String.format("%.1f", ui.settings.cfgScale)}")
@@ -745,7 +786,7 @@ fun GenerateScreen(
                     )
                     ActionChipButton(
                         icon = Icons.Filled.FaceRetouchingNatural,
-                        label = "Fix Face",
+                        label = "HD Fix",
                         tint = DreamColors.SuccessTeal,
                         onClick = { if (!ui.isGenerating) onFixFace(latest) },
                         modifier = Modifier

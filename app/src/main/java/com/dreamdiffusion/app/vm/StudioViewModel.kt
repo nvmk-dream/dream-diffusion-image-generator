@@ -31,6 +31,7 @@ import com.dreamdiffusion.app.data.SavedPromptCombo
 import com.dreamdiffusion.app.data.TamilPromptTranslator
 import com.dreamdiffusion.app.data.TokenizeResult
 import com.dreamdiffusion.app.engine.FaceDetailer
+import com.dreamdiffusion.app.engine.HandDetailer
 import com.dreamdiffusion.app.engine.LocalDreamEngine
 import com.dreamdiffusion.app.engine.SdProgressListener
 import kotlinx.coroutines.Dispatchers
@@ -1260,11 +1261,63 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                         _toast.tryEmit("HD Face stopped — saved Pass 1")
                     }
                 }
+                var handFixedCount = 0
+                if (cur.settings.autoHandDetailer && ModelCatalog.hasImg2ImgSupport(appCtx, spec) && LocalDreamEngine.getLastError() != "CANCELLED") {
+                    _ui.update {
+                        it.copy(
+                            statusLabel = "Detecting hands…",
+                            stepCompleted = 0,
+                            stepTotal = cur.settings.faceDetailerSteps
+                        )
+                    }
+                    val handListener = object : SdProgressListener {
+                        override fun onProgress(stage: String, detail: String, completed: Long, total: Long) {
+                            val label = when (stage) {
+                                "decoding" -> "Blending HD Hands…"
+                                "sampling" -> if (total > 0) "HD Hands · Step $completed / $total" else "Refining hands…"
+                                "encoding" -> "Preparing HD Hands…"
+                                else -> "Refining hands…"
+                            }
+                            _ui.update {
+                                it.copy(
+                                    statusLabel = label,
+                                    stepCompleted = completed.toInt().coerceAtLeast(0),
+                                    stepTotal = total.toInt().coerceAtLeast(0)
+                                )
+                            }
+                        }
+                    }
+                    val prevBitmap = finalBitmap
+                    val handRes = HandDetailer.refineHands(
+                        context = appCtx,
+                        source = prevBitmap,
+                        spec = spec,
+                        settings = cur.settings,
+                        userPrompt = finalPrompt,
+                        userNegative = effectiveNegative,
+                        baseSeed = actualSeed,
+                        isManual = false,
+                        listener = handListener
+                    )
+                    if (handRes.handsRefined > 0 && handRes.bitmap !== prevBitmap) {
+                        prevBitmap.recycle()
+                        finalBitmap = handRes.bitmap
+                        handFixedCount = handRes.handsRefined
+                    } else if (handRes.skippedReason == "CANCELLED" || LocalDreamEngine.getLastError() == "CANCELLED") {
+                        _toast.tryEmit("HD Hands stopped — saved previous pass")
+                    }
+                }
                 val totalSec = ((System.currentTimeMillis() - startMs) / 1000L).toInt().coerceAtLeast(1)
+                val suffixTag = when {
+                    faceFixedCount > 0 && handFixedCount > 0 -> " · HD Face+Hands"
+                    faceFixedCount > 0 -> " · HD Face"
+                    handFixedCount > 0 -> " · HD Hands"
+                    else -> ""
+                }
                 val saved = galleryRepo.saveGenerated(
                     bitmap = finalBitmap,
                     prompt = finalPrompt,
-                    modelName = if (faceFixedCount > 0) "${spec.name} · HD Face" else spec.name,
+                    modelName = "${spec.name}$suffixTag",
                     steps = cur.settings.steps,
                     cfgScale = cur.settings.cfgScale,
                     seed = actualSeed,
@@ -1280,7 +1333,13 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                         engineLogPreview = LocalDreamEngine.getRecentLogs(appCtx)
                     )
                 }
-                _toast.tryEmit(if (faceFixedCount > 0) "Done + HD Face in ${saved.formattedElapsed()}!" else "Done in ${saved.formattedElapsed()}!")
+                val doneMsg = when {
+                    faceFixedCount > 0 && handFixedCount > 0 -> "Done + HD Face & Hands in ${saved.formattedElapsed()}!"
+                    faceFixedCount > 0 -> "Done + HD Face in ${saved.formattedElapsed()}!"
+                    handFixedCount > 0 -> "Done + HD Hands in ${saved.formattedElapsed()}!"
+                    else -> "Done in ${saved.formattedElapsed()}!"
+                }
+                _toast.tryEmit(doneMsg)
             } catch (t: Throwable) {
                 val msg = t.message ?: "Generation error"
                 _ui.update {
@@ -1354,6 +1413,11 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             try {
                 srcBmp = BitmapFactory.decodeFile(file.absolutePath)
                     ?: throw IllegalStateException("Could not decode image")
+                var workingBmp: Bitmap = srcBmp
+                var facesFixed = 0
+                var handsFixed = 0
+                var lastReason: String? = null
+
                 val faceListener = object : SdProgressListener {
                     override fun onProgress(stage: String, detail: String, completed: Long, total: Long) {
                         val label = when (stage) {
@@ -1373,9 +1437,9 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     }
                 }
                 val basePrompt = item.prompt.ifBlank { cur.prompt }
-                val res = FaceDetailer.refineFaces(
+                val faceRes = FaceDetailer.refineFaces(
                     context = appCtx,
-                    source = srcBmp,
+                    source = workingBmp,
                     spec = spec,
                     settings = cur.settings,
                     userPrompt = basePrompt,
@@ -1384,20 +1448,72 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     isManual = true,
                     listener = faceListener
                 )
-                if (res.facesRefined > 0) {
+                if (faceRes.facesRefined > 0 && faceRes.bitmap !== workingBmp) {
+                    workingBmp = faceRes.bitmap
+                    facesFixed = faceRes.facesRefined
+                } else {
+                    lastReason = faceRes.skippedReason
+                }
+
+                if (LocalDreamEngine.getLastError() != "CANCELLED" && lastReason != "CANCELLED") {
+                    _ui.update { it.copy(statusLabel = "Detecting hands…", stepCompleted = 0) }
+                    val handListener = object : SdProgressListener {
+                        override fun onProgress(stage: String, detail: String, completed: Long, total: Long) {
+                            val label = when (stage) {
+                                "loading" -> detail.ifBlank { "Starting engine…" }
+                                "encoding" -> "Encoding cropped hand…"
+                                "decoding" -> "Blending HD Hands…"
+                                "sampling" -> if (total > 0) "Fix Hands · Step $completed / $total" else "Refining hands…"
+                                else -> "Refining hands…"
+                            }
+                            _ui.update {
+                                it.copy(
+                                    statusLabel = label,
+                                    stepCompleted = completed.toInt().coerceAtLeast(0),
+                                    stepTotal = total.toInt().coerceAtLeast(0)
+                                )
+                            }
+                        }
+                    }
+                    val handRes = HandDetailer.refineHands(
+                        context = appCtx,
+                        source = workingBmp,
+                        spec = spec,
+                        settings = cur.settings,
+                        userPrompt = basePrompt,
+                        userNegative = cur.settings.negativePrompt,
+                        baseSeed = item.seed,
+                        isManual = true,
+                        listener = handListener
+                    )
+                    if (handRes.handsRefined > 0 && handRes.bitmap !== workingBmp) {
+                        if (workingBmp !== srcBmp) workingBmp.recycle()
+                        workingBmp = handRes.bitmap
+                        handsFixed = handRes.handsRefined
+                    } else if (facesFixed == 0) {
+                        lastReason = handRes.skippedReason
+                    }
+                }
+
+                if (facesFixed > 0 || handsFixed > 0) {
                     _ui.update { it.copy(loadedModelId = spec.id) }
                     val totalSec = ((System.currentTimeMillis() - startMs) / 1000L).toInt().coerceAtLeast(1)
+                    val tag = when {
+                        facesFixed > 0 && handsFixed > 0 -> "Face+Hand Fix"
+                        facesFixed > 0 -> "Face Fix"
+                        else -> "Hand Fix"
+                    }
                     val saved = galleryRepo.saveGenerated(
-                        bitmap = res.bitmap,
+                        bitmap = workingBmp,
                         prompt = item.prompt,
-                        modelName = "${spec.name} · Face Fix",
+                        modelName = "${spec.name} · $tag",
                         steps = cur.settings.steps,
                         cfgScale = cur.settings.cfgScale,
                         seed = item.seed,
                         elapsedSeconds = totalSec,
                         isImg2Img = true
                     )
-                    if (res.bitmap !== srcBmp) res.bitmap.recycle()
+                    if (workingBmp !== srcBmp) workingBmp.recycle()
                     val updatedGallery = galleryRepo.loadAll()
                     _ui.update {
                         it.copy(
@@ -1406,13 +1522,18 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                             engineLogPreview = LocalDreamEngine.getRecentLogs(appCtx)
                         )
                     }
-                    _toast.tryEmit("Face fixed in ${saved.formattedElapsed()}!")
+                    val msg = when {
+                        facesFixed > 0 && handsFixed > 0 -> "Face & hands fixed in ${saved.formattedElapsed()}!"
+                        facesFixed > 0 -> "Face fixed in ${saved.formattedElapsed()}!"
+                        else -> "Hands fixed in ${saved.formattedElapsed()}!"
+                    }
+                    _toast.tryEmit(msg)
                 } else {
-                    val reason = res.skippedReason ?: LocalDreamEngine.getLastError()
+                    val reason = lastReason ?: LocalDreamEngine.getLastError()
                     if (reason == "CANCELLED") {
-                        _toast.tryEmit("Fix Face stopped")
+                        _toast.tryEmit("HD Fix stopped")
                     } else {
-                        _toast.tryEmit(reason.ifBlank { "No face detected in this photo" })
+                        _toast.tryEmit("No face or hands detected in this photo")
                     }
                 }
             } catch (t: Throwable) {

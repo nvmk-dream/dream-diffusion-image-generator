@@ -23,6 +23,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.FaceRetouchingNatural
+import androidx.compose.material.icons.filled.PanTool
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CloudQueue
 import androidx.compose.material.icons.filled.ContentCopy
@@ -316,7 +317,7 @@ fun SettingsScreen(
             }
             if (ui.activeModel.isNpu) {
                 Text(
-                    text = "NPU packages run natively at 512×512 (unless a resolution .patch is present).",
+                    text = "NPU runs natively at 512×512 (for higher 512×768 / 768×768 use CPU model, or turn ON HD Face & HD Hands for NPU!).",
                     fontSize = 11.5.sp,
                     color = DreamColors.MutedInk
                 )
@@ -525,6 +526,47 @@ fun SettingsScreen(
                     modifier = Modifier.testTag("settings_auto_hd_face_switch")
                 )
             }
+            Spacer(Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.PanTool,
+                        contentDescription = null,
+                        tint = DreamColors.RoyalIndigo,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Column {
+                        Text(
+                            text = "HD Hands (2-Pass Switch)",
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 14.5.sp,
+                            color = DreamColors.DeepInk
+                        )
+                        Text(
+                            text = "கை விரல்கள் பிழைகளை ${s.faceDetailerSteps}-step 512×512 crop-ல் சரிசெய்யும்",
+                            fontSize = 11.5.sp,
+                            color = if (s.autoHandDetailer) DreamColors.RoyalIndigo else DreamColors.MutedInk,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                }
+                Switch(
+                    checked = s.autoHandDetailer,
+                    onCheckedChange = { enabled ->
+                        onUpdateSettings { it.copy(autoHandDetailer = enabled) }
+                    },
+                    colors = SwitchDefaults.colors(checkedTrackColor = DreamColors.RoyalIndigo),
+                    modifier = Modifier.testTag("settings_auto_hd_hands_switch")
+                )
+            }
             Spacer(Modifier.height(10.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -532,7 +574,7 @@ fun SettingsScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "HD Face Steps",
+                    text = "HD Face & Hands Steps",
                     fontWeight = FontWeight.Medium,
                     fontSize = 13.sp,
                     color = DreamColors.DeepInk

@@ -619,7 +619,7 @@ fun FullscreenImageDialog(
                     ) {
                         Icon(Icons.Filled.FaceRetouchingNatural, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Fix Face (HD Face Pass)", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Fix Face & Hands (HD Pass)", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
 
