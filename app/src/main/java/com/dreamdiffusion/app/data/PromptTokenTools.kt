@@ -11,6 +11,8 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.InputStream
 import java.nio.ByteBuffer
+import java.net.HttpURLConnection
+import java.net.URL
 import java.nio.ByteOrder
 
 data class TokenizeResult(
@@ -482,6 +484,96 @@ object EmbeddingManager {
         return cleaned.ifBlank { "ti_embedding_${System.currentTimeMillis() % 10000}" }
     }
 
+    suspend fun downloadPreset(
+        context: Context,
+        preset: EmbeddingPreset
+    ): ImportEmbeddingOutcome {
+        val dir = embeddingsDir(context)
+        val tempFile = File(dir, ".tmp_dl_${System.currentTimeMillis()}_${preset.fileName}")
+        return try {
+            var currentUrl = preset.downloadUrl
+            var conn: HttpURLConnection? = null
+            var redirects = 0
+            while (redirects < 6) {
+                val urlObj = URL(currentUrl)
+                val c = (urlObj.openConnection() as HttpURLConnection).apply {
+                    instanceFollowRedirects = false
+                    connectTimeout = 15_000
+                    readTimeout = 25_000
+                    setRequestProperty("User-Agent", "DreamDiffusion/2.0 (Android)")
+                }
+                val code = c.responseCode
+                if (code in 300..399) {
+                    val loc = c.getHeaderField("Location")
+                    c.disconnect()
+                    if (loc.isNullOrBlank()) {
+                        return ImportEmbeddingOutcome.InvalidFormat("Download redirect காலியாக உள்ளது.")
+                    }
+                    currentUrl = URL(urlObj, loc).toString()
+                    redirects++
+                    continue
+                }
+                conn = c
+                break
+            }
+
+            val activeConn = conn
+                ?: return ImportEmbeddingOutcome.InvalidFormat("பல redirects காரணமாக download தோல்வியடைந்தது.")
+
+            try {
+                if (activeConn.responseCode !in 200..299) {
+                    return ImportEmbeddingOutcome.InvalidFormat(
+                        "Server error HTTP ${activeConn.responseCode} — Internet இணைப்பைச் சரிபார்க்கவும்."
+                    )
+                }
+                activeConn.inputStream.use { input ->
+                    FileOutputStream(tempFile).use { out ->
+                        val buf = ByteArray(32 * 1024)
+                        var total = 0L
+                        while (true) {
+                            val read = input.read(buf)
+                            if (read <= 0) break
+                            total += read
+                            if (total > 64L * 1024L * 1024L) {
+                                tempFile.delete()
+                                return ImportEmbeddingOutcome.InvalidFormat("File அளவு >64 MB — download நிறுத்தப்பட்டது.")
+                            }
+                            out.write(buf, 0, read)
+                        }
+                    }
+                }
+            } finally {
+                activeConn.disconnect()
+            }
+
+            val inspection = inspectSafeTensorsFile(tempFile)
+            if (!inspection.isValid) {
+                tempFile.delete()
+                return ImportEmbeddingOutcome.InvalidFormat(inspection.errorMessage)
+            }
+
+            val destFile = File(dir, preset.fileName)
+            if (destFile.exists()) destFile.delete()
+            if (!tempFile.renameTo(destFile)) {
+                tempFile.copyTo(destFile, overwrite = true)
+                tempFile.delete()
+            }
+
+            ImportEmbeddingOutcome.Success(
+                ImportedEmbedding(
+                    fileName = preset.fileName,
+                    stem = preset.stem,
+                    sizeBytes = destFile.length(),
+                    vectorTokens = inspection.vectorTokens,
+                    tensorDims = inspection.tensorDims
+                )
+            )
+        } catch (t: Throwable) {
+            tempFile.delete()
+            ImportEmbeddingOutcome.InvalidFormat("Download பிழை: ${t.message ?: "Check internet"}")
+        }
+    }
+
     private fun readExact(input: InputStream, dest: ByteArray): Boolean {
         var offset = 0
         while (offset < dest.size) {
@@ -565,4 +657,58 @@ object SavedComboStore {
         persist(context, updated)
         return updated
     }
+}
+
+data class EmbeddingPreset(
+    val id: String,
+    val fileName: String,
+    val stem: String,
+    val displayTitle: String,
+    val description: String,
+    val sizeLabel: String,
+    val vectorTokens: Int,
+    val defaultNegative: Boolean,
+    val recommendedAuto: Boolean,
+    val downloadUrl: String
+)
+
+object BuiltInEmbeddingCatalog {
+    val presets = listOf(
+        EmbeddingPreset(
+            id = "easynegative",
+            fileName = "EasyNegative.safetensors",
+            stem = "EasyNegative",
+            displayTitle = "EasyNegative",
+            description = "~35 negative words-க்கு பதில் ஒரே word (8 tokens)",
+            sizeLabel = "24 KB",
+            vectorTokens = 8,
+            defaultNegative = true,
+            recommendedAuto = true,
+            downloadUrl = "https://huggingface.co/embed/EasyNegative/resolve/main/EasyNegative.safetensors"
+        ),
+        EmbeddingPreset(
+            id = "badhandv4",
+            fileName = "badhandv4.safetensors",
+            stem = "badhandv4",
+            displayTitle = "badhandv4",
+            description = "கூடுதல் விரல்கள் / கை பிழைகளைத் தடுக்க (6 tokens)",
+            sizeLabel = "18 KB",
+            vectorTokens = 6,
+            defaultNegative = true,
+            recommendedAuto = true,
+            downloadUrl = "https://huggingface.co/Eugeoter/badhandv4/resolve/main/badhandv4.safetensors"
+        ),
+        EmbeddingPreset(
+            id = "cyberrealistic_neg",
+            fileName = "CyberRealistic_Negative_New.safetensors",
+            stem = "CyberRealistic_Negative_New",
+            displayTitle = "CyberRealistic Neg",
+            description = "Photorealistic negative pack (69 tok · தனியாக போடவும்)",
+            sizeLabel = "207 KB",
+            vectorTokens = 69,
+            defaultNegative = true,
+            recommendedAuto = false,
+            downloadUrl = "https://huggingface.co/cyberdelia/CyberRealistic_Negative/resolve/main/CyberRealistic_Negative_New.safetensors"
+        )
+    )
 }

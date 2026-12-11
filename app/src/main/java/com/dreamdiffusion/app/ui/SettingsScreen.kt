@@ -503,15 +503,15 @@ fun SettingsScreen(
                     Spacer(Modifier.width(10.dp))
                     Column {
                         Text(
-                            text = "Auto HD Face (2-Pass Detailer)",
+                            text = "HD Face (2-Pass Switch)",
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 14.5.sp,
                             color = DreamColors.DeepInk
                         )
                         Text(
-                            text = "Detects small faces & runs crisp 512×512 eye/face pass (~12–18s)",
+                            text = "Default OFF · Flip Switch ON for ${s.faceDetailerSteps}-step eye/face pass",
                             fontSize = 11.5.sp,
-                            color = DreamColors.SuccessTeal,
+                            color = if (s.autoFaceDetailer) DreamColors.SuccessTeal else DreamColors.MutedInk,
                             fontWeight = FontWeight.Medium
                         )
                     }
@@ -524,6 +524,50 @@ fun SettingsScreen(
                     colors = SwitchDefaults.colors(checkedTrackColor = DreamColors.SuccessTeal),
                     modifier = Modifier.testTag("settings_auto_hd_face_switch")
                 )
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "HD Face Steps",
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 13.sp,
+                    color = DreamColors.DeepInk
+                )
+                Text(
+                    text = "${s.faceDetailerSteps} steps",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp,
+                    color = DreamColors.RoyalIndigo
+                )
+            }
+            Spacer(Modifier.height(4.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                com.dreamdiffusion.app.data.SettingsStore.faceStepPresets.forEach { st ->
+                    FilterChip(
+                        selected = s.faceDetailerSteps == st,
+                        onClick = { onUpdateSettings { it.copy(faceDetailerSteps = st) } },
+                        label = {
+                            Text(
+                                text = "$st",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = DreamColors.SuccessTeal.copy(alpha = 0.18f),
+                            selectedLabelColor = DreamColors.SuccessTeal
+                        )
+                    )
+                }
             }
             Spacer(Modifier.height(8.dp))
             Row(

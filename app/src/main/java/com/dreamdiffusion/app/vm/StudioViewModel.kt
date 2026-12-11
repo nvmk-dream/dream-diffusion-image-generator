@@ -20,7 +20,9 @@ import com.dreamdiffusion.app.data.PromptEnhancer
 import com.dreamdiffusion.app.data.SdModelSpec
 import com.dreamdiffusion.app.data.SettingsStore
 import com.dreamdiffusion.app.data.StudioSettings
+import com.dreamdiffusion.app.data.BuiltInEmbeddingCatalog
 import com.dreamdiffusion.app.data.EmbeddingManager
+import com.dreamdiffusion.app.data.EmbeddingPreset
 import com.dreamdiffusion.app.data.ImportEmbeddingOutcome
 import com.dreamdiffusion.app.data.ImportedEmbedding
 import com.dreamdiffusion.app.data.PromptCompressor
@@ -87,7 +89,9 @@ data class StudioUiState(
     val posTokenInfo: TokenizeResult? = null,
     val negTokenInfo: TokenizeResult? = null,
     val isImportingEmbedding: Boolean = false,
-    val embeddingWarning: String? = null
+    val downloadingEmbeddingIds: Set<String> = emptySet(),
+    val embeddingWarning: String? = null,
+    val autoSyncedNegCount: Int = 0
 ) {
     val activeModel: SdModelSpec
         get() = models.firstOrNull { it.id == settings.selectedModelId } ?: models.first()
@@ -113,6 +117,12 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     private var activeGenJob: Job? = null
     private var timerJob: Job? = null
     private var tokenizeJob: Job? = null
+    private var lastAutoNegativeTags: Set<String> = emptySet()
+
+    companion object {
+        const val IMG2IMG_IDENTITY_PROMPT =
+            "Create a hyper-realistic 4K portrait of the same person from the uploaded reference image (maintain exact facial features, skin tone, and identity)."
+    }
 
     init {
         val loadedSettings = settingsStore.load()
@@ -136,6 +146,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             val taReady = TamilPromptTranslator.isModelDownloaded()
             _ui.update { it.copy(isTamilPackReady = taReady) }
         }
+        seedRecommendedEmbeddingsIfFirstRun()
 
         viewModelScope.launch {
             ModelDownloader.state.collect { ds ->
@@ -351,17 +362,58 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun updatePrompt(value: String) {
-        _ui.update {
-            it.copy(
-                prompt = value,
-                lastTranslatedPrompt = if (value.isBlank()) null else it.lastTranslatedPrompt
+    private fun applyPositiveAndSyncNegative(
+        newPrompt: String,
+        clearTranslated: Boolean = false,
+        translatedOverride: String? = null,
+        tamilReadyOverride: Boolean? = null
+    ) {
+        val curSettings = _ui.value.settings
+        val plan = PromptChipCatalog.computeAutoNegativeSync(newPrompt)
+        val (syncedNeg, nextAutoTags) = PromptChipCatalog.applyAutoNegativeSync(
+            currentNegative = curSettings.negativePrompt,
+            previousAutoTags = lastAutoNegativeTags,
+            plan = plan
+        )
+        lastAutoNegativeTags = nextAutoTags
+        val nextSettings = if (syncedNeg != curSettings.negativePrompt) {
+            curSettings.copy(negativePrompt = syncedNeg).also { settingsStore.save(it) }
+        } else {
+            curSettings
+        }
+        _ui.update { cur ->
+            cur.copy(
+                prompt = newPrompt,
+                settings = nextSettings,
+                autoSyncedNegCount = nextAutoTags.size,
+                lastTranslatedPrompt = when {
+                    translatedOverride != null -> translatedOverride
+                    clearTranslated || newPrompt.isBlank() -> null
+                    else -> cur.lastTranslatedPrompt
+                },
+                isTamilPackReady = tamilReadyOverride ?: cur.isTamilPackReady
             )
         }
+        refreshTokenCounts()
+    }
+
+    fun updatePrompt(value: String) {
+        applyPositiveAndSyncNegative(value)
+    }
+
+    fun updateNegativePrompt(value: String) {
+        if (value.isBlank()) {
+            lastAutoNegativeTags = emptySet()
+        }
+        updateSettings { it.copy(negativePrompt = value) }
+        if (value.isBlank()) {
+            _ui.update { it.copy(autoSyncedNegCount = 0) }
+        }
+        refreshTokenCounts()
     }
 
     fun applyRandomPrompt() {
-        _ui.update { it.copy(prompt = PromptEnhancer.randomPrompt(), lastTranslatedPrompt = null) }
+        applyPositiveAndSyncNegative(PromptEnhancer.randomPrompt(), clearTranslated = true)
     }
 
     fun translatePromptNow() {
@@ -381,13 +433,11 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 val en = TamilPromptTranslator.translateToEnglish(current) { st ->
                     _toast.tryEmit(st)
                 }
-                _ui.update {
-                    it.copy(
-                        prompt = en,
-                        lastTranslatedPrompt = en,
-                        isTamilPackReady = true
-                    )
-                }
+                applyPositiveAndSyncNegative(
+                    newPrompt = en,
+                    translatedOverride = en,
+                    tamilReadyOverride = true
+                )
                 _toast.tryEmit("Translated to English!")
             } catch (t: Throwable) {
                 _toast.tryEmit("Connect internet once to download offline Tamil pack (~30 MB)")
@@ -434,13 +484,11 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     val en = TamilPromptTranslator.translateToEnglish(current) { st ->
                         _toast.tryEmit(st)
                     }
-                    _ui.update {
-                        it.copy(
-                            prompt = PromptEnhancer.enhance(en),
-                            lastTranslatedPrompt = en,
-                            isTamilPackReady = true
-                        )
-                    }
+                    applyPositiveAndSyncNegative(
+                        newPrompt = PromptEnhancer.enhance(en),
+                        translatedOverride = en,
+                        tamilReadyOverride = true
+                    )
                     _toast.tryEmit("Translated & enhanced offline!")
                 } catch (_: Throwable) {
                     _toast.tryEmit("Connect internet once to download offline Tamil pack (~30 MB)")
@@ -450,7 +498,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             }
             return
         }
-        _ui.update { it.copy(prompt = PromptEnhancer.enhance(current)) }
+        applyPositiveAndSyncNegative(PromptEnhancer.enhance(current))
         _toast.tryEmit("Prompt enhanced offline!")
     }
 
@@ -478,8 +526,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         val stems = _ui.value.importedEmbeddings.map { it.stem }.toSet()
         val res = PromptCompressor.compressPrompt(current, isNegative = false, protectedEmbeddings = stems)
         if (res.compressed != current) {
-            _ui.update { it.copy(prompt = res.compressed) }
-            refreshTokenCounts()
+            applyPositiveAndSyncNegative(res.compressed)
             val diff = res.savedTokens
             _toast.tryEmit(
                 if (diff > 0) "Positive சுருக்கப்பட்டது: ~${res.beforeTokens} → ~${res.afterTokens} (-$diff tokens)"
@@ -556,6 +603,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun deleteEmbedding(fileName: String) {
+        settingsStore.markAutoEmbeddingSeeded()
         viewModelScope.launch(Dispatchers.IO) {
             EmbeddingManager.deleteEmbedding(appCtx, fileName)
             val refreshed = EmbeddingManager.listImported(appCtx)
@@ -578,6 +626,146 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     fun dismissEmbeddingWarning() {
         _ui.update { it.copy(embeddingWarning = null) }
+    }
+
+    private fun seedRecommendedEmbeddingsIfFirstRun() {
+        if (settingsStore.isAutoEmbeddingSeeded()) return
+        viewModelScope.launch(Dispatchers.IO) {
+            val existingNames = EmbeddingManager.listImported(appCtx)
+                .map { it.fileName.lowercase() }
+                .toSet()
+            val missing = BuiltInEmbeddingCatalog.presets.filter {
+                it.recommendedAuto && it.fileName.lowercase() !in existingNames
+            }
+            if (missing.isEmpty()) {
+                settingsStore.markAutoEmbeddingSeeded()
+                return@launch
+            }
+            var downloadedAny = false
+            for (preset in missing) {
+                val outcome = EmbeddingManager.downloadPreset(appCtx, preset)
+                if (outcome is ImportEmbeddingOutcome.Success) {
+                    downloadedAny = true
+                }
+            }
+            if (downloadedAny) {
+                settingsStore.markAutoEmbeddingSeeded()
+                val refreshed = EmbeddingManager.listImported(appCtx)
+                val canReloadNow = !_ui.value.isGenerating && !_ui.value.isLoadingModel && _ui.value.isActiveModelDownloaded
+                if (canReloadNow && _ui.value.loadedModelId != null) {
+                    LocalDreamEngine.unload()
+                    _ui.update { it.copy(importedEmbeddings = refreshed, loadedModelId = null) }
+                    preloadModel(_ui.value.activeModel)
+                } else {
+                    _ui.update { it.copy(importedEmbeddings = refreshed) }
+                }
+                _toast.tryEmit("Auto-downloaded SD1.5 Token Savers (EasyNegative + badhandv4 ✓)")
+            }
+        }
+    }
+
+    fun downloadEmbeddingPreset(preset: EmbeddingPreset) {
+        if (preset.id in _ui.value.downloadingEmbeddingIds) return
+        viewModelScope.launch(Dispatchers.IO) {
+            _ui.update {
+                it.copy(
+                    downloadingEmbeddingIds = it.downloadingEmbeddingIds + preset.id,
+                    embeddingWarning = null
+                )
+            }
+            when (val outcome = EmbeddingManager.downloadPreset(appCtx, preset)) {
+                is ImportEmbeddingOutcome.InvalidFormat -> {
+                    _ui.update {
+                        it.copy(
+                            downloadingEmbeddingIds = it.downloadingEmbeddingIds - preset.id,
+                            embeddingWarning = outcome.warningMessage
+                        )
+                    }
+                    _toast.tryEmit(outcome.warningMessage.take(120))
+                }
+                is ImportEmbeddingOutcome.Success -> {
+                    settingsStore.markAutoEmbeddingSeeded()
+                    val refreshed = EmbeddingManager.listImported(appCtx)
+                    val emb = outcome.embedding
+                    val canReloadNow = !_ui.value.isGenerating && !_ui.value.isLoadingModel && _ui.value.isActiveModelDownloaded
+                    if (canReloadNow && _ui.value.loadedModelId != null) {
+                        LocalDreamEngine.unload()
+                        _ui.update {
+                            it.copy(
+                                downloadingEmbeddingIds = it.downloadingEmbeddingIds - preset.id,
+                                importedEmbeddings = refreshed,
+                                loadedModelId = null
+                            )
+                        }
+                        preloadModel(_ui.value.activeModel)
+                    } else {
+                        _ui.update {
+                            it.copy(
+                                downloadingEmbeddingIds = it.downloadingEmbeddingIds - preset.id,
+                                importedEmbeddings = refreshed
+                            )
+                        }
+                    }
+                    _toast.tryEmit("Downloaded '${emb.stem}' (${emb.tensorDims} · ${emb.vectorTokens} tok ✓)")
+                }
+            }
+        }
+    }
+
+    fun autoDownloadRecommendedEmbeddings() {
+        val existingNames = _ui.value.importedEmbeddings.map { it.fileName.lowercase() }.toSet()
+        val targets = BuiltInEmbeddingCatalog.presets.filter {
+            it.recommendedAuto && it.fileName.lowercase() !in existingNames
+        }
+        if (targets.isEmpty()) {
+            _toast.tryEmit("Recommended Token Savers (EasyNegative + badhandv4) ஏற்கனவே உள்ளன ✓")
+            return
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            val ids = targets.map { it.id }.toSet()
+            _ui.update {
+                it.copy(
+                    downloadingEmbeddingIds = it.downloadingEmbeddingIds + ids,
+                    embeddingWarning = null
+                )
+            }
+            var okCount = 0
+            var firstErr: String? = null
+            for (preset in targets) {
+                when (val outcome = EmbeddingManager.downloadPreset(appCtx, preset)) {
+                    is ImportEmbeddingOutcome.Success -> okCount++
+                    is ImportEmbeddingOutcome.InvalidFormat -> if (firstErr == null) firstErr = outcome.warningMessage
+                }
+            }
+            settingsStore.markAutoEmbeddingSeeded()
+            val refreshed = EmbeddingManager.listImported(appCtx)
+            val canReloadNow = !_ui.value.isGenerating && !_ui.value.isLoadingModel && _ui.value.isActiveModelDownloaded
+            if (okCount > 0 && canReloadNow && _ui.value.loadedModelId != null) {
+                LocalDreamEngine.unload()
+                _ui.update {
+                    it.copy(
+                        downloadingEmbeddingIds = it.downloadingEmbeddingIds - ids,
+                        importedEmbeddings = refreshed,
+                        embeddingWarning = firstErr,
+                        loadedModelId = null
+                    )
+                }
+                preloadModel(_ui.value.activeModel)
+            } else {
+                _ui.update {
+                    it.copy(
+                        downloadingEmbeddingIds = it.downloadingEmbeddingIds - ids,
+                        importedEmbeddings = refreshed,
+                        embeddingWarning = firstErr
+                    )
+                }
+            }
+            if (okCount > 0) {
+                _toast.tryEmit("$okCount Token Saver embeddings downloaded ✓ (+Neg தட்டி சேர்க்கவும்)")
+            } else if (firstErr != null) {
+                _toast.tryEmit(firstErr.take(120))
+            }
+        }
     }
 
     fun insertEmbeddingToken(stem: String, intoNegative: Boolean) {
@@ -647,7 +835,25 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun setMode(mode: GenMode) {
+        val curPrompt = _ui.value.prompt.trim()
+        val hasIdentityLine = IMG2IMG_IDENTITY_PROMPT.lowercase() in curPrompt.lowercase()
+        val nextPrompt = when (mode) {
+            GenMode.IMG2IMG -> {
+                if (hasIdentityLine) curPrompt
+                else if (curPrompt.isEmpty()) IMG2IMG_IDENTITY_PROMPT
+                else "$IMG2IMG_IDENTITY_PROMPT, ${curPrompt.trimStart(',').trim()}"
+            }
+            GenMode.TXT2IMG -> {
+                if (!hasIdentityLine) _ui.value.prompt
+                else PromptChipCatalog.splitTokens(curPrompt)
+                    .filterNot { it.equals(IMG2IMG_IDENTITY_PROMPT, ignoreCase = true) }
+                    .joinToString(", ")
+            }
+        }
         _ui.update { it.copy(mode = mode) }
+        if (nextPrompt != _ui.value.prompt) {
+            applyPositiveAndSyncNegative(nextPrompt)
+        }
     }
 
     fun setSourceImageUri(uri: Uri?) {
@@ -656,13 +862,21 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     fun useGalleryItemAsImg2Img(item: GalleryItem) {
         val uri = Uri.fromFile(File(item.filePath))
+        val raw = item.prompt.trim()
+        val nextPrompt = if (IMG2IMG_IDENTITY_PROMPT.lowercase() in raw.lowercase()) {
+            raw
+        } else if (raw.isEmpty()) {
+            IMG2IMG_IDENTITY_PROMPT
+        } else {
+            "$IMG2IMG_IDENTITY_PROMPT, ${raw.trimStart(',').trim()}"
+        }
         _ui.update {
             it.copy(
                 mode = GenMode.IMG2IMG,
-                sourceImageUri = uri,
-                prompt = item.prompt
+                sourceImageUri = uri
             )
         }
+        applyPositiveAndSyncNegative(nextPrompt)
         _toast.tryEmit("Loaded into Img2Img!")
     }
 

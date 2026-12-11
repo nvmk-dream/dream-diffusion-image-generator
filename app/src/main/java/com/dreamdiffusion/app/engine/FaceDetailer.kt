@@ -158,11 +158,7 @@ object FaceDetailer {
             settings.cfgScale <= 2.5f ||
             settings.scheduler == "lcm"
 
-        val faceSteps = if (isHyper) {
-            settings.steps.coerceIn(8, 14)
-        } else {
-            max(settings.steps, 18).coerceIn(16, 26)
-        }
+        val faceSteps = settings.faceDetailerSteps.coerceIn(6, 28)
         val faceCfg = if (isHyper) {
             settings.cfgScale.coerceIn(1.5f, 2.5f)
         } else {

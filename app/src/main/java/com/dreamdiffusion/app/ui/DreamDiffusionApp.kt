@@ -234,9 +234,7 @@ fun DreamDiffusionApp(viewModel: StudioViewModel) {
                         ui = ui,
                         onBack = { subScreen = SubScreen.NONE },
                         onPromptChange = { viewModel.updatePrompt(it) },
-                        onNegativePromptChange = { neg ->
-                            viewModel.updateSettings { it.copy(negativePrompt = neg) }
-                        },
+                        onNegativePromptChange = { neg -> viewModel.updateNegativePrompt(neg) },
                         onRandomPrompt = { viewModel.applyRandomPrompt() },
                         onEnhancePrompt = { viewModel.enhancePromptNow() },
                         onTranslatePrompt = { viewModel.translatePromptNow() },
@@ -247,6 +245,8 @@ fun DreamDiffusionApp(viewModel: StudioViewModel) {
                         onApplyCombo = { combo, append -> viewModel.applyPromptCombo(combo, append) },
                         onDeleteCombo = { id -> viewModel.deletePromptCombo(id) },
                         onImportEmbedding = { uri -> viewModel.importEmbedding(uri) },
+                        onDownloadEmbeddingPreset = { preset -> viewModel.downloadEmbeddingPreset(preset) },
+                        onAutoDownloadEmbeddings = { viewModel.autoDownloadRecommendedEmbeddings() },
                         onInsertEmbedding = { stem, neg -> viewModel.insertEmbeddingToken(stem, neg) },
                         onDeleteEmbedding = { file -> viewModel.deleteEmbedding(file) },
                         onDismissEmbeddingWarning = { viewModel.dismissEmbeddingWarning() },

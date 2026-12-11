@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.runtime.LaunchedEffect
+import com.dreamdiffusion.app.data.EmbeddingPreset
 import com.dreamdiffusion.app.data.SavedPromptCombo
 import com.dreamdiffusion.app.ui.components.ClipTokenMeterBar
 import com.dreamdiffusion.app.ui.components.EmbeddingsManagerCard
@@ -81,6 +82,8 @@ fun PromptEditorScreen(
     onApplyCombo: (combo: SavedPromptCombo, append: Boolean) -> Unit,
     onDeleteCombo: (id: String) -> Unit,
     onImportEmbedding: (Uri) -> Unit,
+    onDownloadEmbeddingPreset: (EmbeddingPreset) -> Unit,
+    onAutoDownloadEmbeddings: () -> Unit,
     onInsertEmbedding: (stem: String, intoNegative: Boolean) -> Unit,
     onDeleteEmbedding: (fileName: String) -> Unit,
     onDismissEmbeddingWarning: () -> Unit,
@@ -393,15 +396,34 @@ fun PromptEditorScreen(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = "Negative Prompt",
+                                fontSize = 15.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = DreamColors.DeepInk
+                            )
+                            if (ui.autoSyncedNegCount > 0) {
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = DreamColors.SuccessTeal.copy(alpha = 0.14f)
+                                ) {
+                                    Text(
+                                        text = "Auto +${ui.autoSyncedNegCount} ✓",
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = DreamColors.SuccessTeal,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                                    )
+                                }
+                            }
+                        }
                         Text(
-                            text = "Negative Prompt",
-                            fontSize = 15.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = DreamColors.DeepInk
-                        )
-                        Text(
-                            text = "Things to avoid (painting, CGI, extra fingers…)",
-                            fontSize = 11.5.sp,
+                            text = "Auto-syncs counters when you type or pick Positive chips",
+                            fontSize = 11.sp,
                             color = DreamColors.MutedInk
                         )
                     }
@@ -503,8 +525,11 @@ fun PromptEditorScreen(
         EmbeddingsManagerCard(
             embeddings = ui.importedEmbeddings,
             isImporting = ui.isImportingEmbedding,
+            downloadingIds = ui.downloadingEmbeddingIds,
             warningMessage = ui.embeddingWarning,
             onImportUri = onImportEmbedding,
+            onDownloadPreset = onDownloadEmbeddingPreset,
+            onAutoDownloadRecommended = onAutoDownloadEmbeddings,
             onInsertEmbedding = onInsertEmbedding,
             onDeleteEmbedding = onDeleteEmbedding,
             onDismissWarning = onDismissEmbeddingWarning

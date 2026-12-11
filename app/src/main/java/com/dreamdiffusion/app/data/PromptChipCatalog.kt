@@ -382,11 +382,45 @@ object PromptChipCatalog {
     val allGroups: List<PromptChipGroup>
         get() = sections.flatMap { it.groups }
 
-    private fun splitTokens(prompt: String): List<String> {
-        return prompt
-            .split(",")
-            .map { it.trim() }
-            .filter { it.isNotEmpty() }
+    fun splitTokens(prompt: String): List<String> {
+        if (prompt.isBlank()) return emptyList()
+        val out = mutableListOf<String>()
+        val sb = StringBuilder()
+        var parenDepth = 0
+        var bracketDepth = 0
+        for (ch in prompt) {
+            when (ch) {
+                '(' -> {
+                    parenDepth++
+                    sb.append(ch)
+                }
+                ')' -> {
+                    if (parenDepth > 0) parenDepth--
+                    sb.append(ch)
+                }
+                '[' -> {
+                    bracketDepth++
+                    sb.append(ch)
+                }
+                ']' -> {
+                    if (bracketDepth > 0) bracketDepth--
+                    sb.append(ch)
+                }
+                ',' -> {
+                    if (parenDepth == 0 && bracketDepth == 0) {
+                        val trimmed = sb.toString().trim()
+                        if (trimmed.isNotEmpty()) out.add(trimmed)
+                        sb.clear()
+                    } else {
+                        sb.append(ch)
+                    }
+                }
+                else -> sb.append(ch)
+            }
+        }
+        val tail = sb.toString().trim()
+        if (tail.isNotEmpty()) out.add(tail)
+        return out
     }
 
     fun findSelected(prompt: String, group: PromptChipGroup): PromptChipOption? {
@@ -548,23 +582,140 @@ object PromptChipCatalog {
         return total
     }
 
+    data class AutoNegativeSyncPlan(
+        val tagsToEnsure: List<String>,
+        val conflictTagsToStrip: List<String>
+    )
+
     /**
-     * Returns counter-negative keywords when user picks strong curvy/plus-size OR ultra-slim body types,
-     * preventing SD 1.5 from drifting back toward its average-weight training bias.
+     * Real-time positive -> counter-negative rules for Prompt Studio's Negative Prompt box.
+     * Kept concise (~3-8 tags per rule) and reversible when user unselects chips.
      */
-    fun autoCounterNegatives(positivePrompt: String): String {
+    fun computeAutoNegativeSync(positivePrompt: String): AutoNegativeSyncPlan {
+        if (positivePrompt.isBlank()) {
+            return AutoNegativeSyncPlan(emptyList(), emptyList())
+        }
         val lower = positivePrompt.lowercase()
+        val add = linkedSetOf<String>()
+        val strip = linkedSetOf<String>()
+
+        // 1. Body shape counter-weights
         val curvyCues = listOf(
             "full curvy", "full-figured", "chubby", "plus size", "heavyset", "very plus size",
-            "bbw", "thick thighs", "wide curvy", "plush curvy", "full plump", "plush heavy", "thick plump"
+            "bbw", "thick thighs", "wide curvy", "plush curvy", "full plump", "plush heavy",
+            "thick plump", "voluptuous", "hourglass"
         )
-        val slimCues = listOf("slim slender", "lean athletic toned slim", "slim narrow")
-        return when {
-            curvyCues.any { it in lower } ->
-                "skinny, thin, slim waist, slender, petite, narrow hips, bony, flat chest"
-            slimCues.any { it in lower } ->
-                "fat, chubby, overweight, obese, wide hips, heavy body"
-            else -> ""
+        val slimCues = listOf("slim slender", "lean athletic toned slim", "slim narrow", "petite slim", "skinny")
+        if (curvyCues.any { it in lower }) {
+            add.addAll(listOf("skinny", "thin", "slim waist", "narrow hips", "flat chest"))
+            strip.addAll(listOf("curvy", "thick", "chubby", "plus size", "fat"))
+        } else if (slimCues.any { it in lower }) {
+            add.addAll(listOf("fat", "chubby", "overweight", "obese", "wide hips"))
+            strip.addAll(listOf("skinny", "thin", "slim", "slender", "petite"))
         }
+
+        // 2. Bust size counter-weights
+        val largeBustCues = listOf("large heavy bust", "very large full", "huge heavy bust", "deep cleavage", "busty")
+        val smallBustCues = listOf("small delicate bust", "petite bust", "flat chest")
+        if (largeBustCues.any { it in lower }) {
+            add.addAll(listOf("flat chest", "small breasts"))
+            strip.addAll(listOf("large breasts", "big breasts"))
+        } else if (smallBustCues.any { it in lower }) {
+            add.addAll(listOf("huge breasts", "gigantic breasts"))
+        }
+
+        // 3. Adult safety guard
+        val adultCues = listOf("woman", "adult", "lady", "auntie", "mature", "milf", "25", "30", "35", "40", "wife", "bride")
+        if (adultCues.any { Regex("\\b${Regex.escape(it)}\\b").containsMatchIn(lower) }) {
+            add.addAll(listOf("child", "kid", "teen", "underage"))
+        }
+
+        // 4. Hair texture & length
+        if ("straight hair" in lower || "sleek hair" in lower) {
+            add.addAll(listOf("curly hair", "frizzy hair"))
+            strip.add("straight hair")
+        } else if ("curly hair" in lower || "wavy hair" in lower || "coily" in lower) {
+            add.add("pin-straight hair")
+            strip.addAll(listOf("curly hair", "wavy hair"))
+        }
+        if ("pixie" in lower || "chin-length short hair" in lower) {
+            add.add("waist-length hair")
+        } else if ("waist-length hair" in lower || "very long" in lower && "hair" in lower) {
+            add.add("short pixie hair")
+        }
+
+        // 5. Framing guards
+        if ("close-up" in lower || "headshot" in lower || "portrait" in lower) {
+            add.addAll(listOf("cropped head", "out of frame"))
+            strip.add("portrait")
+        }
+        if ("full body" in lower || "full-body" in lower || "wide shot" in lower) {
+            add.addAll(listOf("cropped legs", "cut off feet"))
+        }
+
+        // 6. Photorealism style guards
+        if ("photorealistic" in lower || "hyper-realistic" in lower || "dslr" in lower || "raw photo" in lower) {
+            add.addAll(listOf("painting", "illustration", "3d render", "anime", "cartoon", "plastic skin"))
+        }
+
+        // 7. Complexion protection (prevent whitewashing dark/dusky skin prompts)
+        if ("dusky" in lower || "dark skin" in lower || "deep brown" in lower || "chocolate skin" in lower) {
+            add.addAll(listOf("pale whitewashed skin", "bleached skin"))
+            strip.addAll(listOf("dark skin", "tanned"))
+        }
+
+        // 8. Traditional Indian dress consistency
+        if ("saree" in lower || "sari" in lower || "lehenga" in lower || "salwar" in lower) {
+            add.addAll(listOf("western skirt", "jeans"))
+            strip.addAll(listOf("saree", "traditional"))
+        }
+
+        // 9. Attire vs swimwear / boudoir conflict guard
+        val nsfwOrSwimCues = listOf(
+            "bikini", "swimsuit", "lingerie", "bra", "panties", "topless",
+            "nude", "naked", "nsfw", "boudoir", "nipples", "pussy", "bare"
+        )
+        if (nsfwOrSwimCues.any { Regex("\\b${Regex.escape(it)}\\b").containsMatchIn(lower) }) {
+            strip.addAll(listOf("nude", "naked", "topless", "nsfw", "bikini", "swimwear", "lingerie", "censored", "mosaic"))
+        } else if ("modest" in lower || "temple" in lower || "office" in lower || "covered" in lower) {
+            add.addAll(listOf("nude", "topless", "nsfw"))
+        }
+
+        return AutoNegativeSyncPlan(
+            tagsToEnsure = add.toList(),
+            conflictTagsToStrip = strip.toList()
+        )
+    }
+
+    /**
+     * Applies [plan] onto [currentNegative]: removes tags from [previousAutoTags] no longer
+     * needed (when user deselected a positive chip) + strips conflicts, then appends new tags.
+     * User's manual negative tags remain untouched.
+     */
+    fun applyAutoNegativeSync(
+        currentNegative: String,
+        previousAutoTags: Set<String>,
+        plan: AutoNegativeSyncPlan
+    ): Pair<String, Set<String>> {
+        val nextAutoLower = plan.tagsToEnsure.map { it.lowercase() }.toSet()
+        val staleLower = previousAutoTags - nextAutoLower
+        val conflictLower = plan.conflictTagsToStrip.map { it.lowercase() }.toSet()
+
+        val kept = splitTokens(currentNegative).filterNot { tok ->
+            val low = tok.lowercase()
+            low in staleLower || low in conflictLower
+        }.toMutableList()
+
+        val existingLower = kept.map { it.lowercase() }.toMutableSet()
+        for (tag in plan.tagsToEnsure) {
+            if (existingLower.add(tag.lowercase())) {
+                kept.add(tag)
+            }
+        }
+        return kept.joinToString(", ") to nextAutoLower
+    }
+
+    fun autoCounterNegatives(positivePrompt: String): String {
+        return computeAutoNegativeSync(positivePrompt).tagsToEnsure.joinToString(", ")
     }
 }

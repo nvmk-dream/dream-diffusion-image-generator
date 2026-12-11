@@ -20,7 +20,8 @@ data class StudioSettings(
     val img2ImgStrength: Float = 0.55f,
     val autoEnhancePrompt: Boolean = false,
     val useOpenCl: Boolean = false,
-    val autoFaceDetailer: Boolean = true,
+    val autoFaceDetailer: Boolean = false,
+    val faceDetailerSteps: Int = 12,
     val faceDetailerStrength: Float = 0.38f
 ) {
     val parsedSeed: Long
@@ -56,13 +57,13 @@ class SettingsStore(context: Context) {
                 img2ImgStrength = prefs.getFloat("img2img_strength", 0.55f).coerceIn(0.1f, 0.95f),
                 autoEnhancePrompt = prefs.getBoolean("auto_enhance_prompt", false),
                 useOpenCl = prefs.getBoolean("use_opencl", false),
-                autoFaceDetailer = true,
+                autoFaceDetailer = false,
+                faceDetailerSteps = 12,
                 faceDetailerStrength = 0.38f
             )
             save(migrated)
             return migrated
         }
-
         val rawNeg = prefs.getString("negative_prompt", DEFAULT_PHOTO_NEGATIVE_PROMPT) ?: ""
         if (version == 4) {
             val updatedNeg = appendMissingFaceGuards(rawNeg)
@@ -79,13 +80,35 @@ class SettingsStore(context: Context) {
                 img2ImgStrength = prefs.getFloat("img2img_strength", 0.55f).coerceIn(0.1f, 0.95f),
                 autoEnhancePrompt = prefs.getBoolean("auto_enhance_prompt", false),
                 useOpenCl = prefs.getBoolean("use_opencl", false),
-                autoFaceDetailer = true,
+                autoFaceDetailer = false,
+                faceDetailerSteps = 12,
                 faceDetailerStrength = 0.38f
             )
             save(upgraded)
             return upgraded
         }
-
+        if (version == 5) {
+            // Migrate once from Auto HD Face ON -> Manual Switch OFF (12 steps)
+            val upgraded = StudioSettings(
+                selectedModelId = prefs.getString("selected_model_id", ModelCatalog.defaultModelIdForDevice)
+                    ?: ModelCatalog.defaultModelIdForDevice,
+                width = prefs.getInt("width", 512),
+                height = prefs.getInt("height", 512),
+                steps = prefs.getInt("steps", 22).coerceIn(1, 50),
+                cfgScale = prefs.getFloat("cfg_scale", 5.0f).coerceIn(1.0f, 20.0f),
+                seedText = prefs.getString("seed_text", "-1") ?: "-1",
+                negativePrompt = rawNeg,
+                scheduler = prefs.getString("scheduler", "dpm_sde_karras") ?: "dpm_sde_karras",
+                img2ImgStrength = prefs.getFloat("img2img_strength", 0.55f).coerceIn(0.1f, 0.95f),
+                autoEnhancePrompt = prefs.getBoolean("auto_enhance_prompt", false),
+                useOpenCl = prefs.getBoolean("use_opencl", false),
+                autoFaceDetailer = false,
+                faceDetailerSteps = 12,
+                faceDetailerStrength = prefs.getFloat("face_detailer_strength", 0.38f).coerceIn(0.25f, 0.55f)
+            )
+            save(upgraded)
+            return upgraded
+        }
         return StudioSettings(
             selectedModelId = prefs.getString("selected_model_id", ModelCatalog.defaultModelIdForDevice)
                 ?: ModelCatalog.defaultModelIdForDevice,
@@ -99,14 +122,15 @@ class SettingsStore(context: Context) {
             img2ImgStrength = prefs.getFloat("img2img_strength", 0.55f).coerceIn(0.1f, 0.95f),
             autoEnhancePrompt = prefs.getBoolean("auto_enhance_prompt", false),
             useOpenCl = prefs.getBoolean("use_opencl", false),
-            autoFaceDetailer = prefs.getBoolean("auto_face_detailer", true),
+            autoFaceDetailer = prefs.getBoolean("auto_face_detailer", false),
+            faceDetailerSteps = prefs.getInt("face_detailer_steps", 12).coerceIn(6, 28),
             faceDetailerStrength = prefs.getFloat("face_detailer_strength", 0.38f).coerceIn(0.25f, 0.55f)
         )
     }
 
     fun save(s: StudioSettings) {
         prefs.edit()
-            .putInt("prefs_version", 5)
+            .putInt("prefs_version", 6)
             .putString("selected_model_id", s.selectedModelId)
             .putInt("width", s.width)
             .putInt("height", s.height)
@@ -119,8 +143,15 @@ class SettingsStore(context: Context) {
             .putBoolean("auto_enhance_prompt", s.autoEnhancePrompt)
             .putBoolean("use_opencl", s.useOpenCl)
             .putBoolean("auto_face_detailer", s.autoFaceDetailer)
+            .putInt("face_detailer_steps", s.faceDetailerSteps.coerceIn(6, 28))
             .putFloat("face_detailer_strength", s.faceDetailerStrength)
             .apply()
+    }
+
+    fun isAutoEmbeddingSeeded(): Boolean = prefs.getBoolean("auto_emb_seeded_v1", false)
+
+    fun markAutoEmbeddingSeeded() {
+        prefs.edit().putBoolean("auto_emb_seeded_v1", true).apply()
     }
 
     private fun appendMissingFaceGuards(base: String): String {
@@ -148,6 +179,7 @@ class SettingsStore(context: Context) {
         )
 
         val stepPresets = listOf(10, 16, 22, 28)
+        val faceStepPresets = listOf(8, 10, 12, 16, 20)
 
         val schedulerPresets = listOf(
             "dpm_sde_karras" to "DPM++ SDE Karras",

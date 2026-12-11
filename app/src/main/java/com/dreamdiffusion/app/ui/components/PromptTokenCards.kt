@@ -22,7 +22,10 @@ import androidx.compose.material.icons.filled.Compress
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.SwapVert
+import androidx.compose.material.icons.filled.CloudDownload
+import androidx.compose.material.icons.filled.DownloadForOffline
 import androidx.compose.material.icons.filled.UploadFile
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -46,6 +49,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.dreamdiffusion.app.data.BuiltInEmbeddingCatalog
+import com.dreamdiffusion.app.data.EmbeddingPreset
 import com.dreamdiffusion.app.data.ImportedEmbedding
 import com.dreamdiffusion.app.data.SavedPromptCombo
 import com.dreamdiffusion.app.data.TokenizeResult
@@ -167,6 +172,90 @@ fun ClipTokenMeterBar(
                                 fontWeight = FontWeight.SemiBold,
                                 color = DreamColors.RoyalIndigo
                             )
+                        }
+                    }
+                }
+            }
+
+            if (missingPresets.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = "One-Touch Download (SD1.5 Verified)",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = DreamColors.RoyalIndigo
+                    )
+                    missingPresets.forEach { preset ->
+                        val isDl = preset.id in downloadingIds
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = DreamColors.GlassSurface,
+                            border = BorderStroke(1.dp, DreamColors.RoyalIndigo.copy(alpha = 0.22f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(end = 8.dp)
+                                ) {
+                                    Text(
+                                        text = "${preset.displayTitle} · ${preset.vectorTokens} tok · ${preset.sizeLabel}",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = DreamColors.DeepInk,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = preset.description,
+                                        fontSize = 10.5.sp,
+                                        color = DreamColors.MutedInk,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+
+                                Surface(
+                                    onClick = { if (!isDl) onDownloadPreset(preset) },
+                                    shape = RoundedCornerShape(9.dp),
+                                    color = DreamColors.RoyalIndigo,
+                                    modifier = Modifier.testTag("download_preset_${preset.id}")
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        if (isDl) {
+                                            CircularProgressIndicator(
+                                                strokeWidth = 2.dp,
+                                                color = Color.White,
+                                                modifier = Modifier.size(12.dp)
+                                            )
+                                        } else {
+                                            Icon(
+                                                imageVector = Icons.Filled.CloudDownload,
+                                                contentDescription = "Download ${preset.displayTitle}",
+                                                tint = Color.White,
+                                                modifier = Modifier.size(13.dp)
+                                            )
+                                        }
+                                        Text(
+                                            text = if (isDl) "Saving…" else "Get",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color.White
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -410,8 +499,11 @@ fun SavedCombosCard(
 fun EmbeddingsManagerCard(
     embeddings: List<ImportedEmbedding>,
     isImporting: Boolean,
+    downloadingIds: Set<String>,
     warningMessage: String?,
     onImportUri: (Uri) -> Unit,
+    onDownloadPreset: (EmbeddingPreset) -> Unit,
+    onAutoDownloadRecommended: () -> Unit,
     onInsertEmbedding: (stem: String, intoNegative: Boolean) -> Unit,
     onDeleteEmbedding: (fileName: String) -> Unit,
     onDismissWarning: () -> Unit
@@ -421,6 +513,13 @@ fun EmbeddingsManagerCard(
     ) { uri ->
         if (uri != null) onImportUri(uri)
     }
+
+    val installedNames = embeddings.map { it.fileName.lowercase() }.toSet()
+    val missingPresets = BuiltInEmbeddingCatalog.presets.filter {
+        it.fileName.lowercase() !in installedNames
+    }
+    val hasMissingRecommended = missingPresets.any { it.recommendedAuto }
+    val isBatchDownloading = downloadingIds.isNotEmpty()
 
     GlassCard(
         modifier = Modifier.fillMaxWidth(),
@@ -451,36 +550,77 @@ fun EmbeddingsManagerCard(
                             color = DreamColors.DeepInk
                         )
                         Text(
-                            text = "SD1.5 (768-dim) Textual Inversion files மட்டும்",
+                            text = "1-Touch Auto Download · SD1.5 (768-dim) மட்டும்",
                             fontSize = 11.sp,
                             color = DreamColors.MutedInk
                         )
                     }
                 }
 
-                Surface(
-                    onClick = { if (!isImporting) filePicker.launch(arrayOf("*/*")) },
-                    shape = RoundedCornerShape(10.dp),
-                    color = DreamColors.PeacockBlue,
-                    modifier = Modifier.testTag("import_embedding_button")
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    if (hasMissingRecommended) {
+                        Surface(
+                            onClick = { if (!isBatchDownloading) onAutoDownloadRecommended() },
+                            shape = RoundedCornerShape(10.dp),
+                            color = DreamColors.SuccessTeal,
+                            modifier = Modifier.testTag("auto_download_embeddings_button")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                if (isBatchDownloading) {
+                                    CircularProgressIndicator(
+                                        strokeWidth = 2.dp,
+                                        color = Color.White,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Filled.DownloadForOffline,
+                                        contentDescription = "Auto download token savers",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
+                                Text(
+                                    text = if (isBatchDownloading) "Getting…" else "Auto Get",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White
+                                )
+                            }
+                        }
+                    }
+
+                    Surface(
+                        onClick = { if (!isImporting) filePicker.launch(arrayOf("*/*")) },
+                        shape = RoundedCornerShape(10.dp),
+                        color = DreamColors.PeacockBlue,
+                        modifier = Modifier.testTag("import_embedding_button")
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.UploadFile,
-                            contentDescription = "Import .safetensors embedding",
-                            tint = Color.White,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Text(
-                            text = if (isImporting) "Checking…" else "+ Import",
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.UploadFile,
+                                contentDescription = "Import .safetensors embedding",
+                                tint = Color.White,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = if (isImporting) "Checking…" else "+ Import",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
+                        }
                     }
                 }
             }

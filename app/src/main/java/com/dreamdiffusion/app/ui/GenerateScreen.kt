@@ -51,6 +51,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -60,6 +62,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -548,35 +551,41 @@ fun GenerateScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
-                    onClick = { onToggleAutoFace(!ui.settings.autoFaceDetailer) },
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(12.dp),
                     color = if (ui.settings.autoFaceDetailer) {
-                        DreamColors.SuccessTeal.copy(alpha = 0.16f)
+                        DreamColors.SuccessTeal.copy(alpha = 0.15f)
                     } else {
-                        Color(0xB8FFFFFF)
+                        Color(0xCCFFFFFF)
                     },
                     border = BorderStroke(
                         0.9.dp,
                         if (ui.settings.autoFaceDetailer) DreamColors.SuccessTeal else Color(0x99CBE4EE)
-                    ),
-                    modifier = Modifier.testTag("toggle_hd_face_pill")
+                    )
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                        modifier = Modifier.padding(start = 8.dp, end = 2.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Filled.FaceRetouchingNatural,
-                            contentDescription = "Auto HD Face",
+                            contentDescription = "HD Face Switch",
                             tint = if (ui.settings.autoFaceDetailer) DreamColors.SuccessTeal else DreamColors.MutedInk,
-                            modifier = Modifier.size(13.dp)
+                            modifier = Modifier.size(14.dp)
                         )
                         Text(
-                            text = if (ui.settings.autoFaceDetailer) "HD Face ON" else "HD Face OFF",
+                            text = "HD Face ${ui.settings.faceDetailerSteps}s",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = if (ui.settings.autoFaceDetailer) DreamColors.SuccessTeal else DreamColors.SlateInk
+                        )
+                        Switch(
+                            checked = ui.settings.autoFaceDetailer,
+                            onCheckedChange = onToggleAutoFace,
+                            colors = SwitchDefaults.colors(checkedTrackColor = DreamColors.SuccessTeal),
+                            modifier = Modifier
+                                .scale(0.66f)
+                                .testTag("toggle_hd_face_switch")
                         )
                     }
                 }
