@@ -300,6 +300,7 @@ fun PromptEditorScreen(
                     ClipTokenMeterBar(
                         tokenCount = clipTokenCount,
                         exactInfo = ui.posTokenInfo,
+                        compressedBadge = ui.lastPosCompressBadge,
                         showSortButton = ui.prompt.contains(","),
                         onCompress = onCompressPositive,
                         onSort = {
@@ -312,6 +313,7 @@ fun PromptEditorScreen(
                             )
                             if (sorted != ui.prompt) onPromptChange(sorted)
                         },
+                        onClear = { onPromptChange("") },
                         testTagPrefix = "positive"
                     )
                 }
@@ -512,8 +514,10 @@ fun PromptEditorScreen(
                     ClipTokenMeterBar(
                         tokenCount = negClipTokenCount,
                         exactInfo = ui.negTokenInfo,
+                        compressedBadge = ui.lastNegCompressBadge,
                         showSortButton = false,
                         onCompress = onCompressNegative,
+                        onClear = { onNegativePromptChange("") },
                         testTagPrefix = "negative"
                     )
                 }

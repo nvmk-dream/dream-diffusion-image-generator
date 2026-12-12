@@ -279,6 +279,8 @@ fun DreamDiffusionApp(viewModel: StudioViewModel) {
                         onBack = { subScreen = SubScreen.NONE },
                         onOpenModels = { subScreen = SubScreen.MODELS },
                         onUpdateSettings = { viewModel.updateSettings(it) },
+                        onNegativePromptChange = { viewModel.updateNegativePrompt(it) },
+                        onCompressNegative = { viewModel.compressNegativePrompt() },
                         onCleanLegacyGguf = { viewModel.cleanLegacyGgufFiles() },
                         onDownloadTamilPack = { viewModel.downloadTamilPack() },
                         onDeleteTamilPack = { viewModel.deleteTamilPack() },
@@ -333,6 +335,7 @@ fun DreamDiffusionApp(viewModel: StudioViewModel) {
                             onUploadCloud = { viewModel.uploadToCloudinary(it) },
                             onUseInImg2Img = { viewModel.useGalleryItemAsImg2Img(it) },
                             onDelete = { viewModel.deleteGalleryItem(it) },
+                            onClearPreview = { viewModel.clearLatestPreview() },
                             onToggleAutoFace = { enabled ->
                                 viewModel.updateSettings { it.copy(autoFaceDetailer = enabled) }
                             },
@@ -379,6 +382,8 @@ fun DreamDiffusionApp(viewModel: StudioViewModel) {
                             onBack = {},
                             onOpenModels = { subScreen = SubScreen.MODELS },
                             onUpdateSettings = { viewModel.updateSettings(it) },
+                            onNegativePromptChange = { viewModel.updateNegativePrompt(it) },
+                            onCompressNegative = { viewModel.compressNegativePrompt() },
                             onCleanLegacyGguf = { viewModel.cleanLegacyGgufFiles() },
                             onDownloadTamilPack = { viewModel.downloadTamilPack() },
                             onDeleteTamilPack = { viewModel.deleteTamilPack() },

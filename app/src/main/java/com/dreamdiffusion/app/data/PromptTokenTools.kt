@@ -80,18 +80,51 @@ object PromptCompressor {
 
     private val fillerWordRegex = Regex("\\b(a|an|the|very|extremely|really|super|quite)\\b", RegexOption.IGNORE_CASE)
 
+    private val negArtCluster = setOf(
+        "painting", "oil painting", "digital art", "illustration", "3d render",
+        "cgi", "semi-realistic", "anime", "cartoon", "sketch", "drawing", "2d", "3d"
+    )
+    private val negSkinCluster = setOf(
+        "airbrushed", "plastic skin", "overly smooth skin", "wax figure",
+        "doll", "over-processed", "hdr look", "waxy skin", "skin spots", "skin blemishes"
+    )
+    private val negQualityCluster = setOf(
+        "worst quality", "low quality", "normal quality", "lowres", "low resolution",
+        "blurry", "watermark", "watermarks", "text", "signature", "jpeg artifacts",
+        "poorly drawn", "unclear photo", "bad photo", "pixelated", "error", "cropped"
+    )
+    private val negHandCluster = setOf(
+        "bad anatomy", "bad hands", "extra fingers", "bad hand structure",
+        "missing fingers", "fused fingers", "mutated hands", "deformed hands",
+        "ugly fingers", "six fingers", "four fingers", "extra digit", "long fingers"
+    )
+    private val negFaceCluster = setOf(
+        "asymmetric eyes", "cross-eyed", "deformed eyes", "bad pupils",
+        "blurry face", "melted face", "distorted mouth", "bad teeth", "crooked nose",
+        "poorly drawn face", "bad face", "deformed"
+    )
+
     fun compressPrompt(
         prompt: String,
         isNegative: Boolean = false,
-        protectedEmbeddings: Set<String> = emptySet()
+        protectedEmbeddings: Set<String> = emptySet(),
+        maxTargetTokens: Int = 75,
+        tokenCounter: ((String) -> Int)? = null
     ): CompressionResult {
         val raw = prompt.trim()
-        val before = PromptChipCatalog.estimateClipTokens(raw)
+        val measure: (String) -> Int = tokenCounter ?: { s ->
+            if (s.isBlank()) 2 else PromptChipCatalog.estimateClipTokens(s) + 2
+        }
+        val before = measure(raw)
         if (raw.isEmpty()) {
             return CompressionResult("", 0, 0, 0)
         }
 
-        val protectedLower = protectedEmbeddings.map { it.lowercase() }.toSet()
+        val protectedLower = protectedEmbeddings.map { it.lowercase() }.toMutableSet()
+        protectedLower.add("easynegative")
+        protectedLower.add("badhandv4")
+        protectedLower.add("fcdetailportrait")
+
         val rawSegments = splitTopLevelCommas(raw)
         val seenSegments = HashSet<String>()
         val seenSubjectNouns = HashSet<String>()
@@ -121,18 +154,46 @@ object PromptCompressor {
             }
         }
 
-        val consolidated = if (isNegative) {
-            consolidateNegativeSegments(dedupedSegments)
+        var working = if (isNegative) {
+            consolidateNegativeSmart(dedupedSegments, measure(dedupedSegments.joinToString(", ")) > maxTargetTokens)
         } else {
             consolidatePositiveQuality(dedupedSegments)
+        }.map { it.trim().trim(',', ';').replace(Regex("\\s{2,}"), " ") }
+            .filter { it.isNotEmpty() }
+            .toMutableList()
+
+        // Stage 3: If still above maxTargetTokens (75), progressively trim low-priority boilerplate then tail
+        if (measure(working.joinToString(", ")) > maxTargetTokens && working.size > 1) {
+            val lowPriorityNeg = negArtCluster + negSkinCluster + negQualityCluster + "cyberrealistic_negative_new"
+            if (isNegative) {
+                var idx = working.lastIndex
+                while (idx >= 0 && measure(working.joinToString(", ")) > maxTargetTokens && working.size > 1) {
+                    val segLow = working[idx].lowercase()
+                    if (segLow !in protectedLower && segLow in lowPriorityNeg) {
+                        working.removeAt(idx)
+                    }
+                    idx--
+                }
+            }
+            while (measure(working.joinToString(", ")) > maxTargetTokens && working.size > 1) {
+                val dropIdx = working.indexOfLast { it.lowercase() !in protectedLower }
+                if (dropIdx < 0) break
+                working.removeAt(dropIdx)
+            }
+            if (working.size == 1 && measure(working[0]) > maxTargetTokens &&
+                !working[0].startsWith("(") && !working[0].startsWith("[") &&
+                working[0].lowercase() !in protectedLower
+            ) {
+                val words = working[0].split(Regex("\\s+")).toMutableList()
+                while (words.size > 1 && measure(words.joinToString(" ")) > maxTargetTokens) {
+                    words.removeAt(words.lastIndex)
+                }
+                working[0] = words.joinToString(" ")
+            }
         }
 
-        val finalPrompt = consolidated
-            .map { it.trim().trim(',', ';').replace(Regex("\\s{2,}"), " ") }
-            .filter { it.isNotEmpty() }
-            .joinToString(", ")
-
-        val after = PromptChipCatalog.estimateClipTokens(finalPrompt)
+        val finalPrompt = working.joinToString(", ")
+        val after = measure(finalPrompt)
         val saved = (before - after).coerceAtLeast(0)
         return CompressionResult(
             compressed = finalPrompt,
@@ -140,6 +201,66 @@ object PromptCompressor {
             afterTokens = after,
             savedTokens = saved
         )
+    }
+
+    private fun consolidateNegativeSmart(segments: List<String>, overBudget: Boolean): List<String> {
+        val base = consolidateNegativeSegments(segments)
+        val lowerSet = base.map { it.lowercase() }.toSet()
+        val hasNegEmbedding = "easynegative" in lowerSet || "badhandv4" in lowerSet
+
+        val out = mutableListOf<String>()
+        var artCount = 0
+        var skinCount = 0
+        var qualCount = 0
+        var handCount = 0
+        var faceCount = 0
+
+        for (seg in base) {
+            val low = seg.lowercase()
+            if (hasNegEmbedding && low == "cyberrealistic_negative_new") continue
+            if ("easynegative" in lowerSet && low in negativeSaverCoveredTags && low != "easynegative" && low != "badhandv4") {
+                continue
+            }
+            if (overBudget || hasNegEmbedding) {
+                when {
+                    low in negArtCluster -> {
+                        if (artCount < 2) {
+                            artCount++
+                            out.add(seg)
+                        }
+                    }
+                    low in negSkinCluster -> {
+                        if (skinCount < 1) {
+                            skinCount++
+                            out.add(seg)
+                        }
+                    }
+                    low in negQualityCluster -> {
+                        if (qualCount < 2) {
+                            qualCount++
+                            out.add(seg)
+                        }
+                    }
+                    low in negHandCluster -> {
+                        val limit = if ("badhandv4" in lowerSet) 1 else 2
+                        if (handCount < limit) {
+                            handCount++
+                            out.add(seg)
+                        }
+                    }
+                    low in negFaceCluster -> {
+                        if (faceCount < 3) {
+                            faceCount++
+                            out.add(seg)
+                        }
+                    }
+                    else -> out.add(seg)
+                }
+            } else {
+                out.add(seg)
+            }
+        }
+        return out
     }
 
     private fun cleanSegment(

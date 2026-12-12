@@ -89,6 +89,8 @@ data class StudioUiState(
     val savedCombos: List<SavedPromptCombo> = emptyList(),
     val posTokenInfo: TokenizeResult? = null,
     val negTokenInfo: TokenizeResult? = null,
+    val lastPosCompressBadge: String? = null,
+    val lastNegCompressBadge: String? = null,
     val isImportingEmbedding: Boolean = false,
     val downloadingEmbeddingIds: Set<String> = emptySet(),
     val embeddingWarning: String? = null,
@@ -387,6 +389,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 prompt = newPrompt,
                 settings = nextSettings,
                 autoSyncedNegCount = nextAutoTags.size,
+                lastPosCompressBadge = null,
                 lastTranslatedPrompt = when {
                     translatedOverride != null -> translatedOverride
                     clearTranslated || newPrompt.isBlank() -> null
@@ -407,10 +410,18 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             lastAutoNegativeTags = emptySet()
         }
         updateSettings { it.copy(negativePrompt = value) }
-        if (value.isBlank()) {
-            _ui.update { it.copy(autoSyncedNegCount = 0) }
+        _ui.update { cur ->
+            cur.copy(
+                autoSyncedNegCount = if (value.isBlank()) 0 else cur.autoSyncedNegCount,
+                lastNegCompressBadge = null
+            )
         }
         refreshTokenCounts()
+    }
+
+    fun clearLatestPreview() {
+        _ui.update { it.copy(latestResult = null) }
+        _toast.tryEmit("Preview cleared (image saved safely in Gallery ✓)")
     }
 
     fun applyRandomPrompt() {
@@ -518,6 +529,15 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    private fun measureRealOrConservativeTokens(text: String): Int {
+        val clean = text.trim()
+        if (clean.isEmpty()) return 2
+        if (LocalDreamEngine.isServerReady()) {
+            LocalDreamEngine.tokenize(clean)?.count?.let { return it }
+        }
+        return (PromptChipCatalog.estimateClipTokens(clean) * 1.2f).toInt() + 2
+    }
+
     fun compressPositivePrompt() {
         val current = _ui.value.prompt.trim()
         if (current.isEmpty()) {
@@ -525,16 +545,36 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             return
         }
         val stems = _ui.value.importedEmbeddings.map { it.stem }.toSet()
-        val res = PromptCompressor.compressPrompt(current, isNegative = false, protectedEmbeddings = stems)
-        if (res.compressed != current) {
-            applyPositiveAndSyncNegative(res.compressed)
-            val diff = res.savedTokens
-            _toast.tryEmit(
-                if (diff > 0) "Positive சுருக்கப்பட்டது: ~${res.beforeTokens} → ~${res.afterTokens} (-$diff tokens)"
-                else "Prompt சுத்தமாக்கப்பட்டது (${res.afterTokens} tokens)"
+        viewModelScope.launch(Dispatchers.IO) {
+            val serverReady = LocalDreamEngine.isServerReady()
+            val res = PromptCompressor.compressPrompt(
+                prompt = current,
+                isNegative = false,
+                protectedEmbeddings = stems,
+                maxTargetTokens = 75,
+                tokenCounter = ::measureRealOrConservativeTokens
             )
-        } else {
-            _toast.tryEmit("Prompt ஏற்கனவே சுருக்கமாக உள்ளது (~${res.beforeTokens} tokens)")
+            if (res.compressed != current) {
+                val exactPos = if (serverReady) {
+                    LocalDreamEngine.tokenize(res.compressed)
+                } else {
+                    TokenizeResult(count = res.afterTokens, maxLength = 77, overflowOffset = -1)
+                }
+                val badge = "${res.beforeTokens} → ${res.afterTokens} ✓"
+                withContext(Dispatchers.Main) {
+                    applyPositiveAndSyncNegative(res.compressed)
+                    _ui.update { it.copy(posTokenInfo = exactPos, lastPosCompressBadge = badge) }
+                }
+                val diff = res.savedTokens
+                _toast.tryEmit(
+                    if (diff > 0) "Positive சுருக்கப்பட்டது: ${res.beforeTokens} → ${res.afterTokens} (-$diff tok ✓)"
+                    else "Prompt சுத்தமாக்கப்பட்டது (${res.afterTokens} tok ✓)"
+                )
+            } else if (res.beforeTokens <= 75) {
+                _toast.tryEmit("Prompt ஏற்கனவே சுருக்கமாக உள்ளது (${res.beforeTokens} tok ✓)")
+            } else {
+                _toast.tryEmit("Custom வார்த்தைகள் அதிகம் உள்ளன (${res.beforeTokens} / 77 tok)")
+            }
         }
     }
 
@@ -545,17 +585,41 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             return
         }
         val stems = _ui.value.importedEmbeddings.map { it.stem }.toSet()
-        val res = PromptCompressor.compressPrompt(current, isNegative = true, protectedEmbeddings = stems)
-        if (res.compressed != current) {
-            updateSettings { it.copy(negativePrompt = res.compressed) }
-            refreshTokenCounts()
-            val diff = res.savedTokens
-            _toast.tryEmit(
-                if (diff > 0) "Negative சுருக்கப்பட்டது: ~${res.beforeTokens} → ~${res.afterTokens} (-$diff tokens)"
-                else "Negative சுத்தமாக்கப்பட்டது (${res.afterTokens} tokens)"
+        viewModelScope.launch(Dispatchers.IO) {
+            val serverReady = LocalDreamEngine.isServerReady()
+            val res = PromptCompressor.compressPrompt(
+                prompt = current,
+                isNegative = true,
+                protectedEmbeddings = stems,
+                maxTargetTokens = 75,
+                tokenCounter = ::measureRealOrConservativeTokens
             )
-        } else {
-            _toast.tryEmit("Negative ஏற்கனவே சுருக்கமாக உள்ளது (~${res.beforeTokens} tokens)")
+            if (res.compressed != current) {
+                val nextSettings = _ui.value.settings.copy(negativePrompt = res.compressed)
+                settingsStore.save(nextSettings)
+                val exactNeg = if (serverReady) {
+                    LocalDreamEngine.tokenize(res.compressed)
+                } else {
+                    TokenizeResult(count = res.afterTokens, maxLength = 77, overflowOffset = -1)
+                }
+                val badge = "${res.beforeTokens} → ${res.afterTokens} ✓"
+                _ui.update {
+                    it.copy(
+                        settings = nextSettings,
+                        negTokenInfo = exactNeg,
+                        lastNegCompressBadge = badge
+                    )
+                }
+                val diff = res.savedTokens
+                _toast.tryEmit(
+                    if (diff > 0) "Negative சுருக்கப்பட்டது: ${res.beforeTokens} → ${res.afterTokens} (-$diff tok ✓)"
+                    else "Negative சுத்தமாக்கப்பட்டது (${res.afterTokens} tok ✓)"
+                )
+            } else if (res.beforeTokens <= 75) {
+                _toast.tryEmit("Negative ஏற்கனவே சுருக்கமாக உள்ளது (${res.beforeTokens} tok ✓)")
+            } else {
+                _toast.tryEmit("Protected embeddings நீங்கலாக சில வார்த்தைகளைக் குறைக்கவும் (${res.beforeTokens} / 77 tok)")
+            }
         }
     }
 

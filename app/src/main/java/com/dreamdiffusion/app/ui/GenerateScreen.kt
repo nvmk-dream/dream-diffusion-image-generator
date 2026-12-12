@@ -35,7 +35,9 @@ import androidx.compose.material.icons.filled.FaceRetouchingNatural
 import androidx.compose.material.icons.filled.PanTool
 import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Download
@@ -105,6 +107,7 @@ fun GenerateScreen(
     onUploadCloud: (GalleryItem) -> Unit,
     onUseInImg2Img: (GalleryItem) -> Unit,
     onDelete: (String) -> Unit,
+    onClearPreview: () -> Unit,
     onToggleAutoFace: (Boolean) -> Unit,
     onToggleAutoHands: (Boolean) -> Unit,
     onFixFace: (GalleryItem) -> Unit,
@@ -544,6 +547,40 @@ fun GenerateScreen(
                 }
             }
 
+            if (hasPositive) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    Surface(
+                        onClick = { onPromptChange("") },
+                        shape = RoundedCornerShape(10.dp),
+                        color = DreamColors.DangerSoft,
+                        border = BorderStroke(1.dp, DreamColors.DangerRed.copy(alpha = 0.35f)),
+                        modifier = Modifier.testTag("generate_clear_prompt_button")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Clear,
+                                contentDescription = "Clear prompt",
+                                tint = DreamColors.DangerRed,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Text(
+                                text = "Clear Prompt",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = DreamColors.DangerRed
+                            )
+                        }
+                    }
+                }
+            }
+
             // Quick settings summary pill row + 1-tap HD Face toggle
             Row(
                 modifier = Modifier
@@ -803,6 +840,38 @@ fun GenerateScreen(
                             .weight(1f)
                             .testTag("cloud_upload_result_button")
                     )
+                }
+
+                Spacer(Modifier.height(8.dp))
+
+                Surface(
+                    onClick = onClearPreview,
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color(0xAAFFFFFF),
+                    border = BorderStroke(1.dp, DreamColors.GlassBorder),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("clear_preview_result_button")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.VisibilityOff,
+                            contentDescription = "Clear preview",
+                            tint = DreamColors.SlateInk,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = "Clear Preview · Gallery Safe ✓",
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = DreamColors.SlateInk
+                        )
+                    }
                 }
             }
         } else {

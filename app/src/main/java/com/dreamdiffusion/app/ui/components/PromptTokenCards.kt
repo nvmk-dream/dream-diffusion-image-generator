@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.Bookmarks
+import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Compress
 import androidx.compose.material.icons.filled.DeleteOutline
@@ -58,13 +59,16 @@ import com.dreamdiffusion.app.data.SavedPromptCombo
 import com.dreamdiffusion.app.data.TokenizeResult
 import com.dreamdiffusion.app.ui.theme.DreamColors
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ClipTokenMeterBar(
     tokenCount: Int,
     exactInfo: TokenizeResult?,
+    compressedBadge: String? = null,
     showSortButton: Boolean,
     onCompress: () -> Unit,
     onSort: (() -> Unit)? = null,
+    onClear: (() -> Unit)? = null,
     testTagPrefix: String
 ) {
     val maxBudget = exactInfo?.maxLength ?: 77
@@ -79,102 +83,143 @@ fun ClipTokenMeterBar(
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.weight(1f)
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = meterColor.copy(alpha = 0.12f),
+                border = BorderStroke(1.dp, meterColor.copy(alpha = 0.35f)),
+                modifier = Modifier.testTag("${testTagPrefix}_clip_meter")
             ) {
+                Text(
+                    text = if (isExact) {
+                        "CLIP: $displayCount / $maxBudget ✓"
+                    } else {
+                        "CLIP: ~$displayCount / $maxBudget"
+                    },
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = meterColor,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                )
+            }
+
+            if (!compressedBadge.isNullOrBlank()) {
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = meterColor.copy(alpha = 0.12f),
-                    border = BorderStroke(1.dp, meterColor.copy(alpha = 0.35f)),
-                    modifier = Modifier.testTag("${testTagPrefix}_clip_meter")
+                    color = DreamColors.SuccessTeal.copy(alpha = 0.14f),
+                    border = BorderStroke(1.dp, DreamColors.SuccessTeal.copy(alpha = 0.42f)),
+                    modifier = Modifier.testTag("${testTagPrefix}_compressed_badge")
                 ) {
                     Text(
-                        text = if (isExact) {
-                            "CLIP: $displayCount / $maxBudget ✓"
-                        } else {
-                            "CLIP: ~$displayCount / $maxBudget"
-                        },
+                        text = compressedBadge,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        color = meterColor,
+                        color = DreamColors.SuccessTeal,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
                 }
-                if (overBudget) {
+            } else if (overBudget) {
+                Text(
+                    text = "Over $maxBudget — cut ஆகலாம்",
+                    fontSize = 11.sp,
+                    color = meterColor,
+                    modifier = Modifier.align(Alignment.CenterVertically),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Surface(
+                onClick = onCompress,
+                shape = RoundedCornerShape(8.dp),
+                color = DreamColors.SuccessTeal.copy(alpha = 0.12f),
+                border = BorderStroke(1.dp, DreamColors.SuccessTeal.copy(alpha = 0.40f)),
+                modifier = Modifier.testTag("${testTagPrefix}_compress_button")
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Compress,
+                        contentDescription = "Compress tokens",
+                        tint = DreamColors.SuccessTeal,
+                        modifier = Modifier.size(14.dp)
+                    )
                     Text(
-                        text = "Over $maxBudget — cut ஆகலாம்",
-                        fontSize = 10.5.sp,
-                        color = meterColor,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        text = "Compress",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = DreamColors.SuccessTeal
                     )
                 }
             }
 
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            if (showSortButton && onSort != null) {
                 Surface(
-                    onClick = onCompress,
+                    onClick = onSort,
                     shape = RoundedCornerShape(8.dp),
-                    color = DreamColors.SuccessTeal.copy(alpha = 0.12f),
-                    border = BorderStroke(1.dp, DreamColors.SuccessTeal.copy(alpha = 0.40f)),
-                    modifier = Modifier.testTag("${testTagPrefix}_compress_button")
+                    color = DreamColors.RoyalIndigo.copy(alpha = 0.10f),
+                    border = BorderStroke(1.dp, DreamColors.RoyalIndigo.copy(alpha = 0.35f)),
+                    modifier = Modifier.testTag("${testTagPrefix}_sort_button")
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.Compress,
-                            contentDescription = "Compress tokens",
-                            tint = DreamColors.SuccessTeal,
-                            modifier = Modifier.size(13.dp)
+                            imageVector = Icons.Filled.SwapVert,
+                            contentDescription = "Sort by prompt priority",
+                            tint = DreamColors.RoyalIndigo,
+                            modifier = Modifier.size(14.dp)
                         )
                         Text(
-                            text = "Compress",
-                            fontSize = 11.sp,
+                            text = "Sort",
+                            fontSize = 11.5.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = DreamColors.SuccessTeal
+                            color = DreamColors.RoyalIndigo
                         )
                     }
                 }
+            }
 
-                if (showSortButton && onSort != null) {
-                    Surface(
-                        onClick = onSort,
-                        shape = RoundedCornerShape(8.dp),
-                        color = DreamColors.RoyalIndigo.copy(alpha = 0.10f),
-                        border = BorderStroke(1.dp, DreamColors.RoyalIndigo.copy(alpha = 0.35f)),
-                        modifier = Modifier.testTag("${testTagPrefix}_sort_button")
+            if (onClear != null) {
+                Surface(
+                    onClick = onClear,
+                    shape = RoundedCornerShape(8.dp),
+                    color = DreamColors.DangerSoft,
+                    border = BorderStroke(1.dp, DreamColors.DangerRed.copy(alpha = 0.35f)),
+                    modifier = Modifier.testTag("${testTagPrefix}_clear_button")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.SwapVert,
-                                contentDescription = "Sort by prompt priority",
-                                tint = DreamColors.RoyalIndigo,
-                                modifier = Modifier.size(13.dp)
-                            )
-                            Text(
-                                text = "Sort",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = DreamColors.RoyalIndigo
-                            )
-                        }
+                        Icon(
+                            imageVector = Icons.Filled.Clear,
+                            contentDescription = "Clear prompt",
+                            tint = DreamColors.DangerRed,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = "Clear",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = DreamColors.DangerRed
+                        )
                     }
                 }
             }

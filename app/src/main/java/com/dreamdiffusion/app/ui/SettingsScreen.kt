@@ -62,6 +62,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dreamdiffusion.app.data.ModelCatalog
+import com.dreamdiffusion.app.data.PromptChipCatalog
+import com.dreamdiffusion.app.ui.components.ClipTokenMeterBar
 import com.dreamdiffusion.app.data.SettingsStore
 import com.dreamdiffusion.app.data.StudioSettings
 import com.dreamdiffusion.app.ui.components.GlassCard
@@ -76,6 +78,8 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onOpenModels: () -> Unit,
     onUpdateSettings: ((StudioSettings) -> StudioSettings) -> Unit,
+    onNegativePromptChange: (String) -> Unit = { v -> onUpdateSettings { it.copy(negativePrompt = v) } },
+    onCompressNegative: () -> Unit = {},
     onCleanLegacyGguf: () -> Unit = {},
     onDownloadTamilPack: () -> Unit = {},
     onDeleteTamilPack: () -> Unit = {},
@@ -465,7 +469,7 @@ fun SettingsScreen(
             // Negative prompt
             OutlinedTextField(
                 value = s.negativePrompt,
-                onValueChange = { v -> onUpdateSettings { it.copy(negativePrompt = v) } },
+                onValueChange = onNegativePromptChange,
                 label = { Text("Negative Prompt") },
                 minLines = 2,
                 maxLines = 4,
@@ -478,6 +482,19 @@ fun SettingsScreen(
                 ),
                 modifier = Modifier.fillMaxWidth()
             )
+
+            if (s.negativePrompt.isNotBlank()) {
+                Spacer(Modifier.height(8.dp))
+                ClipTokenMeterBar(
+                    tokenCount = PromptChipCatalog.estimateClipTokens(s.negativePrompt),
+                    exactInfo = ui.negTokenInfo,
+                    compressedBadge = ui.lastNegCompressBadge,
+                    showSortButton = false,
+                    onCompress = onCompressNegative,
+                    onClear = { onNegativePromptChange("") },
+                    testTagPrefix = "settings_negative"
+                )
+            }
         }
 
         // Card 3: Built-in HD Face Detailer + Prompt Helper
