@@ -25,7 +25,18 @@ import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.FaceRetouchingNatural
 import androidx.compose.material.icons.filled.PanTool
 import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.CloudQueue
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import com.dreamdiffusion.app.data.CloudflareAiClient
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Info
@@ -80,6 +91,7 @@ fun SettingsScreen(
     onUpdateSettings: ((StudioSettings) -> StudioSettings) -> Unit,
     onNegativePromptChange: (String) -> Unit = { v -> onUpdateSettings { it.copy(negativePrompt = v) } },
     onCompressNegative: () -> Unit = {},
+    onVerifyCloudToken: () -> Unit = {},
     onCleanLegacyGguf: () -> Unit = {},
     onDownloadTamilPack: () -> Unit = {},
     onDeleteTamilPack: () -> Unit = {},
@@ -92,6 +104,7 @@ fun SettingsScreen(
 
     val s = ui.settings
     val clipboard = LocalClipboardManager.current
+    var showToken by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -274,6 +287,254 @@ fun SettingsScreen(
                     )
                 }
             }
+        }
+
+        // Card 1.5: Optional Cloud HD Engine (Cloudflare Workers AI · 500+ Tokens)
+        val selectedCloudModel = CloudflareAiClient.findModel(s.cloudModelId)
+        GlassCard(
+            cornerRadius = 22.dp,
+            contentPadding = PaddingValues(16.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Cloud,
+                        contentDescription = null,
+                        tint = DreamColors.CloudBlue,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Column {
+                        Text(
+                            text = "Cloud HD Engine (Cloudflare)",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.5.sp,
+                            color = DreamColors.DeepInk
+                        )
+                        Text(
+                            text = "FLUX / SDXL · 500+ tokens · Offline QNN stays intact",
+                            fontSize = 11.5.sp,
+                            color = DreamColors.MutedInk
+                        )
+                    }
+                }
+                Switch(
+                    checked = s.useCloudEngine,
+                    onCheckedChange = { enabled ->
+                        onUpdateSettings { it.copy(useCloudEngine = enabled) }
+                    },
+                    colors = SwitchDefaults.colors(checkedTrackColor = DreamColors.CloudBlue),
+                    modifier = Modifier.testTag("settings_cloud_engine_switch")
+                )
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            OutlinedTextField(
+                value = s.cloudflareAccountId,
+                onValueChange = { raw ->
+                    val cleaned = CloudflareAiClient.extractAccountId(raw)
+                    onUpdateSettings { it.copy(cloudflareAccountId = cleaned) }
+                },
+                label = { Text("Cloudflare Account ID (or Dashboard URL)") },
+                placeholder = { Text("32-hex Account ID or Cloudflare URL") },
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = DreamColors.CloudBlue,
+                    unfocusedBorderColor = DreamColors.GlassBorder,
+                    focusedContainerColor = Color(0xAAFFFFFF),
+                    unfocusedContainerColor = Color(0x88FFFFFF)
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("settings_cf_account_id")
+            )
+
+            Spacer(Modifier.height(10.dp))
+
+            OutlinedTextField(
+                value = s.cloudflareApiToken,
+                onValueChange = { tok ->
+                    onUpdateSettings { it.copy(cloudflareApiToken = tok.trim()) }
+                },
+                label = { Text("Cloudflare API Token (Workers AI)") },
+                placeholder = { Text("cfut_...") },
+                singleLine = true,
+                visualTransformation = if (showToken) VisualTransformation.None else PasswordVisualTransformation(),
+                trailingIcon = {
+                    IconButton(onClick = { showToken = !showToken }) {
+                        Icon(
+                            imageVector = if (showToken) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                            contentDescription = if (showToken) "Hide token" else "Show token"
+                        )
+                    }
+                },
+                shape = RoundedCornerShape(14.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = DreamColors.CloudBlue,
+                    unfocusedBorderColor = DreamColors.GlassBorder,
+                    focusedContainerColor = Color(0xAAFFFFFF),
+                    unfocusedContainerColor = Color(0x88FFFFFF)
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("settings_cf_api_token")
+            )
+
+            Spacer(Modifier.height(10.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onVerifyCloudToken,
+                    enabled = !ui.isTestingCloudToken,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.testTag("settings_verify_cf_token")
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.CheckCircle,
+                        contentDescription = null,
+                        tint = DreamColors.SuccessTeal,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = if (ui.isTestingCloudToken) "Verifying…" else "Verify Token ✓",
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+                if (!ui.cloudTokenStatus.isNullOrBlank()) {
+                    Text(
+                        text = ui.cloudTokenStatus,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = if (ui.cloudTokenStatus.contains("✓")) DreamColors.SuccessTeal else DreamColors.DangerRed,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = "Cloud Model",
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 13.5.sp,
+                color = DreamColors.DeepInk
+            )
+            Spacer(Modifier.height(6.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                CloudflareAiClient.models.forEach { cm ->
+                    FilterChip(
+                        selected = s.cloudModelId == cm.id,
+                        onClick = {
+                            onUpdateSettings {
+                                it.copy(
+                                    cloudModelId = cm.id,
+                                    cloudSteps = cm.defaultSteps
+                                )
+                            }
+                        },
+                        label = { Text(cm.shortName) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = Color(0xFFDBEAFE),
+                            selectedLabelColor = DreamColors.CloudBlue
+                        )
+                    )
+                }
+            }
+            Text(
+                text = selectedCloudModel.subtitle,
+                fontSize = 11.5.sp,
+                color = DreamColors.MutedInk
+            )
+
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = "Cloud HD Resolution",
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 13.5.sp,
+                color = DreamColors.DeepInk
+            )
+            Spacer(Modifier.height(6.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                SettingsStore.cloudResolutionPresets.forEach { preset ->
+                    val selected = s.cloudWidth == preset.width && s.cloudHeight == preset.height
+                    FilterChip(
+                        selected = selected,
+                        enabled = selectedCloudModel.supportsCustomSize,
+                        onClick = {
+                            onUpdateSettings {
+                                it.copy(cloudWidth = preset.width, cloudHeight = preset.height)
+                            }
+                        },
+                        label = { Text(preset.label) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = Color(0xFFDBEAFE),
+                            selectedLabelColor = DreamColors.CloudBlue
+                        )
+                    )
+                }
+            }
+            if (!selectedCloudModel.supportsCustomSize) {
+                Text(
+                    text = "FLUX.1 Schnell runs at native 1024×1024; pick FLUX.2 Klein or SDXL for Portrait 768×1024 / 896×1152.",
+                    fontSize = 11.sp,
+                    color = DreamColors.MutedInk
+                )
+            }
+
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = "Cloud Steps",
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 13.5.sp,
+                    color = DreamColors.DeepInk
+                )
+                Text(
+                    text = "${s.cloudSteps.coerceIn(1, selectedCloudModel.maxSteps)}",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.5.sp,
+                    color = DreamColors.CloudBlue
+                )
+            }
+            Slider(
+                value = s.cloudSteps.coerceIn(1, selectedCloudModel.maxSteps).toFloat(),
+                onValueChange = { v ->
+                    onUpdateSettings { it.copy(cloudSteps = v.roundToInt().coerceIn(1, selectedCloudModel.maxSteps)) }
+                },
+                valueRange = 1f..selectedCloudModel.maxSteps.toFloat().coerceAtLeast(2f),
+                colors = SliderDefaults.colors(
+                    thumbColor = DreamColors.CloudBlue,
+                    activeTrackColor = DreamColors.CloudBlue
+                )
+            )
         }
 
         // Card 2: Resolution, Steps, CFG, Scheduler, Seed, Negative Prompt
@@ -487,7 +748,8 @@ fun SettingsScreen(
                 Spacer(Modifier.height(8.dp))
                 ClipTokenMeterBar(
                     tokenCount = PromptChipCatalog.estimateClipTokens(s.negativePrompt),
-                    exactInfo = ui.negTokenInfo,
+                    exactInfo = if (s.useCloudEngine) null else ui.negTokenInfo,
+                    maxBudgetOverride = if (s.useCloudEngine) 500 else 77,
                     compressedBadge = ui.lastNegCompressBadge,
                     showSortButton = false,
                     onCompress = onCompressNegative,

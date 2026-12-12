@@ -64,6 +64,7 @@ import com.dreamdiffusion.app.ui.theme.DreamColors
 fun ClipTokenMeterBar(
     tokenCount: Int,
     exactInfo: TokenizeResult?,
+    maxBudgetOverride: Int = 77,
     compressedBadge: String? = null,
     showSortButton: Boolean,
     onCompress: () -> Unit,
@@ -71,7 +72,8 @@ fun ClipTokenMeterBar(
     onClear: (() -> Unit)? = null,
     testTagPrefix: String
 ) {
-    val maxBudget = exactInfo?.maxLength ?: 77
+    val isCloudBudget = maxBudgetOverride > 77
+    val maxBudget = if (isCloudBudget) maxBudgetOverride else (exactInfo?.maxLength ?: maxBudgetOverride)
     val displayCount = exactInfo?.count ?: tokenCount
     val isExact = exactInfo != null
     val overBudget = displayCount > maxBudget
@@ -95,10 +97,10 @@ fun ClipTokenMeterBar(
                 modifier = Modifier.testTag("${testTagPrefix}_clip_meter")
             ) {
                 Text(
-                    text = if (isExact) {
-                        "CLIP: $displayCount / $maxBudget ✓"
-                    } else {
-                        "CLIP: ~$displayCount / $maxBudget"
+                    text = when {
+                        isCloudBudget -> "CLOUD: ~$displayCount / $maxBudget ✓"
+                        isExact -> "CLIP: $displayCount / $maxBudget ✓"
+                        else -> "CLIP: ~$displayCount / $maxBudget"
                     },
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,

@@ -38,8 +38,11 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.CloudUpload
+import androidx.compose.material.icons.filled.Memory
+import com.dreamdiffusion.app.data.CloudflareAiClient
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
@@ -94,6 +97,7 @@ fun GenerateScreen(
     onOpenModels: () -> Unit,
     onUpgradeFastPack: () -> Unit,
     onOpenAdvancedSettings: () -> Unit,
+    onToggleCloudEngine: (Boolean) -> Unit,
     onOpenPromptEditor: () -> Unit,
     onPromptChange: (String) -> Unit,
     onModeChange: (GenMode) -> Unit,
@@ -143,10 +147,14 @@ fun GenerateScreen(
                     color = DreamColors.DeepInk
                 )
                 Text(
-                    text = "Offline AI Image Generator",
+                    text = if (ui.settings.useCloudEngine) {
+                        "Cloudflare HD · 500+ Tokens Mode"
+                    } else {
+                        "Offline QNN NPU + CPU Studio"
+                    },
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
-                    color = DreamColors.PeacockBlue
+                    color = if (ui.settings.useCloudEngine) DreamColors.CloudBlue else DreamColors.PeacockBlue
                 )
             }
             Surface(
@@ -169,90 +177,246 @@ fun GenerateScreen(
             }
         }
 
-        // Model Picker Card (Mindix exact layout)
-        val active = ui.activeModel
-        GlassCard(
-            onClick = onOpenModels,
-            goldAccentBorder = true,
-            cornerRadius = 20.dp,
-            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("model_picker_card")
+        // Engine Mode Selector: Offline (QNN NPU/CPU) vs Cloud HD (Cloudflare FLUX / SDXL)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+            val isCloud = ui.settings.useCloudEngine
+            Surface(
+                onClick = { if (isCloud) onToggleCloudEngine(false) },
+                shape = RoundedCornerShape(14.dp),
+                color = if (!isCloud) DreamColors.RoyalIndigo else DreamColors.GlassSurfaceStrong,
+                border = BorderStroke(1.dp, if (!isCloud) DreamColors.RoyalIndigo else DreamColors.GlassBorder),
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("engine_mode_offline")
             ) {
-                Image(
-                    painter = painterResource(active.thumbRes),
-                    contentDescription = active.name,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(RoundedCornerShape(13.dp))
-                        .border(1.dp, DreamColors.SoftGoldBorder, RoundedCornerShape(13.dp))
-                )
-                Spacer(Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = "Model",
-                            fontSize = 12.sp,
-                            color = DreamColors.MutedInk,
-                            fontWeight = FontWeight.Medium
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        if (ui.isActiveModelDownloaded) {
-                            Icon(
-                                imageVector = Icons.Filled.CheckCircle,
-                                contentDescription = "Downloaded",
-                                tint = DreamColors.SuccessTeal,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Spacer(Modifier.width(3.dp))
-                            Text(
-                                text = if (ui.loadedModelId == active.id) "Loaded" else "Ready",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = DreamColors.SuccessTeal
-                            )
-                        } else {
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = Color(0xFFFEF3C7)
-                            ) {
-                                Text(
-                                    text = "Tap to download (${active.sizeLabel})",
-                                    fontSize = 10.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = Color(0xFF92400E),
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                )
-                            }
-                        }
-                    }
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Memory,
+                        contentDescription = null,
+                        tint = if (!isCloud) Color.White else DreamColors.SlateInk,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
                     Text(
-                        text = active.name,
-                        fontSize = 16.sp,
+                        text = "Offline NPU",
+                        fontSize = 12.5.sp,
                         fontWeight = FontWeight.Bold,
-                        color = DreamColors.DeepInk,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        color = if (!isCloud) Color.White else DreamColors.DeepInk
                     )
                 }
-                Icon(
-                    imageVector = Icons.Filled.KeyboardArrowDown,
-                    contentDescription = "Switch model",
-                    tint = DreamColors.SlateInk,
-                    modifier = Modifier.size(26.dp)
-                )
+            }
+            Surface(
+                onClick = { if (!isCloud) onToggleCloudEngine(true) },
+                shape = RoundedCornerShape(14.dp),
+                color = if (isCloud) DreamColors.CloudBlue else DreamColors.GlassSurfaceStrong,
+                border = BorderStroke(1.dp, if (isCloud) DreamColors.CloudBlue else DreamColors.GlassBorder),
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("engine_mode_cloud")
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Cloud,
+                        contentDescription = null,
+                        tint = if (isCloud) Color.White else DreamColors.CloudBlue,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = "Cloud HD · 500+",
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (isCloud) Color.White else DreamColors.DeepInk
+                    )
+                }
             }
         }
 
-        // Compact 1-tap Fast Pack Upgrade banner (only when base .gguf is already downloaded)
+        val active = ui.activeModel
+        val activeCloud = CloudflareAiClient.findModel(ui.settings.cloudModelId)
+        val cloudConfigured = ui.settings.cloudflareAccountId.isNotBlank() &&
+            ui.settings.cloudflareApiToken.isNotBlank()
+
+        if (ui.settings.useCloudEngine) {
+            GlassCard(
+                onClick = onOpenAdvancedSettings,
+                goldAccentBorder = true,
+                cornerRadius = 20.dp,
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("cloud_model_picker_card")
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(46.dp)
+                            .clip(RoundedCornerShape(13.dp))
+                            .background(DreamColors.CloudBlue.copy(alpha = 0.14f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Cloud,
+                            contentDescription = activeCloud.name,
+                            tint = DreamColors.CloudBlue,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = "Cloudflare AI",
+                                fontSize = 12.sp,
+                                color = DreamColors.MutedInk,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            if (cloudConfigured) {
+                                Icon(
+                                    imageVector = Icons.Filled.CheckCircle,
+                                    contentDescription = "Ready",
+                                    tint = DreamColors.SuccessTeal,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(Modifier.width(3.dp))
+                                Text(
+                                    text = "Ready · 500+ tok",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = DreamColors.SuccessTeal
+                                )
+                            } else {
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = Color(0xFFFEF3C7)
+                                ) {
+                                    Text(
+                                        text = "Tap to add Account ID & Token",
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = Color(0xFF92400E),
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+                        }
+                        Text(
+                            text = activeCloud.name,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = DreamColors.DeepInk,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = "Configure Cloud Model",
+                        tint = DreamColors.SlateInk,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+            }
+        } else {
+            // Model Picker Card (Mindix exact layout)
+            GlassCard(
+                onClick = onOpenModels,
+                goldAccentBorder = true,
+                cornerRadius = 20.dp,
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("model_picker_card")
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Image(
+                        painter = painterResource(active.thumbRes),
+                        contentDescription = active.name,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(RoundedCornerShape(13.dp))
+                            .border(1.dp, DreamColors.SoftGoldBorder, RoundedCornerShape(13.dp))
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = "Model",
+                                fontSize = 12.sp,
+                                color = DreamColors.MutedInk,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            if (ui.isActiveModelDownloaded) {
+                                Icon(
+                                    imageVector = Icons.Filled.CheckCircle,
+                                    contentDescription = "Downloaded",
+                                    tint = DreamColors.SuccessTeal,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(Modifier.width(3.dp))
+                                Text(
+                                    text = if (ui.loadedModelId == active.id) "Loaded" else "Ready",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = DreamColors.SuccessTeal
+                                )
+                            } else {
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = Color(0xFFFEF3C7)
+                                ) {
+                                    Text(
+                                        text = "Tap to download (${active.sizeLabel})",
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = Color(0xFF92400E),
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+                        }
+                        Text(
+                            text = active.name,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = DreamColors.DeepInk,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.Filled.KeyboardArrowDown,
+                        contentDescription = "Switch model",
+                        tint = DreamColors.SlateInk,
+                        modifier = Modifier.size(26.dp)
+                    )
+                }
+            }
+        }
+
+        // Compact 1-tap Fast Pack Upgrade banner (only when Offline mode & base model downloaded)
         val fastPackDelta = ui.activeFastPackMissing
-        if (ui.isActiveModelDownloaded && fastPackDelta != null) {
+        if (!ui.settings.useCloudEngine && ui.isActiveModelDownloaded && fastPackDelta != null) {
             Surface(
                 onClick = onUpgradeFastPack,
                 shape = RoundedCornerShape(16.dp),
@@ -667,8 +831,15 @@ fun GenerateScreen(
                         )
                     }
                 }
-                MiniInfoPill("${ui.settings.width}×${ui.settings.height}")
-                MiniInfoPill("${ui.settings.steps} steps")
+                if (ui.settings.useCloudEngine) {
+                    val cloudW = if (activeCloud.supportsCustomSize) ui.settings.cloudWidth else 1024
+                    val cloudH = if (activeCloud.supportsCustomSize) ui.settings.cloudHeight else 1024
+                    MiniInfoPill("${cloudW}×${cloudH}")
+                    MiniInfoPill("${ui.settings.cloudSteps.coerceIn(1, activeCloud.maxSteps)} steps")
+                } else {
+                    MiniInfoPill("${ui.settings.width}×${ui.settings.height}")
+                    MiniInfoPill("${ui.settings.steps} steps")
+                }
                 MiniInfoPill("CFG ${String.format("%.1f", ui.settings.cfgScale)}")
                 if (ui.settings.parsedSeed >= 0L) {
                     MiniInfoPill("Seed ${ui.settings.parsedSeed}")

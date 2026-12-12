@@ -23,7 +23,14 @@ data class StudioSettings(
     val autoFaceDetailer: Boolean = false,
     val autoHandDetailer: Boolean = false,
     val faceDetailerSteps: Int = 12,
-    val faceDetailerStrength: Float = 0.38f
+    val faceDetailerStrength: Float = 0.38f,
+    val useCloudEngine: Boolean = false,
+    val cloudflareAccountId: String = "",
+    val cloudflareApiToken: String = "",
+    val cloudModelId: String = CloudflareAiClient.DEFAULT_MODEL_ID,
+    val cloudWidth: Int = 1024,
+    val cloudHeight: Int = 1024,
+    val cloudSteps: Int = 6
 ) {
     val parsedSeed: Long
         get() = seedText.trim().toLongOrNull() ?: -1L
@@ -126,7 +133,15 @@ class SettingsStore(context: Context) {
             autoFaceDetailer = prefs.getBoolean("auto_face_detailer", false),
             autoHandDetailer = prefs.getBoolean("auto_hand_detailer", false),
             faceDetailerSteps = prefs.getInt("face_detailer_steps", 12).coerceIn(6, 28),
-            faceDetailerStrength = prefs.getFloat("face_detailer_strength", 0.38f).coerceIn(0.25f, 0.55f)
+            faceDetailerStrength = prefs.getFloat("face_detailer_strength", 0.38f).coerceIn(0.25f, 0.55f),
+            useCloudEngine = prefs.getBoolean("use_cloud_engine", false),
+            cloudflareAccountId = prefs.getString("cf_account_id", "") ?: "",
+            cloudflareApiToken = prefs.getString("cf_api_token", "") ?: "",
+            cloudModelId = prefs.getString("cf_model_id", CloudflareAiClient.DEFAULT_MODEL_ID)
+                ?: CloudflareAiClient.DEFAULT_MODEL_ID,
+            cloudWidth = prefs.getInt("cf_width", 1024).coerceIn(256, 2048),
+            cloudHeight = prefs.getInt("cf_height", 1024).coerceIn(256, 2048),
+            cloudSteps = prefs.getInt("cf_steps", 6).coerceIn(1, 30)
         )
     }
 
@@ -148,6 +163,13 @@ class SettingsStore(context: Context) {
             .putBoolean("auto_hand_detailer", s.autoHandDetailer)
             .putInt("face_detailer_steps", s.faceDetailerSteps.coerceIn(6, 28))
             .putFloat("face_detailer_strength", s.faceDetailerStrength)
+            .putBoolean("use_cloud_engine", s.useCloudEngine)
+            .putString("cf_account_id", CloudflareAiClient.extractAccountId(s.cloudflareAccountId))
+            .putString("cf_api_token", s.cloudflareApiToken.trim())
+            .putString("cf_model_id", s.cloudModelId)
+            .putInt("cf_width", s.cloudWidth.coerceIn(256, 2048))
+            .putInt("cf_height", s.cloudHeight.coerceIn(256, 2048))
+            .putInt("cf_steps", s.cloudSteps.coerceIn(1, 30))
             .apply()
     }
 
@@ -182,6 +204,13 @@ class SettingsStore(context: Context) {
             ResolutionPreset("512×768 (CPU Portrait)", 512, 768),
             ResolutionPreset("768×512 (CPU Wide)", 768, 512),
             ResolutionPreset("768×768 (CPU HD)", 768, 768)
+        )
+
+        val cloudResolutionPresets = listOf(
+            ResolutionPreset("1024×1024 (Square HD)", 1024, 1024),
+            ResolutionPreset("768×1024 (Portrait HD)", 768, 1024),
+            ResolutionPreset("896×1152 (Full Body HD)", 896, 1152),
+            ResolutionPreset("1024×768 (Wide HD)", 1024, 768)
         )
 
         val stepPresets = listOf(10, 16, 22, 28)

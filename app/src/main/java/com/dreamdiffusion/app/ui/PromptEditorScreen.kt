@@ -299,7 +299,8 @@ fun PromptEditorScreen(
                 if (ui.prompt.isNotBlank()) {
                     ClipTokenMeterBar(
                         tokenCount = clipTokenCount,
-                        exactInfo = ui.posTokenInfo,
+                        exactInfo = if (ui.settings.useCloudEngine) null else ui.posTokenInfo,
+                        maxBudgetOverride = if (ui.settings.useCloudEngine) 500 else 77,
                         compressedBadge = ui.lastPosCompressBadge,
                         showSortButton = ui.prompt.contains(","),
                         onCompress = onCompressPositive,
@@ -513,7 +514,8 @@ fun PromptEditorScreen(
                 if (ui.settings.negativePrompt.isNotBlank()) {
                     ClipTokenMeterBar(
                         tokenCount = negClipTokenCount,
-                        exactInfo = ui.negTokenInfo,
+                        exactInfo = if (ui.settings.useCloudEngine) null else ui.negTokenInfo,
+                        maxBudgetOverride = if (ui.settings.useCloudEngine) 500 else 77,
                         compressedBadge = ui.lastNegCompressBadge,
                         showSortButton = false,
                         onCompress = onCompressNegative,

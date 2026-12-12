@@ -7,6 +7,7 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.dreamdiffusion.app.data.CloudflareAiClient
 import com.dreamdiffusion.app.data.CloudinaryUploader
 import com.dreamdiffusion.app.data.CustomChipStore
 import com.dreamdiffusion.app.data.PromptChipCatalog
@@ -94,7 +95,9 @@ data class StudioUiState(
     val isImportingEmbedding: Boolean = false,
     val downloadingEmbeddingIds: Set<String> = emptySet(),
     val embeddingWarning: String? = null,
-    val autoSyncedNegCount: Int = 0
+    val autoSyncedNegCount: Int = 0,
+    val isTestingCloudToken: Boolean = false,
+    val cloudTokenStatus: String? = null
 ) {
     val activeModel: SdModelSpec
         get() = models.firstOrNull { it.id == settings.selectedModelId } ?: models.first()
@@ -500,9 +503,12 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 } else {
                     current
                 }
+                val isCloud = _ui.value.settings.useCloudEngine
+                val targetBudget = if (isCloud) 500 else 75
+                val maxDisplay = if (isCloud) 500 else 77
                 val expanded = PromptEnhancer.enhance(
                     raw = baseEnglish,
-                    maxTargetTokens = 75,
+                    maxTargetTokens = targetBudget,
                     tokenCounter = ::measureRealOrConservativeTokens
                 )
                 val tokCount = measureRealOrConservativeTokens(expanded)
@@ -514,8 +520,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     )
                 }
                 _toast.tryEmit(
-                    if (hasTamil) "Translated & Smart Expanded ($tokCount / 77 tok ✓)"
-                    else "Smart Expanded ($tokCount / 77 tok ✓)"
+                    if (hasTamil) "Translated & Smart Expanded ($tokCount / $maxDisplay tok ✓)"
+                    else "Smart Expanded ($tokCount / $maxDisplay tok ✓)"
                 )
             } catch (_: Throwable) {
                 _toast.tryEmit("Connect internet once to download offline Tamil pack (~30 MB)")
@@ -558,17 +564,22 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             return
         }
         val stems = _ui.value.importedEmbeddings.map { it.stem }.toSet()
+        val isCloud = _ui.value.settings.useCloudEngine
+        val targetBudget = if (isCloud) 500 else 75
+        val maxDisplay = if (isCloud) 500 else 77
         viewModelScope.launch(Dispatchers.IO) {
-            val serverReady = LocalDreamEngine.isServerReady()
+            val serverReady = !isCloud && LocalDreamEngine.isServerReady()
             val res = PromptCompressor.compressPrompt(
                 prompt = current,
                 isNegative = false,
                 protectedEmbeddings = stems,
-                maxTargetTokens = 75,
+                maxTargetTokens = targetBudget,
                 tokenCounter = ::measureRealOrConservativeTokens
             )
             if (res.compressed != current) {
-                val exactPos = if (serverReady) {
+                val exactPos = if (isCloud) {
+                    null
+                } else if (serverReady) {
                     LocalDreamEngine.tokenize(res.compressed)
                 } else {
                     TokenizeResult(count = res.afterTokens, maxLength = 77, overflowOffset = -1)
@@ -583,10 +594,10 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     if (diff > 0) "Positive சுருக்கப்பட்டது: ${res.beforeTokens} → ${res.afterTokens} (-$diff tok ✓)"
                     else "Prompt சுத்தமாக்கப்பட்டது (${res.afterTokens} tok ✓)"
                 )
-            } else if (res.beforeTokens <= 75) {
+            } else if (res.beforeTokens <= targetBudget) {
                 _toast.tryEmit("Prompt ஏற்கனவே சுருக்கமாக உள்ளது (${res.beforeTokens} tok ✓)")
             } else {
-                _toast.tryEmit("Custom வார்த்தைகள் அதிகம் உள்ளன (${res.beforeTokens} / 77 tok)")
+                _toast.tryEmit("Custom வார்த்தைகள் அதிகம் உள்ளன (${res.beforeTokens} / $maxDisplay tok)")
             }
         }
     }
@@ -598,19 +609,24 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             return
         }
         val stems = _ui.value.importedEmbeddings.map { it.stem }.toSet()
+        val isCloud = _ui.value.settings.useCloudEngine
+        val targetBudget = if (isCloud) 500 else 75
+        val maxDisplay = if (isCloud) 500 else 77
         viewModelScope.launch(Dispatchers.IO) {
-            val serverReady = LocalDreamEngine.isServerReady()
+            val serverReady = !isCloud && LocalDreamEngine.isServerReady()
             val res = PromptCompressor.compressPrompt(
                 prompt = current,
                 isNegative = true,
                 protectedEmbeddings = stems,
-                maxTargetTokens = 75,
+                maxTargetTokens = targetBudget,
                 tokenCounter = ::measureRealOrConservativeTokens
             )
             if (res.compressed != current) {
                 val nextSettings = _ui.value.settings.copy(negativePrompt = res.compressed)
                 settingsStore.save(nextSettings)
-                val exactNeg = if (serverReady) {
+                val exactNeg = if (isCloud) {
+                    null
+                } else if (serverReady) {
                     LocalDreamEngine.tokenize(res.compressed)
                 } else {
                     TokenizeResult(count = res.afterTokens, maxLength = 77, overflowOffset = -1)
@@ -628,10 +644,10 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     if (diff > 0) "Negative சுருக்கப்பட்டது: ${res.beforeTokens} → ${res.afterTokens} (-$diff tok ✓)"
                     else "Negative சுத்தமாக்கப்பட்டது (${res.afterTokens} tok ✓)"
                 )
-            } else if (res.beforeTokens <= 75) {
+            } else if (res.beforeTokens <= targetBudget) {
                 _toast.tryEmit("Negative ஏற்கனவே சுருக்கமாக உள்ளது (${res.beforeTokens} tok ✓)")
             } else {
-                _toast.tryEmit("Protected embeddings நீங்கலாக சில வார்த்தைகளைக் குறைக்கவும் (${res.beforeTokens} / 77 tok)")
+                _toast.tryEmit("Protected embeddings நீங்கலாக சில வார்த்தைகளைக் குறைக்கவும் (${res.beforeTokens} / $maxDisplay tok)")
             }
         }
     }
@@ -1117,14 +1133,45 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         _ui.update { it.copy(settings = next) }
     }
 
-    fun generate(onNeedModelDownload: () -> Unit = {}) {
+    fun verifyCloudflareToken() {
+        val s = _ui.value.settings
+        if (_ui.value.isTestingCloudToken) return
+        viewModelScope.launch {
+            _ui.update { it.copy(isTestingCloudToken = true, cloudTokenStatus = "Checking Cloudflare…") }
+            val res = CloudflareAiClient.verifyToken(s.cloudflareAccountId, s.cloudflareApiToken)
+            res.onSuccess { msg ->
+                _ui.update { it.copy(isTestingCloudToken = false, cloudTokenStatus = msg) }
+                _toast.tryEmit(msg)
+            }.onFailure { err ->
+                val msg = err.message ?: "Verification failed"
+                _ui.update { it.copy(isTestingCloudToken = false, cloudTokenStatus = msg) }
+                _toast.tryEmit(msg.take(140))
+            }
+        }
+    }
+
+    fun generate(
+        onNeedModelDownload: () -> Unit = {},
+        onNeedCloudSetup: () -> Unit = {}
+    ) {
         val cur = _ui.value
         if (cur.isGenerating) return
+        val isCloud = cur.settings.useCloudEngine
         val spec = cur.activeModel
-        if (!cur.isActiveModelDownloaded) {
-            _toast.tryEmit("Download ${spec.name} first!")
-            onNeedModelDownload()
-            return
+        val cloudModel = CloudflareAiClient.findModel(cur.settings.cloudModelId)
+
+        if (isCloud) {
+            if (cur.settings.cloudflareAccountId.isBlank() || cur.settings.cloudflareApiToken.isBlank()) {
+                _toast.tryEmit("Settings → Cloud HD-ல் Account ID & API Token கொடுக்கவும்")
+                onNeedCloudSetup()
+                return
+            }
+        } else {
+            if (!cur.isActiveModelDownloaded) {
+                _toast.tryEmit("Download ${spec.name} first!")
+                onNeedModelDownload()
+                return
+            }
         }
         val rawPrompt = cur.prompt.trim()
         if (rawPrompt.isEmpty()) {
@@ -1135,7 +1182,11 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             _toast.tryEmit("Select a source photo for Img2Img")
             return
         }
-        if (cur.mode == GenMode.IMG2IMG && !ModelCatalog.hasImg2ImgSupport(appCtx, spec)) {
+        if (isCloud && cur.mode == GenMode.IMG2IMG && !cloudModel.supportsImg2Img) {
+            _toast.tryEmit("${cloudModel.shortName} Txt2Img மட்டும்; Img2Img-க்கு FLUX.2 அல்லது SDXL தேர்வு செய்க")
+            return
+        }
+        if (!isCloud && cur.mode == GenMode.IMG2IMG && !ModelCatalog.hasImg2ImgSupport(appCtx, spec)) {
             _toast.tryEmit("Selected model package does not include Img2Img encoder")
             return
         }
@@ -1153,9 +1204,11 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 lastEngineError = null,
                 elapsedSec = 0,
                 stepCompleted = 0,
-                stepTotal = cur.settings.steps,
+                stepTotal = if (isCloud) 0 else cur.settings.steps,
                 statusLabel = if (hasTamil) {
                     "Translating Tamil → English…"
+                } else if (isCloud) {
+                    "Sending to ${cloudModel.shortName} (Cloud HD)…"
                 } else if (cur.loadedModelId == spec.id) {
                     "Encoding prompt…"
                 } else if (spec.isNpu) {
@@ -1210,7 +1263,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                             it.copy(
                                 lastTranslatedPrompt = translated,
                                 isTamilPackReady = true,
-                                statusLabel = if (cur.loadedModelId == spec.id) "Encoding prompt…" else if (spec.isNpu) "Starting Hexagon NPU…" else "Starting MNN CPU…"
+                                statusLabel = if (isCloud) "Sending to ${cloudModel.shortName} (Cloud HD)…" else if (cur.loadedModelId == spec.id) "Encoding prompt…" else if (spec.isNpu) "Starting Hexagon NPU…" else "Starting MNN CPU…"
                             )
                         }
                         translated
@@ -1231,7 +1284,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 val finalPrompt = if (cur.settings.autoEnhancePrompt) {
                     PromptEnhancer.enhance(
                         raw = prioritizedPrompt,
-                        maxTargetTokens = 75,
+                        maxTargetTokens = if (isCloud) 500 else 75,
                         tokenCounter = ::measureRealOrConservativeTokens
                     )
                 } else {
@@ -1260,23 +1313,61 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     cur.settings.parsedSeed
                 }
 
-                val outBmp = LocalDreamEngine.generateImage(
-                    context = appCtx,
-                    modelDir = ModelCatalog.getModelDir(appCtx, spec),
-                    backendType = spec.backendType,
-                    prompt = finalPrompt,
-                    negativePrompt = effectiveNegative,
-                    width = effW,
-                    height = effH,
-                    steps = cur.settings.steps,
-                    cfgScale = cur.settings.cfgScale,
-                    seed = actualSeed,
-                    scheduler = cur.settings.scheduler,
-                    useOpenCl = cur.settings.useOpenCl,
-                    initBitmap = initBmp,
-                    strength = cur.settings.img2ImgStrength,
-                    listener = listener
-                )
+                val outBmp: Bitmap? = if (isCloud) {
+                    _ui.update {
+                        it.copy(
+                            statusLabel = "Generating with ${cloudModel.shortName} (Cloud HD)…",
+                            stepCompleted = 0,
+                            stepTotal = 0
+                        )
+                    }
+                    val cloudW = if (cloudModel.supportsCustomSize) cur.settings.cloudWidth else 1024
+                    val cloudH = if (cloudModel.supportsCustomSize) cur.settings.cloudHeight else 1024
+                    val cloudSteps = cur.settings.cloudSteps.coerceIn(1, cloudModel.maxSteps)
+                    val cloudRes = CloudflareAiClient.generateImage(
+                        accountIdRaw = cur.settings.cloudflareAccountId,
+                        apiTokenRaw = cur.settings.cloudflareApiToken,
+                        model = cloudModel,
+                        prompt = finalPrompt,
+                        negativePrompt = effectiveNegative,
+                        width = cloudW,
+                        height = cloudH,
+                        steps = cloudSteps,
+                        cfgScale = cur.settings.cfgScale,
+                        seed = actualSeed,
+                        initBitmap = initBmp,
+                        img2ImgStrength = cur.settings.img2ImgStrength
+                    )
+                    if (cloudRes.isFailure) {
+                        val errMsg = cloudRes.exceptionOrNull()?.message ?: "Cloud HD generation failed"
+                        if (errMsg == "CANCELLED") {
+                            _toast.tryEmit("Generation stopped")
+                        } else {
+                            _ui.update { it.copy(lastEngineError = errMsg) }
+                            _toast.tryEmit(errMsg.take(140))
+                        }
+                        return@launch
+                    }
+                    cloudRes.getOrNull()
+                } else {
+                    LocalDreamEngine.generateImage(
+                        context = appCtx,
+                        modelDir = ModelCatalog.getModelDir(appCtx, spec),
+                        backendType = spec.backendType,
+                        prompt = finalPrompt,
+                        negativePrompt = effectiveNegative,
+                        width = effW,
+                        height = effH,
+                        steps = cur.settings.steps,
+                        cfgScale = cur.settings.cfgScale,
+                        seed = actualSeed,
+                        scheduler = cur.settings.scheduler,
+                        useOpenCl = cur.settings.useOpenCl,
+                        initBitmap = initBmp,
+                        strength = cur.settings.img2ImgStrength,
+                        listener = listener
+                    )
+                }
 
                 if (outBmp == null) {
                     val err = LocalDreamEngine.getLastError()
@@ -1295,10 +1386,12 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     return@launch
                 }
 
-                _ui.update { it.copy(loadedModelId = spec.id) }
+                if (!isCloud) {
+                    _ui.update { it.copy(loadedModelId = spec.id) }
+                }
                 var finalBitmap = outBmp
                 var faceFixedCount = 0
-                if (cur.settings.autoFaceDetailer && ModelCatalog.hasImg2ImgSupport(appCtx, spec)) {
+                if (cur.settings.autoFaceDetailer && cur.isActiveModelDownloaded && ModelCatalog.hasImg2ImgSupport(appCtx, spec)) {
                     _ui.update {
                         it.copy(
                             statusLabel = "Detecting face (HD Face Pass 2)…",
@@ -1343,7 +1436,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     }
                 }
                 var handFixedCount = 0
-                if (cur.settings.autoHandDetailer && ModelCatalog.hasImg2ImgSupport(appCtx, spec) && LocalDreamEngine.getLastError() != "CANCELLED") {
+                if (cur.settings.autoHandDetailer && cur.isActiveModelDownloaded && ModelCatalog.hasImg2ImgSupport(appCtx, spec) && LocalDreamEngine.getLastError() != "CANCELLED") {
                     _ui.update {
                         it.copy(
                             statusLabel = "Detecting hands…",
@@ -1395,11 +1488,13 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     handFixedCount > 0 -> " · HD Hands"
                     else -> ""
                 }
+                val baseModelLabel = if (isCloud) "Cloud · ${cloudModel.shortName}" else spec.name
+                val usedSteps = if (isCloud) cur.settings.cloudSteps.coerceIn(1, cloudModel.maxSteps) else cur.settings.steps
                 val saved = galleryRepo.saveGenerated(
                     bitmap = finalBitmap,
                     prompt = finalPrompt,
-                    modelName = "${spec.name}$suffixTag",
-                    steps = cur.settings.steps,
+                    modelName = "$baseModelLabel$suffixTag",
+                    steps = usedSteps,
                     cfgScale = cur.settings.cfgScale,
                     seed = actualSeed,
                     elapsedSeconds = totalSec,
@@ -1447,6 +1542,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     fun cancelGeneration() {
         LocalDreamEngine.cancel()
+        CloudflareAiClient.cancel()
         _ui.update { it.copy(statusLabel = "Stopping…") }
     }
 

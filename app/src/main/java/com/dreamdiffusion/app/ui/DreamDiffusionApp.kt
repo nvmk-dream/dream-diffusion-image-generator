@@ -281,6 +281,7 @@ fun DreamDiffusionApp(viewModel: StudioViewModel) {
                         onUpdateSettings = { viewModel.updateSettings(it) },
                         onNegativePromptChange = { viewModel.updateNegativePrompt(it) },
                         onCompressNegative = { viewModel.compressNegativePrompt() },
+                        onVerifyCloudToken = { viewModel.verifyCloudflareToken() },
                         onCleanLegacyGguf = { viewModel.cleanLegacyGgufFiles() },
                         onDownloadTamilPack = { viewModel.downloadTamilPack() },
                         onDeleteTamilPack = { viewModel.deleteTamilPack() },
@@ -310,7 +311,10 @@ fun DreamDiffusionApp(viewModel: StudioViewModel) {
                         onDismissEmbeddingWarning = { viewModel.dismissEmbeddingWarning() },
                         onSaveAndGenerate = {
                             subScreen = SubScreen.NONE
-                            viewModel.generate(onNeedModelDownload = { subScreen = SubScreen.MODELS })
+                            viewModel.generate(
+                                onNeedModelDownload = { subScreen = SubScreen.MODELS },
+                                onNeedCloudSetup = { subScreen = SubScreen.ADVANCED_SETTINGS }
+                            )
                         }
                     )
 
@@ -320,13 +324,19 @@ fun DreamDiffusionApp(viewModel: StudioViewModel) {
                             onOpenModels = { subScreen = SubScreen.MODELS },
                             onUpgradeFastPack = { triggerDownload(ui.activeModel) },
                             onOpenAdvancedSettings = { subScreen = SubScreen.ADVANCED_SETTINGS },
+                            onToggleCloudEngine = { enabled ->
+                                viewModel.updateSettings { it.copy(useCloudEngine = enabled) }
+                            },
                             onOpenPromptEditor = { subScreen = SubScreen.PROMPT_EDITOR },
                             onPromptChange = { viewModel.updatePrompt(it) },
                             onModeChange = { viewModel.setMode(it) },
                             onSourceImagePicked = { viewModel.setSourceImageUri(it) },
                             onStrengthChange = { v -> viewModel.updateSettings { it.copy(img2ImgStrength = v) } },
                             onGenerate = {
-                                viewModel.generate(onNeedModelDownload = { subScreen = SubScreen.MODELS })
+                                viewModel.generate(
+                                    onNeedModelDownload = { subScreen = SubScreen.MODELS },
+                                    onNeedCloudSetup = { subScreen = SubScreen.ADVANCED_SETTINGS }
+                                )
                             },
                             onCancel = { viewModel.cancelGeneration() },
                             onToggleFavorite = { viewModel.toggleFavorite(it) },
@@ -384,6 +394,7 @@ fun DreamDiffusionApp(viewModel: StudioViewModel) {
                             onUpdateSettings = { viewModel.updateSettings(it) },
                             onNegativePromptChange = { viewModel.updateNegativePrompt(it) },
                             onCompressNegative = { viewModel.compressNegativePrompt() },
+                            onVerifyCloudToken = { viewModel.verifyCloudflareToken() },
                             onCleanLegacyGguf = { viewModel.cleanLegacyGgufFiles() },
                             onDownloadTamilPack = { viewModel.downloadTamilPack() },
                             onDeleteTamilPack = { viewModel.deleteTamilPack() },
