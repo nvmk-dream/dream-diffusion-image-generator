@@ -489,29 +489,42 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             _toast.tryEmit("Type a short idea first, then tap ✨")
             return
         }
-        if (TamilPromptTranslator.containsTamil(current)) {
-            viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val hasTamil = TamilPromptTranslator.containsTamil(current)
+            if (hasTamil) {
                 _ui.update { it.copy(isTranslatingPrompt = true) }
-                try {
-                    val en = TamilPromptTranslator.translateToEnglish(current) { st ->
-                        _toast.tryEmit(st)
-                    }
+            }
+            try {
+                val baseEnglish = if (hasTamil) {
+                    TamilPromptTranslator.translateToEnglish(current) { st -> _toast.tryEmit(st) }
+                } else {
+                    current
+                }
+                val expanded = PromptEnhancer.enhance(
+                    raw = baseEnglish,
+                    maxTargetTokens = 75,
+                    tokenCounter = ::measureRealOrConservativeTokens
+                )
+                val tokCount = measureRealOrConservativeTokens(expanded)
+                withContext(Dispatchers.Main) {
                     applyPositiveAndSyncNegative(
-                        newPrompt = PromptEnhancer.enhance(en),
-                        translatedOverride = en,
-                        tamilReadyOverride = true
+                        newPrompt = expanded,
+                        translatedOverride = if (hasTamil) baseEnglish else null,
+                        tamilReadyOverride = if (hasTamil) true else null
                     )
-                    _toast.tryEmit("Translated & enhanced offline!")
-                } catch (_: Throwable) {
-                    _toast.tryEmit("Connect internet once to download offline Tamil pack (~30 MB)")
-                } finally {
+                }
+                _toast.tryEmit(
+                    if (hasTamil) "Translated & Smart Expanded ($tokCount / 77 tok ✓)"
+                    else "Smart Expanded ($tokCount / 77 tok ✓)"
+                )
+            } catch (_: Throwable) {
+                _toast.tryEmit("Connect internet once to download offline Tamil pack (~30 MB)")
+            } finally {
+                if (hasTamil) {
                     _ui.update { it.copy(isTranslatingPrompt = false) }
                 }
             }
-            return
         }
-        applyPositiveAndSyncNegative(PromptEnhancer.enhance(current))
-        _toast.tryEmit("Prompt enhanced offline!")
     }
 
     fun refreshTokenCounts() {
@@ -1216,7 +1229,11 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     extraByGroup = extraByGroup
                 )
                 val finalPrompt = if (cur.settings.autoEnhancePrompt) {
-                    PromptEnhancer.enhance(prioritizedPrompt)
+                    PromptEnhancer.enhance(
+                        raw = prioritizedPrompt,
+                        maxTargetTokens = 75,
+                        tokenCounter = ::measureRealOrConservativeTokens
+                    )
                 } else {
                     prioritizedPrompt
                 }

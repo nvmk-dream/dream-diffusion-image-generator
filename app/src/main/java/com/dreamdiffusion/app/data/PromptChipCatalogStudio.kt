@@ -88,7 +88,7 @@ object PromptChipCatalogStudio {
     val bodyPoseGroup = PromptChipGroup(
         id = "body_pose",
         title = "உடல் Pose",
-        subtitle = "உடல் நிலை / போஸ் (15 photo cards · Single Select)",
+        subtitle = "நிற்றல் & அசைவு நிலைகள் (12 photo cards · Single Select)",
         thumbnailAspectRatio = 0.78f,
         fitFullImage = true,
         centerImage = true,
@@ -96,9 +96,6 @@ object PromptChipCatalogStudio {
             PromptChipOption("pose_standing", "நேர் நிற்றல்", "standing naturally facing camera", info = "Balanced full or medium upright pose", drawableRes = R.drawable.pose_standing),
             PromptChipOption("pose_contrapposto", "இடுப்பு சாய்வு", "standing in relaxed contrapposto hip tilt pose", info = "Weight shifted on one leg for natural curve", drawableRes = R.drawable.pose_contrapposto),
             PromptChipOption("pose_walking", "நடை போஸ்", "walking forward mid-stride candid photo", info = "Natural street motion shot", drawableRes = R.drawable.pose_walking),
-            PromptChipOption("pose_sitting_casual", "சாதாரண அமர்வு", "sitting comfortably in a casual pose", info = "Relaxed chair, bench, or sofa pose", drawableRes = R.drawable.pose_sitting_casual),
-            PromptChipOption("pose_sitting_cross", "சம்மணமிட்டு அமர்வு", "sitting cross-legged relaxed posture", info = "Cozy floor, bed, or terrace pose", drawableRes = R.drawable.pose_sitting_cross),
-            PromptChipOption("pose_sitting_edge", "விளிம்பில் அமர்வு", "sitting gracefully on edge of seat", info = "Elongated posture portrait", drawableRes = R.drawable.pose_sitting_edge),
             PromptChipOption("pose_leaning_wall", "சுவரில் சாய்ந்து", "leaning casually against a wall", info = "Relaxed urban or indoor backdrop pose", drawableRes = R.drawable.pose_leaning_wall),
             PromptChipOption("pose_over_shoulder", "திரும்பிப் பார்த்தல்", "turned away looking back over shoulder", info = "Highlights hair, profile, and candid mood", drawableRes = R.drawable.pose_over_shoulder),
             PromptChipOption("pose_side_profile", "பக்கவாட்டு போஸ்", "standing in clean side profile pose", info = "Shows side silhouette and jawline", drawableRes = R.drawable.pose_side_profile),
@@ -108,6 +105,55 @@ object PromptChipCatalogStudio {
             PromptChipOption("pose_lounging", "சாய்ந்து ஓய்வு", "lounging relaxed on sofa leaning back", info = "Comfortable cozy indoor frame", drawableRes = R.drawable.pose_lounging),
             PromptChipOption("pose_dancing", "நடன போஸ்", "graceful expressive Indian dance pose", info = "Dynamic artistic movement", drawableRes = R.drawable.pose_dancing),
             PromptChipOption("pose_railing", "கைப்பிடியில் சாய்வு", "leaning forward gently on balcony railing", info = "Scenic outdoor / sunset portrait", drawableRes = R.drawable.pose_railing)
+        )
+    )
+
+    val sittingPoseGroup = PromptChipGroup(
+        id = "sitting_pose",
+        title = "அமரும் Pose (Sitting)",
+        subtitle = "அமர்வு & குந்து நிலைகள் (10 photo cards · Single Select)",
+        thumbnailAspectRatio = 0.80f,
+        fitFullImage = true,
+        centerImage = true,
+        options = listOf(
+            PromptChipOption("pose_sitting_casual", "சாதாரண அமர்வு", "sitting comfortably in a casual pose", info = "Relaxed chair, bench, or sofa pose", drawableRes = R.drawable.pose_sitting_casual),
+            PromptChipOption("pose_sitting_cross", "சம்மணமிட்டு அமர்வு", "sitting cross-legged relaxed posture", info = "Cozy floor, bed, or terrace pose", drawableRes = R.drawable.pose_sitting_cross),
+            PromptChipOption("pose_sitting_edge", "விளிம்பில் அமர்வு", "sitting gracefully on edge of seat", info = "Elongated posture portrait", drawableRes = R.drawable.pose_sitting_edge),
+            PromptChipOption("pose_sit_wide_front", "தரையில் அகல அமர்வு", "sitting on floor facing front with knees wide apart and hands resting on lap", info = "Traditional open-knee floor portrait pose", drawableRes = R.drawable.pose_sit_wide_front),
+            PromptChipOption("pose_sit_cross_side", "சம்மணம் பக்கப் பார்வை", "sitting cross-legged on floor looking calmly to the side with hands clasped", info = "Serene side-gaze seated floor pose", drawableRes = R.drawable.pose_sit_cross_side),
+            PromptChipOption("pose_sit_hug_knees", "முழங்கால் கட்டி சாய்வு", "sitting curled up hugging knees with head resting down on crossed arms", info = "Intimate introspective huddled sitting pose", drawableRes = R.drawable.pose_sit_hug_knees),
+            PromptChipOption("pose_sit_ankle_hold", "கணுக்கால் பிடித்த அமர்வு", "sitting in side profile with knees bent forward and both hands holding ankles", info = "Side-angle seated stretch posture", drawableRes = R.drawable.pose_sit_ankle_hold),
+            PromptChipOption("pose_sit_one_knee_up", "ஒரு கால் உயர்த்தி அமர்வு", "sitting on floor with one knee raised upright and arm resting comfortably on knee", info = "Casual asymmetrical seated floor pose", drawableRes = R.drawable.pose_sit_one_knee_up),
+            PromptChipOption("pose_sit_squat_low", "குந்து / மண்டியிட்ட அமர்வு", "squatting low close to the ground in saree with forearms resting on knees", info = "Traditional village courtyard low crouch pose", drawableRes = R.drawable.pose_sit_squat_low),
+            PromptChipOption("pose_sit_wide_crouch", "அகல குந்து நிலை", "deep wide squat pose facing camera with one knee angled out and hands down", info = "Grounded low squat portrait stance", drawableRes = R.drawable.pose_sit_wide_crouch)
+        )
+    )
+
+    val sleepingPoseGroup = PromptChipGroup(
+        id = "sleeping_pose",
+        title = "தூங்கும் Pose (Sleeping)",
+        subtitle = "பாய் & படுக்கை தூக்க நிலைகள் (17 photo cards · Single Select)",
+        thumbnailAspectRatio = 0.78f,
+        fitFullImage = true,
+        centerImage = true,
+        options = listOf(
+            PromptChipOption("pose_sleep_mat_back", "பாயில் மல்லாந்து தூக்கம்", "sleeping peacefully flat on back on a woven straw mat with pillow, eyes closed, hands relaxed", info = "Traditional floor mat back-sleeping pose", drawableRes = R.drawable.pose_sleep_mat_back),
+            PromptChipOption("pose_sleep_mat_side", "பாயில் பக்கவாட்டு தூக்கம்", "sleeping calmly on side on a woven straw mat with head on pillow, knees softly bent", info = "Natural side-lying mat sleeping pose", drawableRes = R.drawable.pose_sleep_mat_side),
+            PromptChipOption("pose_sleep_01_half_bend", "ஒரு கால் மடக்கி தூக்கம்", "lying on back asleep on bed with one knee bent outward and relaxed arms", info = "Overhead relaxed half-bent sleeping pose", drawableRes = R.drawable.pose_sleep_01_half_bend),
+            PromptChipOption("pose_sleep_02_fetal_left", "சுருண்டு பக்கவாட்டு (இடது)", "curled fetal side sleeping pose facing left on bed with knees tucked", info = "Cozy curled side-sleep posture", drawableRes = R.drawable.pose_sleep_02_fetal_left),
+            PromptChipOption("pose_sleep_03_prone_turn", "குப்புற தலை திருப்பி தூக்கம்", "sleeping face down on stomach with head turned sideways and knees slightly angled", info = "Relaxed prone stomach sleeping pose", drawableRes = R.drawable.pose_sleep_03_prone_turn),
+            PromptChipOption("pose_sleep_04_back_spread", "நேராக விரிந்த மல்லாந்து", "sleeping flat on back on bed with legs slightly spread and arms resting calmly", info = "Centered peaceful supine bed sleep", drawableRes = R.drawable.pose_sleep_04_back_spread),
+            PromptChipOption("pose_sleep_05_side_hug_right", "பக்கவாட்டு போர்வை அணைப்பு", "side sleeping tucked closely into blanket facing right with eyes closed", info = "Warm tucked side-sleep pose", drawableRes = R.drawable.pose_sleep_05_side_hug_right),
+            PromptChipOption("pose_sleep_06_pillow_cuddle", "தலையணை அணைத்து தூக்கம்", "sleeping on side cuddling a soft white pillow closely with bent legs", info = "Cozy pillow-hugging side pose", drawableRes = R.drawable.pose_sleep_06_pillow_cuddle),
+            PromptChipOption("pose_sleep_07_prone_flat", "நேர் குப்புற தூக்கம்", "sleeping straight face down flat on stomach on bed with arms relaxed at sides", info = "Top-down straight prone sleeping pose", drawableRes = R.drawable.pose_sleep_07_prone_flat),
+            PromptChipOption("pose_sleep_08_back_waist", "இடுப்பில் கை வைத்து தூக்கம்", "lying on back asleep with one knee bent sideways and one hand resting on waist", info = "Casual asymmetric supine rest", drawableRes = R.drawable.pose_sleep_08_back_waist),
+            PromptChipOption("pose_sleep_09_hands_head", "தலைக்கு கீழ் கை தூக்கம்", "sleeping flat on back with both hands tucked behind head on pillow", info = "Relaxed arms-behind-head bed pose", drawableRes = R.drawable.pose_sleep_09_hands_head),
+            PromptChipOption("pose_sleep_10_hands_cheek", "கன்னத்தில் கை வைத்து தூக்கம்", "sleeping curled gently on side with both hands tucked under cheek on pillow", info = "Sweet side-sleep hands-under-cheek pose", drawableRes = R.drawable.pose_sleep_10_hands_cheek),
+            PromptChipOption("pose_sleep_11_arms_up_twist", "கைகள் உயர்த்தி சாய்ந்து", "sleeping twisted softly with knees to side and arms raised relaxed overhead", info = "Expressive stretched bed sleep", drawableRes = R.drawable.pose_sleep_11_arms_up_twist),
+            PromptChipOption("pose_sleep_12_prone_knee_up", "ஒரு கால் மடக்கி குப்புற", "sleeping on stomach turned away with one knee bent up and arm under pillow", info = "Natural three-quarter prone sleep pose", drawableRes = R.drawable.pose_sleep_12_prone_knee_up),
+            PromptChipOption("pose_sleep_13_starfish", "ஆழ்ந்த ஓய்வு மல்லாந்து", "sleeping deeply on back in relaxed open starfish posture with arms out", info = "Wide relaxed supine sleeping pose", drawableRes = R.drawable.pose_sleep_13_starfish),
+            PromptChipOption("pose_sleep_14_curled_arms", "கைகள் மடக்கி சுருண்ட தூக்கம்", "sleeping curled gently on side with arms folded close to chest", info = "Soft side-lying calm sleep pose", drawableRes = R.drawable.pose_sleep_14_curled_arms),
+            PromptChipOption("pose_sleep_15_one_arm_up", "ஒரு கை நீட்டி தூக்கம்", "sleeping stretched on bed with one arm extended above head and one knee bent", info = "Airy natural stretching sleep posture", drawableRes = R.drawable.pose_sleep_15_one_arm_up)
         )
     )
 

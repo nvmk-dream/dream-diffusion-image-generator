@@ -19,25 +19,127 @@ object PromptEnhancer {
     }
 
     /**
-     * Zero-MB instant offline RAW camera prompt expander — avoids painterly buzzwords
-     * like "masterpiece" or "cinematic" so SD 1.5 renders genuine photographic textures.
+     * Smart Context-Aware Offline Prompt Expander:
+     * Analyzes style, pose (sleeping/sitting/standing/portrait), hands, lighting, and camera cues,
+     * appends only missing non-conflicting details, and respects the CLIP 75-token budget.
      */
-    fun enhance(raw: String): String {
-        val clean = raw.trim()
+    fun enhance(
+        raw: String,
+        maxTargetTokens: Int = 75,
+        tokenCounter: ((String) -> Int)? = null
+    ): String {
+        val clean = raw.trim().trim(',').trim()
         if (clean.isEmpty()) return randomPrompt()
-        val lower = clean.lowercase()
-        val hasCameraCue = listOf("raw candid", "sony a7", "canon eos", "kodak portra", "unedited", "anime", "illustration", "painting").any { it in lower }
-        if (hasCameraCue && clean.length > 120) return clean
 
-        val isPortrait = listOf(
-            "woman", "girl", "man", "boy", "portrait", "face", "lady",
-            "tamil", "indian", "saree", "smile", "bride", "model", "selfie", "person"
+        val measure: (String) -> Int = tokenCounter ?: { s ->
+            if (s.isBlank()) 2 else (PromptChipCatalog.estimateClipTokens(s) * 1.18f).toInt() + 2
+        }
+
+        val lower = clean.lowercase()
+        val isArtStyle = listOf(
+            "anime", "illustration", "painting", "watercolor", "sketch",
+            "cartoon", "3d render", "cgi", "concept art", "manga"
         ).any { it in lower }
 
-        return if (isPortrait) {
-            "RAW candid photograph, $clean, visible skin pores, natural skin texture, fine stray hairs, soft natural daylight, shot on Sony A7IV 50mm f/1.8, unedited real photo, true-to-life colors, slight Kodak Portra 400 film grain"
+        val isSleeping = listOf("sleeping", "asleep", "lying", "pillow", "straw mat", "fetal", "prone")
+            .any { it in lower }
+        val isSittingOrLow = listOf("sitting", "squatting", "crouch", "kneeling", "seated", "cross-legged")
+            .any { it in lower }
+        val isPortrait = isSleeping || isSittingOrLow || listOf(
+            "woman", "girl", "man", "boy", "portrait", "face", "lady", "headshot",
+            "tamil", "indian", "saree", "kurta", "smile", "bride", "model", "selfie", "person"
+        ).any { it in lower }
+        val isClosePortrait = !isSleeping && !isSittingOrLow && listOf(
+            "close-up", "close up", "headshot", "portrait", "face", "selfie", "chin", "smile"
+        ).any { it in lower }
+        val mentionsHands = isSittingOrLow || isSleeping || listOf(
+            "hand", "hands", "finger", "holding", "waving", "namaste", "chin", "hair", "hug", "cuddle"
+        ).any { it in lower }
+
+        val hasPhotoPrefix = listOf("raw ", "photograph", "photo", "candid", "unedited", "dslr").any { it in lower }
+        val hasSkinCue = listOf("skin texture", "skin pores", "visible pores", "authentic skin").any { it in lower }
+        val hasHandCue = listOf("five fingers", "accurate hands", "natural hands", "proportioned hands").any { it in lower }
+        val hasEyeCue = listOf("eyes closed", "sharp eyes", "expressive eyes", "detailed eyes").any { it in lower }
+        val hasLightingCue = listOf(
+            "daylight", "sunlight", "golden hour", "overcast", "studio light", "window light",
+            "ambient light", "night", "neon", "lamp", "candle", "shadow", "lighting", "backlit"
+        ).any { it in lower }
+        val hasCameraCue = listOf(
+            "sony", "canon", "nikon", "leica", "fujifilm", "kodak",
+            "35mm", "50mm", "85mm", "28mm", "f/1.", "f/2.", "lens", "film grain"
+        ).any { it in lower }
+
+        val additions = mutableListOf<String>()
+
+        if (isArtStyle) {
+            if (!hasLightingCue) additions.add("cinematic lighting, soft balanced shadows")
+            if ("detailed" !in lower && "intricate" !in lower) additions.add("crisp linework, clean detailed shading")
+            if (mentionsHands && !hasHandCue) additions.add("accurate natural five-finger hands")
         } else {
-            "RAW unedited photograph, $clean, natural daylight, authentic textures, realistic shadows, sharp lens focus, shot on Canon EOS R5 35mm f/2.8, true-to-life colors, subtle natural film grain"
+            val prefixNeeded = !hasPhotoPrefix
+            if (isPortrait) {
+                if (!hasSkinCue) additions.add("natural skin texture with visible pores")
+                if (isSleeping) {
+                    if (!hasEyeCue) additions.add("peaceful eyes closed, calm natural expression")
+                    if (!hasHandCue) additions.add("relaxed natural hands and feet")
+                } else {
+                    if (!hasEyeCue) additions.add("sharp expressive eyes")
+                    if (mentionsHands && !hasHandCue) additions.add("natural well-proportioned five-finger hands")
+                }
+            } else {
+                additions.add("authentic natural textures, sharp lens focus")
+            }
+
+            if (!hasLightingCue) {
+                val isIndoorNight = isSleeping || listOf(
+                    "night", "evening", "rain", "cafe", "bedroom", "bed", "indoor", "room", "studio"
+                ).any { it in lower }
+                additions.add(
+                    when {
+                        "night" in lower || "rain" in lower -> "moody realistic ambient night lighting, soft shadows"
+                        isIndoorNight -> "soft warm ambient window light, gentle natural shadows"
+                        else -> "soft natural golden daylight, realistic shadows"
+                    }
+                )
+            }
+
+            if (!hasCameraCue) {
+                val lens = when {
+                    isClosePortrait -> "shot on Canon EOS R5 85mm f/1.8"
+                    isSleeping || isSittingOrLow || "full body" in lower || "wide" in lower -> "shot on Sony A7IV 35mm f/2.0"
+                    else -> "shot on Sony A7IV 50mm f/1.8"
+                }
+                additions.add(lens)
+            }
+
+            if ("true-to-life" !in lower && "film grain" !in lower && "unedited" !in lower) {
+                additions.add("unedited real photo, true-to-life colors")
+            }
+
+            // Build candidate respecting prefix + 75-token budget
+            var current = if (prefixNeeded) {
+                val withPrefix = "RAW candid photograph, $clean"
+                if (measure(withPrefix) <= maxTargetTokens) withPrefix else clean
+            } else {
+                clean
+            }
+
+            for (cue in additions) {
+                val candidate = "$current, $cue"
+                if (measure(candidate) <= maxTargetTokens) {
+                    current = candidate
+                }
+            }
+            return current
         }
+
+        var current = clean
+        for (cue in additions) {
+            val candidate = "$current, $cue"
+            if (measure(candidate) <= maxTargetTokens) {
+                current = candidate
+            }
+        }
+        return current
     }
 }

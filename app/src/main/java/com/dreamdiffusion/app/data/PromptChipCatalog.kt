@@ -375,7 +375,9 @@ object PromptChipCatalog {
             PromptChipSection("sec_accessories", "2", "நகை & அணிகலன்", listOf(PromptChipCatalogStudio.accessoriesGroup), priorityOrder = 280, categoryId = "cat_f", categoryOrder = 2),
             PromptChipSection("sec_makeup", "3", "மேக்கப்", listOf(PromptChipCatalogStudio.makeupGroup), priorityOrder = 290, categoryId = "cat_f", categoryOrder = 3),
             PromptChipSection("sec_body_pose", "4", "உடல் Pose", listOf(PromptChipCatalogStudio.bodyPoseGroup), priorityOrder = 300, categoryId = "cat_f", categoryOrder = 4),
-            PromptChipSection("sec_arm_pose", "5", "கை Pose", listOf(PromptChipCatalogStudio.armPoseGroup), priorityOrder = 310, categoryId = "cat_f", categoryOrder = 5)
+            PromptChipSection("sec_sitting_pose", "5", "அமரும் Pose", listOf(PromptChipCatalogStudio.sittingPoseGroup), priorityOrder = 304, categoryId = "cat_f", categoryOrder = 5),
+            PromptChipSection("sec_sleeping_pose", "6", "தூங்கும் Pose", listOf(PromptChipCatalogStudio.sleepingPoseGroup), priorityOrder = 307, categoryId = "cat_f", categoryOrder = 6),
+            PromptChipSection("sec_arm_pose", "7", "கை Pose", listOf(PromptChipCatalogStudio.armPoseGroup), priorityOrder = 310, categoryId = "cat_f", categoryOrder = 7)
         )
     }
 
@@ -484,7 +486,15 @@ object PromptChipCatalog {
             toggleMultiSelect(currentPrompt, option)
         } else {
             val tokens = splitTokens(currentPrompt)
-            val groupTagsLower = (group.options + extraOptions).map { it.promptTag.lowercase() }.toSet()
+            val exclusivePoseIds = setOf("body_pose", "sitting_pose", "sleeping_pose")
+            val crossGroupOptions = if (group.id in exclusivePoseIds) {
+                sections.flatMap { it.groups }
+                    .filter { it.id in exclusivePoseIds }
+                    .flatMap { it.options + extraByGroup[it.id].orEmpty() }
+            } else {
+                emptyList()
+            }
+            val groupTagsLower = (group.options + extraOptions + crossGroupOptions).map { it.promptTag.lowercase() }.toSet()
             val targetLower = option.promptTag.lowercase()
             val wasSelected = tokens.any { it.lowercase() == targetLower }
             val cleaned = tokens.filterNot { it.lowercase() in groupTagsLower }
@@ -656,6 +666,11 @@ object PromptChipCatalog {
         // 6. Photorealism style guards
         if ("photorealistic" in lower || "hyper-realistic" in lower || "dslr" in lower || "raw photo" in lower) {
             add.addAll(listOf("painting", "illustration", "3d render", "anime", "cartoon", "plastic skin"))
+        }
+
+        // 7. Full-body sitting / squatting / sleeping limb & anatomy guards
+        if (listOf("sleeping", "squatting", "sitting", "kneeling", "lying").any { it in lower }) {
+            add.addAll(listOf("extra limbs", "extra legs", "distorted feet"))
         }
 
         // 7. Complexion protection (prevent whitewashing dark/dusky skin prompts)
