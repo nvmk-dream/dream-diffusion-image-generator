@@ -184,7 +184,7 @@ class GalleryRepository(private val context: Context) {
     fun getShareUri(item: GalleryItem): Uri? {
         val f = File(item.filePath)
         if (!f.exists()) return null
-        return FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", f)
+        return FileProvider.getUriForFile(context, "${context.packageName}.ddfileprovider", f)
     }
 
     private fun persist(items: List<GalleryItem>) {

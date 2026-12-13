@@ -8,6 +8,7 @@ import android.provider.OpenableColumns
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.dreamdiffusion.app.data.CloudflareAiClient
+import com.dreamdiffusion.app.data.CloudinaryBrowserRepository
 import com.dreamdiffusion.app.data.CloudinaryUploader
 import com.dreamdiffusion.app.data.CustomChipStore
 import com.dreamdiffusion.app.data.PromptChipCatalog
@@ -97,7 +98,8 @@ data class StudioUiState(
     val embeddingWarning: String? = null,
     val autoSyncedNegCount: Int = 0,
     val isTestingCloudToken: Boolean = false,
-    val cloudTokenStatus: String? = null
+    val cloudTokenStatus: String? = null,
+    val isDownloadingCloudRef: Boolean = false
 ) {
     val activeModel: SdModelSpec
         get() = models.firstOrNull { it.id == settings.selectedModelId } ?: models.first()
@@ -177,6 +179,33 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     fun applyIncomingPrompt(incoming: String?) {
         if (!incoming.isNullOrBlank()) {
             _ui.update { it.copy(prompt = incoming.trim()) }
+        }
+    }
+
+    fun applyIncomingSourceUrl(url: String?) {
+        val clean = url?.trim().orEmpty()
+        if (clean.startsWith("http://") || clean.startsWith("https://")) {
+            pickCloudImageForImg2Img(clean)
+        } else if (clean.startsWith("file://") || clean.startsWith("content://") || clean.startsWith("/")) {
+            val uri = if (clean.startsWith("/")) Uri.fromFile(File(clean)) else Uri.parse(clean)
+            setMode(GenMode.IMG2IMG)
+            setSourceImageUri(uri)
+        }
+    }
+
+    fun pickCloudImageForImg2Img(url: String) {
+        if (_ui.value.isDownloadingCloudRef) return
+        viewModelScope.launch {
+            _ui.update { it.copy(isDownloadingCloudRef = true) }
+            val res = CloudinaryBrowserRepository.downloadImageToCache(appCtx, url)
+            res.onSuccess { file ->
+                setMode(GenMode.IMG2IMG)
+                setSourceImageUri(Uri.fromFile(file))
+                _toast.tryEmit("☁️ Cloudinary photo loaded for Img2Img ✓")
+            }.onFailure { err ->
+                _toast.tryEmit(err.message ?: "Could not load Cloudinary photo")
+            }
+            _ui.update { it.copy(isDownloadingCloudRef = false) }
         }
     }
 
@@ -1766,12 +1795,17 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     fun getShareUri(item: GalleryItem): Uri? = galleryRepo.getShareUri(item)
 
-    fun uploadToCloudinary(item: GalleryItem) {
+    fun uploadToCloudinary(
+        item: GalleryItem,
+        targetFolder: String = CloudinaryUploader.DEFAULT_FOLDER,
+        folderLabel: String = "Offline Dream"
+    ) {
         if (item.id in _ui.value.uploadingCloudIds) return
         viewModelScope.launch {
             _ui.update { it.copy(uploadingCloudIds = it.uploadingCloudIds + item.id) }
             val result = CloudinaryUploader.uploadImage(
                 filePath = item.filePath,
+                folder = targetFolder,
                 tag = if (item.isImg2Img) "dream_img2img" else "dream_txt2img"
             )
             result.onSuccess { url ->
@@ -1784,7 +1818,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                         latestResult = cur.latestResult?.let { lr -> updated.firstOrNull { it.id == lr.id } ?: lr }
                     )
                 }
-                _toast.tryEmit("Uploaded to Cloudinary! (my-girls/offline-dream)")
+                _toast.tryEmit("Saved to Cloudinary ($folderLabel) ✓")
             }.onFailure { err ->
                 _toast.tryEmit(err.message ?: "Cloudinary upload failed")
             }

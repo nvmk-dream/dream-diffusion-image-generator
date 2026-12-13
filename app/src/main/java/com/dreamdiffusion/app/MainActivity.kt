@@ -43,5 +43,10 @@ class MainActivity : ComponentActivity() {
         if (!prompt.isNullOrBlank()) {
             viewModel.applyIncomingPrompt(prompt)
         }
+        val sourceUrl = intent.getStringExtra("source_url")
+            ?: intent.getStringExtra("dream_source_url")
+        if (!sourceUrl.isNullOrBlank()) {
+            viewModel.applyIncomingSourceUrl(sourceUrl)
+        }
     }
 }

@@ -51,6 +51,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dreamdiffusion.app.data.GalleryItem
 import com.dreamdiffusion.app.data.SdModelSpec
+import com.dreamdiffusion.app.ui.components.CloudinaryPickerDialog
+import com.dreamdiffusion.app.ui.components.CloudinarySaveDialog
 import com.dreamdiffusion.app.ui.components.PeacockWallpaperBackground
 import com.dreamdiffusion.app.ui.theme.DreamColors
 import com.dreamdiffusion.app.vm.StudioViewModel
@@ -77,6 +79,8 @@ fun DreamDiffusionApp(viewModel: StudioViewModel) {
     val scope = rememberCoroutineScope()
 
     var currentTab by remember { mutableStateOf(BottomTab.GENERATE) }
+    var showCloudPicker by remember { mutableStateOf(false) }
+    var pendingCloudSaveItem by remember { mutableStateOf<GalleryItem?>(null) }
     var subScreen by remember { mutableStateOf(SubScreen.NONE) }
     var pendingDownloadSpec by remember { mutableStateOf<SdModelSpec?>(null) }
 
@@ -331,6 +335,7 @@ fun DreamDiffusionApp(viewModel: StudioViewModel) {
                             onPromptChange = { viewModel.updatePrompt(it) },
                             onModeChange = { viewModel.setMode(it) },
                             onSourceImagePicked = { viewModel.setSourceImageUri(it) },
+                            onPickCloudPhoto = { showCloudPicker = true },
                             onStrengthChange = { v -> viewModel.updateSettings { it.copy(img2ImgStrength = v) } },
                             onGenerate = {
                                 viewModel.generate(
@@ -342,7 +347,7 @@ fun DreamDiffusionApp(viewModel: StudioViewModel) {
                             onToggleFavorite = { viewModel.toggleFavorite(it) },
                             onSave = { viewModel.exportToPhoneGallery(it) },
                             onShare = { shareItem(it) },
-                            onUploadCloud = { viewModel.uploadToCloudinary(it) },
+                            onUploadCloud = { item -> pendingCloudSaveItem = item },
                             onUseInImg2Img = { viewModel.useGalleryItemAsImg2Img(it) },
                             onDelete = { viewModel.deleteGalleryItem(it) },
                             onClearPreview = { viewModel.clearLatestPreview() },
@@ -367,7 +372,7 @@ fun DreamDiffusionApp(viewModel: StudioViewModel) {
                             onDelete = { viewModel.deleteGalleryItem(it) },
                             onSave = { viewModel.exportToPhoneGallery(it) },
                             onShare = { shareItem(it) },
-                            onUploadCloud = { viewModel.uploadToCloudinary(it) },
+                            onUploadCloud = { item -> pendingCloudSaveItem = item },
                             onUseInImg2Img = { item ->
                                 viewModel.useGalleryItemAsImg2Img(item)
                                 currentTab = BottomTab.GENERATE
@@ -405,5 +410,24 @@ fun DreamDiffusionApp(viewModel: StudioViewModel) {
                 }
             }
         }
+
+        CloudinaryPickerDialog(
+            visible = showCloudPicker,
+            title = "Pick Reference Photo",
+            onDismiss = { showCloudPicker = false },
+            onSelectUrl = { url -> viewModel.pickCloudImageForImg2Img(url) }
+        )
+
+        val saveItem = pendingCloudSaveItem
+        CloudinarySaveDialog(
+            visible = saveItem != null,
+            isUploading = saveItem != null && saveItem.id in ui.uploadingCloudIds,
+            onDismiss = { pendingCloudSaveItem = null },
+            onSaveToFolder = { folder, label ->
+                saveItem?.let { item ->
+                    viewModel.uploadToCloudinary(item, folder, label)
+                }
+            }
+        )
     }
 }

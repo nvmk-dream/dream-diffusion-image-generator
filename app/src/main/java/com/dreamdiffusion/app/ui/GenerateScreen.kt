@@ -102,6 +102,7 @@ fun GenerateScreen(
     onPromptChange: (String) -> Unit,
     onModeChange: (GenMode) -> Unit,
     onSourceImagePicked: (android.net.Uri?) -> Unit,
+    onPickCloudPhoto: () -> Unit = {},
     onStrengthChange: (Float) -> Unit,
     onGenerate: () -> Unit,
     onCancel: () -> Unit,
@@ -593,6 +594,75 @@ fun GenerateScreen(
                             fontSize = 11.sp,
                             color = DreamColors.MutedInk
                         )
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Surface(
+                        onClick = {
+                            photoPicker.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            )
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color(0xFFE0F2FE),
+                        border = BorderStroke(1.dp, DreamColors.PeacockBlue.copy(alpha = 0.4f)),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("pick_img2img_gallery_button")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.AddPhotoAlternate,
+                                contentDescription = null,
+                                tint = DreamColors.PeacockBlue,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = "Phone Gallery",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = DreamColors.PeacockBlue
+                            )
+                        }
+                    }
+                    Surface(
+                        onClick = onPickCloudPhoto,
+                        enabled = !ui.isDownloadingCloudRef,
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color(0xFFDBEAFE),
+                        border = BorderStroke(1.dp, DreamColors.CloudBlue.copy(alpha = 0.45f)),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("pick_img2img_cloud_button")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Cloud,
+                                contentDescription = null,
+                                tint = DreamColors.CloudBlue,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = if (ui.isDownloadingCloudRef) "Loading…" else "From Cloudinary",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = DreamColors.CloudBlue
+                            )
+                        }
                     }
                 }
             }
