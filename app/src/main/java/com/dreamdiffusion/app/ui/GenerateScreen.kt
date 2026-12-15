@@ -79,6 +79,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.dreamdiffusion.app.data.AiHordeClient
+import com.dreamdiffusion.app.data.CloudProvider
 import com.dreamdiffusion.app.data.GalleryItem
 import com.dreamdiffusion.app.data.TamilPromptTranslator
 import com.dreamdiffusion.app.ui.components.ActionChipButton
@@ -149,7 +151,11 @@ fun GenerateScreen(
                 )
                 Text(
                     text = if (ui.settings.useCloudEngine) {
-                        "Cloudflare HD · 500+ Tokens Mode"
+                        if (ui.settings.cloudProvider == CloudProvider.AI_HORDE) {
+                            "AI Horde NSFW · 500+ Tokens Mode"
+                        } else {
+                            "Cloudflare HD · 500+ Tokens Mode"
+                        }
                     } else {
                         "Offline QNN NPU + CPU Studio"
                     },
@@ -245,9 +251,12 @@ fun GenerateScreen(
         }
 
         val active = ui.activeModel
+        val isHordeProvider = ui.settings.cloudProvider == CloudProvider.AI_HORDE
         val activeCloud = CloudflareAiClient.findModel(ui.settings.cloudModelId)
+        val activeHorde = AiHordeClient.findModel(ui.settings.aiHordeModelId, ui.hordeModels)
         val cloudConfigured = ui.settings.cloudflareAccountId.isNotBlank() &&
             ui.settings.cloudflareApiToken.isNotBlank()
+        val hordeHasKey = ui.settings.aiHordeApiKey.isNotBlank()
 
         if (ui.settings.useCloudEngine) {
             GlassCard(
@@ -272,7 +281,7 @@ fun GenerateScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Filled.Cloud,
-                            contentDescription = activeCloud.name,
+                            contentDescription = if (isHordeProvider) activeHorde.shortName else activeCloud.name,
                             tint = DreamColors.CloudBlue,
                             modifier = Modifier.size(24.dp)
                         )
@@ -281,13 +290,27 @@ fun GenerateScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                text = "Cloudflare AI",
+                                text = if (isHordeProvider) "AI Horde · Unfiltered" else "Cloudflare AI",
                                 fontSize = 12.sp,
                                 color = DreamColors.MutedInk,
                                 fontWeight = FontWeight.Medium
                             )
                             Spacer(Modifier.width(6.dp))
-                            if (cloudConfigured) {
+                            if (isHordeProvider) {
+                                Icon(
+                                    imageVector = Icons.Filled.CheckCircle,
+                                    contentDescription = "Ready",
+                                    tint = DreamColors.SuccessTeal,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(Modifier.width(3.dp))
+                                Text(
+                                    text = if (hordeHasKey) "Key Set · No NSFW Filter" else "Free Guest · Tap for Key",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = DreamColors.SuccessTeal
+                                )
+                            } else if (cloudConfigured) {
                                 Icon(
                                     imageVector = Icons.Filled.CheckCircle,
                                     contentDescription = "Ready",
@@ -317,7 +340,7 @@ fun GenerateScreen(
                             }
                         }
                         Text(
-                            text = activeCloud.name,
+                            text = if (isHordeProvider) activeHorde.shortName else activeCloud.name,
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
                             color = DreamColors.DeepInk,
@@ -902,10 +925,15 @@ fun GenerateScreen(
                     }
                 }
                 if (ui.settings.useCloudEngine) {
-                    val cloudW = if (activeCloud.supportsCustomSize) ui.settings.cloudWidth else 1024
-                    val cloudH = if (activeCloud.supportsCustomSize) ui.settings.cloudHeight else 1024
-                    MiniInfoPill("${cloudW}×${cloudH}")
-                    MiniInfoPill("${ui.settings.cloudSteps.coerceIn(1, activeCloud.maxSteps)} steps")
+                    if (isHordeProvider) {
+                        MiniInfoPill("${ui.settings.aiHordeWidth}×${ui.settings.aiHordeHeight}")
+                        MiniInfoPill("${ui.settings.aiHordeSteps.coerceIn(10, 50)} steps")
+                    } else {
+                        val cloudW = if (activeCloud.supportsCustomSize) ui.settings.cloudWidth else 1024
+                        val cloudH = if (activeCloud.supportsCustomSize) ui.settings.cloudHeight else 1024
+                        MiniInfoPill("${cloudW}×${cloudH}")
+                        MiniInfoPill("${ui.settings.cloudSteps.coerceIn(1, activeCloud.maxSteps)} steps")
+                    }
                 } else {
                     MiniInfoPill("${ui.settings.width}×${ui.settings.height}")
                     MiniInfoPill("${ui.settings.steps} steps")

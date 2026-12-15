@@ -7,6 +7,9 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.dreamdiffusion.app.data.AiHordeClient
+import com.dreamdiffusion.app.data.AiHordeModelSpec
+import com.dreamdiffusion.app.data.CloudProvider
 import com.dreamdiffusion.app.data.CloudflareAiClient
 import com.dreamdiffusion.app.data.CloudinaryBrowserRepository
 import com.dreamdiffusion.app.data.CloudinaryUploader
@@ -99,6 +102,10 @@ data class StudioUiState(
     val autoSyncedNegCount: Int = 0,
     val isTestingCloudToken: Boolean = false,
     val cloudTokenStatus: String? = null,
+    val hordeModels: List<AiHordeModelSpec> = AiHordeClient.curatedModels,
+    val isTestingHordeKey: Boolean = false,
+    val hordeKeyStatus: String? = null,
+    val isRefreshingHordeModels: Boolean = false,
     val isDownloadingCloudRef: Boolean = false
 ) {
     val activeModel: SdModelSpec
@@ -1179,6 +1186,39 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun verifyAiHordeKey() {
+        val s = _ui.value.settings
+        if (_ui.value.isTestingHordeKey) return
+        viewModelScope.launch {
+            _ui.update { it.copy(isTestingHordeKey = true, hordeKeyStatus = "Checking AI Horde…") }
+            val res = AiHordeClient.verifyKey(s.aiHordeApiKey)
+            res.onSuccess { msg ->
+                _ui.update { it.copy(isTestingHordeKey = false, hordeKeyStatus = msg) }
+                _toast.tryEmit(msg)
+            }.onFailure { err ->
+                val msg = err.message ?: "AI Horde check failed"
+                _ui.update { it.copy(isTestingHordeKey = false, hordeKeyStatus = msg) }
+                _toast.tryEmit(msg.take(140))
+            }
+        }
+    }
+
+    fun refreshAiHordeModels() {
+        if (_ui.value.isRefreshingHordeModels) return
+        viewModelScope.launch {
+            _ui.update { it.copy(isRefreshingHordeModels = true) }
+            val res = AiHordeClient.fetchOnlineModels()
+            res.onSuccess { list ->
+                _ui.update { it.copy(isRefreshingHordeModels = false, hordeModels = list) }
+                val onlineCount = list.count { it.workerCount > 0 }
+                _toast.tryEmit("AI Horde: $onlineCount online models updated ✓")
+            }.onFailure { err ->
+                _ui.update { it.copy(isRefreshingHordeModels = false) }
+                _toast.tryEmit(err.message?.take(120) ?: "Could not fetch online models")
+            }
+        }
+    }
+
     fun generate(
         onNeedModelDownload: () -> Unit = {},
         onNeedCloudSetup: () -> Unit = {}
@@ -1186,16 +1226,19 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         val cur = _ui.value
         if (cur.isGenerating) return
         val isCloud = cur.settings.useCloudEngine
+        val isHorde = isCloud && cur.settings.cloudProvider == CloudProvider.AI_HORDE
+        val isCloudflare = isCloud && cur.settings.cloudProvider == CloudProvider.CLOUDFLARE
         val spec = cur.activeModel
         val cloudModel = CloudflareAiClient.findModel(cur.settings.cloudModelId)
+        val hordeModel = AiHordeClient.findModel(cur.settings.aiHordeModelId, cur.hordeModels)
 
-        if (isCloud) {
+        if (isCloudflare) {
             if (cur.settings.cloudflareAccountId.isBlank() || cur.settings.cloudflareApiToken.isBlank()) {
                 _toast.tryEmit("Settings → Cloud HD-ல் Account ID & API Token கொடுக்கவும்")
                 onNeedCloudSetup()
                 return
             }
-        } else {
+        } else if (!isCloud) {
             if (!cur.isActiveModelDownloaded) {
                 _toast.tryEmit("Download ${spec.name} first!")
                 onNeedModelDownload()
@@ -1211,7 +1254,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             _toast.tryEmit("Select a source photo for Img2Img")
             return
         }
-        if (isCloud && cur.mode == GenMode.IMG2IMG && !cloudModel.supportsImg2Img) {
+        if (isCloudflare && cur.mode == GenMode.IMG2IMG && !cloudModel.supportsImg2Img) {
             _toast.tryEmit("${cloudModel.shortName} Txt2Img மட்டும்; Img2Img-க்கு FLUX.2 அல்லது SDXL தேர்வு செய்க")
             return
         }
@@ -1236,7 +1279,9 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 stepTotal = if (isCloud) 0 else cur.settings.steps,
                 statusLabel = if (hasTamil) {
                     "Translating Tamil → English…"
-                } else if (isCloud) {
+                } else if (isHorde) {
+                    "Connecting AI Horde · ${hordeModel.shortName}…"
+                } else if (isCloudflare) {
                     "Sending to ${cloudModel.shortName} (Cloud HD)…"
                 } else if (cur.loadedModelId == spec.id) {
                     "Encoding prompt…"
@@ -1292,7 +1337,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                             it.copy(
                                 lastTranslatedPrompt = translated,
                                 isTamilPackReady = true,
-                                statusLabel = if (isCloud) "Sending to ${cloudModel.shortName} (Cloud HD)…" else if (cur.loadedModelId == spec.id) "Encoding prompt…" else if (spec.isNpu) "Starting Hexagon NPU…" else "Starting MNN CPU…"
+                                statusLabel = if (isHorde) "Connecting AI Horde · ${hordeModel.shortName}…" else if (isCloudflare) "Sending to ${cloudModel.shortName} (Cloud HD)…" else if (cur.loadedModelId == spec.id) "Encoding prompt…" else if (spec.isNpu) "Starting Hexagon NPU…" else "Starting MNN CPU…"
                             )
                         }
                         translated
@@ -1343,7 +1388,42 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     cur.settings.parsedSeed
                 }
 
-                val outBmp: Bitmap? = if (isCloud) {
+                val outBmp: Bitmap? = if (isHorde) {
+                    _ui.update {
+                        it.copy(
+                            statusLabel = "Submitting to AI Horde · ${hordeModel.shortName}…",
+                            stepCompleted = 0,
+                            stepTotal = 0
+                        )
+                    }
+                    val hordeRes = AiHordeClient.generateImage(
+                        apiKeyRaw = cur.settings.aiHordeApiKey,
+                        modelId = hordeModel.id,
+                        prompt = finalPrompt,
+                        negativePrompt = effectiveNegative,
+                        width = cur.settings.aiHordeWidth,
+                        height = cur.settings.aiHordeHeight,
+                        steps = cur.settings.aiHordeSteps,
+                        cfgScale = cur.settings.cfgScale,
+                        seed = actualSeed,
+                        initBitmap = initBmp,
+                        img2ImgStrength = cur.settings.img2ImgStrength,
+                        onStatus = { st ->
+                            _ui.update { it.copy(statusLabel = st) }
+                        }
+                    )
+                    if (hordeRes.isFailure) {
+                        val errMsg = hordeRes.exceptionOrNull()?.message ?: "AI Horde generation failed"
+                        if (errMsg == "CANCELLED") {
+                            _toast.tryEmit("Generation stopped")
+                        } else {
+                            _ui.update { it.copy(lastEngineError = errMsg) }
+                            _toast.tryEmit(errMsg.take(140))
+                        }
+                        return@launch
+                    }
+                    hordeRes.getOrNull()
+                } else if (isCloudflare) {
                     _ui.update {
                         it.copy(
                             statusLabel = "Generating with ${cloudModel.shortName} (Cloud HD)…",
@@ -1518,8 +1598,16 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     handFixedCount > 0 -> " · HD Hands"
                     else -> ""
                 }
-                val baseModelLabel = if (isCloud) "Cloud · ${cloudModel.shortName}" else spec.name
-                val usedSteps = if (isCloud) cur.settings.cloudSteps.coerceIn(1, cloudModel.maxSteps) else cur.settings.steps
+                val baseModelLabel = when {
+                    isHorde -> "AI Horde · ${hordeModel.shortName}"
+                    isCloudflare -> "Cloud · ${cloudModel.shortName}"
+                    else -> spec.name
+                }
+                val usedSteps = when {
+                    isHorde -> cur.settings.aiHordeSteps.coerceIn(10, 50)
+                    isCloudflare -> cur.settings.cloudSteps.coerceIn(1, cloudModel.maxSteps)
+                    else -> cur.settings.steps
+                }
                 val saved = galleryRepo.saveGenerated(
                     bitmap = finalBitmap,
                     prompt = finalPrompt,
@@ -1573,6 +1661,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     fun cancelGeneration() {
         LocalDreamEngine.cancel()
         CloudflareAiClient.cancel()
+        AiHordeClient.cancel()
         _ui.update { it.copy(statusLabel = "Stopping…") }
     }
 

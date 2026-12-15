@@ -8,6 +8,16 @@ data class ResolutionPreset(
     val height: Int
 )
 
+enum class CloudProvider(val id: String, val label: String) {
+    AI_HORDE("ai_horde", "AI Horde (No NSFW Filter)"),
+    CLOUDFLARE("cloudflare", "Cloudflare HD");
+
+    companion object {
+        fun fromId(raw: String?): CloudProvider =
+            entries.firstOrNull { it.id == raw } ?: AI_HORDE
+    }
+}
+
 data class StudioSettings(
     val selectedModelId: String = ModelCatalog.defaultModelIdForDevice,
     val width: Int = 512,
@@ -25,12 +35,18 @@ data class StudioSettings(
     val faceDetailerSteps: Int = 12,
     val faceDetailerStrength: Float = 0.38f,
     val useCloudEngine: Boolean = false,
+    val cloudProvider: CloudProvider = CloudProvider.AI_HORDE,
     val cloudflareAccountId: String = "",
     val cloudflareApiToken: String = "",
     val cloudModelId: String = CloudflareAiClient.DEFAULT_MODEL_ID,
     val cloudWidth: Int = 1024,
     val cloudHeight: Int = 1024,
-    val cloudSteps: Int = 6
+    val cloudSteps: Int = 6,
+    val aiHordeApiKey: String = "",
+    val aiHordeModelId: String = AiHordeClient.DEFAULT_MODEL_ID,
+    val aiHordeWidth: Int = 512,
+    val aiHordeHeight: Int = 768,
+    val aiHordeSteps: Int = 24
 ) {
     val parsedSeed: Long
         get() = seedText.trim().toLongOrNull() ?: -1L
@@ -96,7 +112,6 @@ class SettingsStore(context: Context) {
             return upgraded
         }
         if (version == 5) {
-            // Migrate once from Auto HD Face ON -> Manual Switch OFF (12 steps)
             val upgraded = StudioSettings(
                 selectedModelId = prefs.getString("selected_model_id", ModelCatalog.defaultModelIdForDevice)
                     ?: ModelCatalog.defaultModelIdForDevice,
@@ -135,13 +150,20 @@ class SettingsStore(context: Context) {
             faceDetailerSteps = prefs.getInt("face_detailer_steps", 12).coerceIn(6, 28),
             faceDetailerStrength = prefs.getFloat("face_detailer_strength", 0.38f).coerceIn(0.25f, 0.55f),
             useCloudEngine = prefs.getBoolean("use_cloud_engine", false),
+            cloudProvider = CloudProvider.fromId(prefs.getString("cloud_provider", CloudProvider.AI_HORDE.id)),
             cloudflareAccountId = prefs.getString("cf_account_id", "") ?: "",
             cloudflareApiToken = prefs.getString("cf_api_token", "") ?: "",
             cloudModelId = prefs.getString("cf_model_id", CloudflareAiClient.DEFAULT_MODEL_ID)
                 ?: CloudflareAiClient.DEFAULT_MODEL_ID,
             cloudWidth = prefs.getInt("cf_width", 1024).coerceIn(256, 2048),
             cloudHeight = prefs.getInt("cf_height", 1024).coerceIn(256, 2048),
-            cloudSteps = prefs.getInt("cf_steps", 6).coerceIn(1, 30)
+            cloudSteps = prefs.getInt("cf_steps", 6).coerceIn(1, 30),
+            aiHordeApiKey = prefs.getString("horde_api_key", "") ?: "",
+            aiHordeModelId = prefs.getString("horde_model_id", AiHordeClient.DEFAULT_MODEL_ID)
+                ?: AiHordeClient.DEFAULT_MODEL_ID,
+            aiHordeWidth = prefs.getInt("horde_width", 512).coerceIn(256, 1280),
+            aiHordeHeight = prefs.getInt("horde_height", 768).coerceIn(256, 1280),
+            aiHordeSteps = prefs.getInt("horde_steps", 24).coerceIn(10, 50)
         )
     }
 
@@ -164,12 +186,18 @@ class SettingsStore(context: Context) {
             .putInt("face_detailer_steps", s.faceDetailerSteps.coerceIn(6, 28))
             .putFloat("face_detailer_strength", s.faceDetailerStrength)
             .putBoolean("use_cloud_engine", s.useCloudEngine)
+            .putString("cloud_provider", s.cloudProvider.id)
             .putString("cf_account_id", CloudflareAiClient.extractAccountId(s.cloudflareAccountId))
             .putString("cf_api_token", s.cloudflareApiToken.trim())
             .putString("cf_model_id", s.cloudModelId)
             .putInt("cf_width", s.cloudWidth.coerceIn(256, 2048))
             .putInt("cf_height", s.cloudHeight.coerceIn(256, 2048))
             .putInt("cf_steps", s.cloudSteps.coerceIn(1, 30))
+            .putString("horde_api_key", s.aiHordeApiKey.trim())
+            .putString("horde_model_id", s.aiHordeModelId)
+            .putInt("horde_width", s.aiHordeWidth.coerceIn(256, 1280))
+            .putInt("horde_height", s.aiHordeHeight.coerceIn(256, 1280))
+            .putInt("horde_steps", s.aiHordeSteps.coerceIn(10, 50))
             .apply()
     }
 
@@ -213,9 +241,16 @@ class SettingsStore(context: Context) {
             ResolutionPreset("1024×768 (Wide HD)", 1024, 768)
         )
 
+        val hordeResolutionPresets = listOf(
+            ResolutionPreset("512×768 (Portrait Free)", 512, 768),
+            ResolutionPreset("512×512 (Fast Free)", 512, 512),
+            ResolutionPreset("768×1024 (SDXL Portrait)", 768, 1024),
+            ResolutionPreset("1024×1024 (SDXL HD)", 1024, 1024),
+            ResolutionPreset("768×512 (Wide)", 768, 512)
+        )
+
         val stepPresets = listOf(10, 16, 22, 28)
         val faceStepPresets = listOf(8, 10, 12, 16, 20)
-
         val schedulerPresets = listOf(
             "dpm_sde_karras" to "DPM++ SDE Karras",
             "dpm_karras" to "DPM++ 2M Karras",
