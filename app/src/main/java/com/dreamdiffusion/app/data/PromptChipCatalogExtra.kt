@@ -92,7 +92,7 @@ object PromptChipCatalogExtra {
         id = "pussy_style",
         title = "Outer lips அளவு",
         subtitle = "Outer lips அளவு (6 tags · Multi Select · Long-press = photo)",
-        drawableRes = R.drawable.psy_size,
+        drawableRes = R.drawable.psy_outerlips_avg,
         thumbnailAspectRatio = 0.96f,
         fitFullImage = true,
         centerImage = true,
@@ -100,43 +100,42 @@ object PromptChipCatalogExtra {
         multiSelect = true,
         columns = 3,
         options = listOf(
-             // A. Outerlips (6)
-            PromptChipOption("psy_size_tiny_tight", "அளவு: மிகச் சிறிய / இறுக்கம்", "small tight vulva, tiny compact outer lips closed in a thin narrow slit,minimal labia majora volume, flat low mons, delicate anatomy", drawableRes = R.drawable.மிகச் சிறிய / இறுக்கமான அளவு),
-            PromptChipOption("psy_size_slim", "அளவு: மெல்லிய / நேர்த்தியான , குறைந்த சதை", "slim petite vulva, small neat thin outer lips with almost no padding, smooth narrow closed slit delicate anatomy", drawableRes = R.drawable.மெல்லிய / நேர்த்தியான சிறிய அளவு),
-            PromptChipOption("psy_size_avg", "அளவு: சாதாரண நடுத்தரம்", "average medium proportional vulva, moderate soft outer lips with balanced natural volume, gentle closed contour, neither thin nor puffy, delicate anatomy", drawableRes = R.drawable.சாதாரண நடுத்தர அளவு),
-            PromptChipOption("psy_size_full plump", "அளவு: நிறைவான / சதைப்பற்று", "full plump vulva, rounded fleshy outer lips with soft volume, softly puffed mons, closed slit delicate anatomy", drawableRes = R.drawable.நிறைவான / சதைப்பற்றுள்ள அமைப்பு),
-            PromptChipOption("psy_size_thick", "அளவு: தடித்த / எடுப்பான / வெளித்தள்ளிய / பருத்த", "thick puffy protruding outer lips, dense plush labia majora pads bulging outward, swollen heavy cushion contour, delicate anatomy", drawableRes = R.drawable.தடித்த / எடுப்பான வடிவம்),
-            PromptChipOption("psy_size_wide", "அளவு: மிக நிறைவான / அகன்ற / சதைப்பற்று", "very full fleshy vulva, broad heavy outer lips, thick hard tissue spreading wide, prominent full mons delicate anatomy", drawableRes = R.drawable.மிக நிறைவான / அகன்ற அமைப்பு),
-            )
+            // A. Outerlips (6)
+            PromptChipOption("psy_size_tiny_tight", "அளவு: மிகச் சிறிய / இறுக்கம்", "small tight vulva, tiny compact outer lips closed in a thin narrow slit,minimal labia majora volume, flat low mons, delicate anatomy", drawableRes = R.drawable.psy_outerlips_tiny_tight),
+            PromptChipOption("psy_size_slim", "அளவு: மெல்லிய / நேர்த்தியான , குறைந்த சதை", "slim petite vulva, small neat thin outer lips with almost no padding, smooth narrow closed slit delicate anatomy", drawableRes = R.drawable.psy_outerlips_thin_flash),
+            PromptChipOption("psy_size_avg", "அளவு: சாதாரண நடுத்தரம்", "average medium proportional vulva, moderate soft outer lips with balanced natural volume, gentle closed contour, neither thin nor puffy, delicate anatomy", drawableRes = R.drawable.psy_outerlips_avg),
+            PromptChipOption("psy_size_full plump", "அளவு: நிறைவான / சதைப்பற்று", "full plump vulva, rounded fleshy outer lips with soft volume, softly puffed mons, closed slit delicate anatomy", drawableRes = R.drawable.psy_outerlips_full),
+            PromptChipOption("psy_size_thick", "அளவு: தடித்த / எடுப்பான / வெளித்தள்ளிய / பருத்த", "thick puffy protruding outer lips, dense plush labia majora pads bulging outward, swollen heavy cushion contour, delicate anatomy", drawableRes = R.drawable.psy_outerlips_thick),
+            PromptChipOption("psy_size_wide", "அளவு: மிக நிறைவான / அகன்ற / சதைப்பற்று", "very full fleshy vulva, broad heavy outer lips, thick hard tissue spreading wide, prominent full mons delicate anatomy", drawableRes = R.drawable.psy_outerlips_wide),
         )
+    )
     val pussyShapeGroup = PromptChipGroup(
-        id = "pussy_shape"
+        id = "pussy_shape",
         title = "வடிவம்",
         subtitle = "வடிவம் (12 tags · Multi Select · Long-press = photo)",
-        drawableRes = R.drawable.psy_shape,
+        drawableRes = R.drawable.psy_shp_petal_medium,
         thumbnailAspectRatio = 0.96f,
         fitFullImage = true,
         centerImage = true,
         isPillMode = false,
         multiSelect = true,
         columns = 3,
-        options = listOf(    
+        options = listOf(
             // B. வடிவம் (12)
-            PromptChipOption("psy_shp_hidden_full", "வடிவம்: முழு மறைவு", "fully hidden vulva, thin slit line",drawableRes = R.drawable.சிறிய உதடுகள் முழுவதும் மறைந்தது),
-            PromptChipOption("psy_shp_hidden_partial", "வடிவம்: பகுதி மறைவு", "partially hidden vulva, only upper edge showing", drawableRes = R.drawable.மேல் ஓரம் மட்டும் தெரியும்),
-            PromptChipOption("psy_shp_closed_tight", "வடிவம்: இறுக்கமாக மூடியது", "tightly closed sealed labia, narrow tight line", drawableRes = R.drawable.உதடுகள் இறுக்கமாக ஒட்டியது),
-            PromptChipOption("psy_shp_petal _small", "வடிவம்: சிறு Tulip", "small petal - like inner folds with a gentle edge curl", drawableRes = R.drawable.மெல்லிய இதழ் மடிப்பு),
-            PromptChipOption("psy_shp_petal_medium", "வடிவம்: நடுத்தர Tulip", "medium petal folds clearly spreading outward", drawableRes = R.drawable.இதழ்கள் தெளிவாக விரிந்தது),
-            PromptChipOption("psy_shp_petal_open", "வடிவம்: திறந்த Tulip", "wide open petal folds, inner tissue fully spread ", drawableRes = R.drawable.முழுமையாக விரிந்த மலர் வடிவம்),
-            PromptChipOption("psy_shp_petal_extreme_open","வடிவம்:மிக அதிகமாக திறந்த Tulip","maximum spread, fully bloomed petals, hard inner vestibule fully exposed",drawableRes = R.drawable. மிக முழுமையாக விரிந்த மலர் வடிவம்),
-            PromptChipOption("psy_shp_petal_wide", "வடிவம்: லேசான பருத்தம்", "slight puffiness, soft plush mound", drawableRes = R.drawable.லேசான பஞ்சு போன்ற வீக்கம்),
-            )
-       )
+            PromptChipOption("psy_shp_hidden_full", "வடிவம்: முழு மறைவு", "fully hidden vulva, thin slit line", drawableRes = R.drawable.psy_shp_hidden_full),
+            PromptChipOption("psy_shp_hidden_partial", "வடிவம்: பகுதி மறைவு", "partially hidden vulva, only upper edge showing", drawableRes = R.drawable.psy_shp_hidden_partial),
+            PromptChipOption("psy_shp_closed_tight", "வடிவம்: இறுக்கமாக மூடியது", "tightly closed sealed labia, narrow tight line", drawableRes = R.drawable.psy_shp_closed_tight),
+            PromptChipOption("psy_shp_petal _small", "வடிவம்: சிறு Tulip", "small petal - like inner folds with a gentle edge curl", drawableRes = R.drawable.psy_shp_petal_small),
+            PromptChipOption("psy_shp_petal_medium", "வடிவம்: நடுத்தர Tulip", "medium petal folds clearly spreading outward", drawableRes = R.drawable.psy_shp_petal_medium),
+            PromptChipOption("psy_shp_petal_open", "வடிவம்: திறந்த Tulip", "wide open petal folds, inner tissue fully spread ", drawableRes = R.drawable.psy_shp_petal_open),
+            PromptChipOption("psy_shp_petal_extreme_open", "வடிவம்:மிக அதிகமாக திறந்த Tulip", "maximum spread, fully bloomed petals, hard inner vestibule fully exposed", drawableRes = R.drawable.psy_shp_petal_extreme),
+            PromptChipOption("psy_shp_petal_wide", "வடிவம்: லேசான பருத்தம்", "slight puffiness, soft plush mound", drawableRes = R.drawable.psy_shp_petal_wide),
+        )
+    )
     val pussyProtrusionGroup = PromptChipGroup(
         id = "pussy_protrusion",
         title = "வெளித்தள்ளல்",
         subtitle = "வெளித்தள்ளல் (4 tags · Multi Select · Long-press = photo)",
-        drawableRes = R.drawable.psy_protrusion,
         thumbnailAspectRatio = 0.96f,
         fitFullImage = true,
         centerImage = true,
@@ -145,17 +144,16 @@ object PromptChipCatalogExtra {
         columns = 3,
         options = listOf(
             // C. வெளித்தள்ளல் (4)
-            PromptChipOption("psy_shp_prot_slight", "வெளித்தள்ளல்: லேசான", "slight protrusion, edge barely past the lips", drawableRes = R.drawable.ஓரம் சற்று வெளியே),
-            PromptChipOption("psy_shp_prot_clear", "வெளித்தள்ளல்: தெளிவு", "clear protrusion, visible inner rims outside", drawableRes = R.drawable.தெளிவாக வெளியே நீட்டியது),
-            PromptChipOption("psy_shp_prot_long", "வெளித்தள்ளல்: நீண்ட", "long protrusion, elongated hanging inner lips", drawableRes = R.drawable.நீண்டு தொங்கும் உதடுகள்),
-            PromptChipOption("psy_shp_prot_verylong", "வெளித்தள்ளல்: மிக நீண்ட", "very long protrusion, long drooping folds", drawableRes = R.drawable.மிக நீண்ட தொங்கல்),
-            )
+            PromptChipOption("psy_shp_prot_slight", "வெளித்தள்ளல்: லேசான", "slight protrusion, edge barely past the lips"),
+            PromptChipOption("psy_shp_prot_clear", "வெளித்தள்ளல்: தெளிவு", "clear protrusion, visible inner rims outside"),
+            PromptChipOption("psy_shp_prot_long", "வெளித்தள்ளல்: நீண்ட", "long protrusion, elongated hanging inner lips"),
+            PromptChipOption("psy_shp_prot_verylong", "வெளித்தள்ளல்: மிக நீண்ட", "very long protrusion, long drooping folds"),
         )
+    )
     val pussyThicknessGroup = PromptChipGroup(
         id = "pussy_thickness",
         title = "உதடு பருமன்",
         subtitle = "உதடு பருமன் (5 tags · Multi Select · Long-press = photo)",
-        drawableRes = R.drawable.psy_thickness,
         thumbnailAspectRatio = 0.96f,
         fitFullImage = true,
         centerImage = true,
@@ -164,18 +162,17 @@ object PromptChipCatalogExtra {
         columns = 3,
         options = listOf(
             // D. உதடு பருமன் 1–5
-            PromptChipOption("psy_thk_1", "பருமன்: 1/5 மிக மெல்லிய", "extremely thin paper-like labia edges, almost no flesh", drawableRes = R.drawable.மிக மெல்லிய ஓரம்),
-            PromptChipOption("psy_thk_2", "பருமன்: 2/5 மெல்லிய", "thin lips with a little flesh, slender narrow rims", drawableRes = R.drawable.மெல்லிய சதை),
-            PromptChipOption("psy_thk_3", "பருமன்: 3/5 நடுத்தர", "medium average thickness, moderate natural flesh", drawableRes = R.drawable.சாதாரண பருமன்),
-            PromptChipOption("psy_thk_4", "பருமன்: 4/5 பருத்த", "clearly plump thick lips with dense fleshy volume", drawableRes = R.drawable.தெளிவான சதைப்பற்று),
-            PromptChipOption("psy_thk_5", "பருமன்: 5/5 மிகப் பருத்த", "very thick heavy fleshy lips, dense padded tissue", drawableRes = R.drawable.மிகப் பருத்த சதை),
-            )
+            PromptChipOption("psy_thk_1", "பருமன்: 1/5 மிக மெல்லிய", "extremely thin paper-like labia edges, almost no flesh"),
+            PromptChipOption("psy_thk_2", "பருமன்: 2/5 மெல்லிய", "thin lips with a little flesh, slender narrow rims"),
+            PromptChipOption("psy_thk_3", "பருமன்: 3/5 நடுத்தர", "medium average thickness, moderate natural flesh"),
+            PromptChipOption("psy_thk_4", "பருமன்: 4/5 பருத்த", "clearly plump thick lips with dense fleshy volume"),
+            PromptChipOption("psy_thk_5", "பருமன்: 5/5 மிகப் பருத்த", "very thick heavy fleshy lips, dense padded tissue"),
         )
+    )
     val pussyOpeningGroup = PromptChipGroup(
         id = "pussy_opening",
         title = "திறப்பு",
         subtitle = "திறப்பு (5 tags · Multi Select · Long-press = photo)",
-        drawableRes = R.drawable.psy_opening,
         thumbnailAspectRatio = 0.96f,
         fitFullImage = true,
         centerImage = true,
@@ -184,18 +181,17 @@ object PromptChipCatalogExtra {
         columns = 3,
         options = listOf(
             // E. இடைவெளி 1–5
-            PromptChipOption("psy_gap_1", "இடைவெளி: இல்லை", "fully sealed, lips joined together, no visible gap", drawableRes = R.drawable.இடைவெளி இல்லை),
-            PromptChipOption("psy_gap_2", "இடைவெளி: மிகச் சிறு", "very small gap, only a thin line of separation", drawableRes = R.drawable.மெல்லிய கோடு),
-            PromptChipOption("psy_gap_3", "இடைவெளி: நடுத்தர", "medium gap, clearly visible split between the lips", drawableRes = R.drawable.தெளிவான பிளவு),
-            PromptChipOption("psy_gap_4", "இடைவெளி: அகன்ற", "wide gap, lips parted broadly, inner vestibule showing", drawableRes = R.drawable.பரந்து திறந்தது),
-            PromptChipOption("psy_gap_5", "இடைவெளி: முழு திறப்பு", "maximum opening, lips fully parted wide, inner vestibule exposed", drawableRes = R.drawable.முழுமையாகத் திறந்தது),
-            ).map { it.copy(drawableRes = R.drawable.psy_opening) }
+            PromptChipOption("psy_gap_1", "இடைவெளி: இல்லை", "fully sealed, lips joined together, no visible gap"),
+            PromptChipOption("psy_gap_2", "இடைவெளி: மிகச் சிறு", "very small gap, only a thin line of separation"),
+            PromptChipOption("psy_gap_3", "இடைவெளி: நடுத்தர", "medium gap, clearly visible split between the lips"),
+            PromptChipOption("psy_gap_4", "இடைவெளி: அகன்ற", "wide gap, lips parted broadly, inner vestibule showing"),
+            PromptChipOption("psy_gap_5", "இடைவெளி: முழு திறப்பு", "maximum opening, lips fully parted wide, inner vestibule exposed"),
         )
+    )
     val pussyHairDensityGroup = PromptChipGroup(
         id = "pussy_hair_density",
         title = "முடி அடர்த்தி",
         subtitle = "முடி அடர்த்தி (5 tags · Multi Select · Long-press = photo)",
-        drawableRes = R.drawable.psy_hair_density,
         thumbnailAspectRatio = 0.96f,
         fitFullImage = true,
         centerImage = true,
@@ -204,18 +200,17 @@ object PromptChipCatalogExtra {
         columns = 3,
         options = listOf(
             // F. முடி அடர்த்தி 1–5
-            PromptChipOption("psy_hd_1", "முடி அடர்த்தி: மிகக் குறைவு", "very sparse pubic hair, few scattered fine hairs", drawableRes = R.drawable.மிகக் குறைந்த முடி),
-            PromptChipOption("psy_hd_2", "முடி அடர்த்தி: குறைவு", "sparse thin light pubic hair coverage, skin visible", drawableRes = R.drawable.kuraintha குறைந்த முடி),
-            PromptChipOption("psy_hd_3", "முடி அடர்த்தி: நடுத்தர", "medium even pubic hair coverage, skin partly visible", drawableRes = R.drawable.நடுத்தர முடி),
-            PromptChipOption("psy_hd_4", "முடி அடர்த்தி: அடர்த்தி", "dense thick pubic hair, very little skin visible",drawableRes = R.drawable.அடர்ந்த முடி),
-            PromptChipOption("psy_hd_5", "முடி அடர்த்தி: மிக அடர்த்தி", "very dense heavy full pubic bush, skin barely visible",drawableRes = R.drawable.மிக அடர்ந்த முடி),
-            )
+            PromptChipOption("psy_hd_1", "முடி அடர்த்தி: மிகக் குறைவு", "very sparse pubic hair, few scattered fine hairs"),
+            PromptChipOption("psy_hd_2", "முடி அடர்த்தி: குறைவு", "sparse thin light pubic hair coverage, skin visible"),
+            PromptChipOption("psy_hd_3", "முடி அடர்த்தி: நடுத்தர", "medium even pubic hair coverage, skin partly visible"),
+            PromptChipOption("psy_hd_4", "முடி அடர்த்தி: அடர்த்தி", "dense thick pubic hair, very little skin visible"),
+            PromptChipOption("psy_hd_5", "முடி அடர்த்தி: மிக அடர்த்தி", "very dense heavy full pubic bush, skin barely visible"),
         )
-     val pussyClitorisGroup = PromptChipGroup(
+    )
+    val pussyClitorisGroup = PromptChipGroup(
         id = "pussy_clitoris",
         title = "கிளிட்டோரிஸ்",
         subtitle = "கிளிட்டோரிஸ் (4 tags · Multi Select · Long-press = photo)",
-        drawableRes = R.drawable.psy_clitoris,
         thumbnailAspectRatio = 0.96f,
         fitFullImage = true,
         centerImage = true,
@@ -224,12 +219,12 @@ object PromptChipCatalogExtra {
         columns = 3,
         options = listOf(
             // G. கிளிட்டோரிஸ் (4)
-            PromptChipOption("psy_clit_hidden", "கிளிட்டோரிஸ்: மறைந்த", "clitoris fully hidden under the hood, not visible", drawableRes = R.drawable.கிளிட்டோரிஸ்: மறைந்த),
-            PromptChipOption("psy_clit_small", "கிளிட்டோரிஸ்: சிறிய தெரிவு", "small clitoris barely peeking from the hood", drawableRes = R.drawable.கிளிட்டோரிஸ்: சிறிய தெரிவு),
-            PromptChipOption("psy_clit_visible", "கிளிட்டோரிஸ்: தெளிவாகத் தெரியும்", "clearly visible clitoris with retracted hood", drawableRes = R.drawable.கிளிட்டோரிஸ்: தெளிவாகத் தெரியும்),
-            PromptChipOption("psy_clit_prominent", "கிளிட்டோரிஸ்: பெரிதாக நீட்டியது", "prominent large protruding clitoris, hood pulled back", drawableRes = R.drawable.கிளிட்டோரிஸ்: பெரிதாக நீட்டியது),
-            )
+            PromptChipOption("psy_clit_hidden", "கிளிட்டோரிஸ்: மறைந்த", "clitoris fully hidden under the hood, not visible"),
+            PromptChipOption("psy_clit_small", "கிளிட்டோரிஸ்: சிறிய தெரிவு", "small clitoris barely peeking from the hood"),
+            PromptChipOption("psy_clit_visible", "கிளிட்டோரிஸ்: தெளிவாகத் தெரியும்", "clearly visible clitoris with retracted hood"),
+            PromptChipOption("psy_clit_prominent", "கிளிட்டோரிஸ்: பெரிதாக நீட்டியது", "prominent large protruding clitoris, hood pulled back"),
         )
+    )
 
     val pussyGroups = listOf(
         pussySizeGroup,
