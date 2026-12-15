@@ -784,19 +784,7 @@ fun PromptVisualPickerCard(
 
 
                     fun handleOptionTap(opt: PromptChipOption) {
-                        option.swatchColors?.firstOrNull()?.let { hex ->
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .padding(5.dp)
-                            .size(16.dp)
-                            .clip(CircleShape)
-                            .background(Color(hex))
-                            .border(1.5.dp, Color.White, CircleShape)
-                    )
-                }
-
-                if (removeMode) {
+                        if (removeMode) {
                             handleRemoveOrHide(opt)
                             return
                         }
@@ -2417,6 +2405,18 @@ private fun ThumbnailOptionCard(
                             textAlign = TextAlign.Center
                         )
                     }
+                }
+
+                option.swatchColors?.firstOrNull()?.let { hex ->
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .padding(5.dp)
+                            .size(16.dp)
+                            .clip(CircleShape)
+                            .background(Color(hex))
+                            .border(1.5.dp, Color.White, CircleShape)
+                    )
                 }
 
                 if (removeMode) {
