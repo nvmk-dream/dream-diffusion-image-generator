@@ -17,7 +17,7 @@ import java.nio.ByteOrder
 
 data class TokenizeResult(
     val count: Int,
-    val maxLength: Int = 77,
+    val maxLength: Int = 500,
     val overflowOffset: Int = -1
 )
 

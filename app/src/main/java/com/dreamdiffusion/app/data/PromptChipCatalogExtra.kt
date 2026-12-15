@@ -125,16 +125,11 @@ object PromptChipCatalogExtra {
             PromptChipOption("psy_shp_hidden_full", "வடிவம்: முழு மறைவு", "fully hidden vulva, thin slit line",drawableRes = R.drawable.சிறிய உதடுகள் முழுவதும் மறைந்தது),
             PromptChipOption("psy_shp_hidden_partial", "வடிவம்: பகுதி மறைவு", "partially hidden vulva, only upper edge showing", drawableRes = R.drawable.மேல் ஓரம் மட்டும் தெரியும்),
             PromptChipOption("psy_shp_closed_tight", "வடிவம்: இறுக்கமாக மூடியது", "tightly closed sealed labia, narrow tight line", drawableRes = R.drawable.உதடுகள் இறுக்கமாக ஒட்டியது),
-            PromptChipOption("psy_shp_tulip_small", "வடிவம்: சிறு Tulip", "small petal - like inner folds with a gentle edge curl", drawableRes = R.drawable.மெல்லிய இதழ் மடிப்பு),
-            PromptChipOption("psy_shp_tulip_medium", "வடிவம்: நடுத்தர Tulip", "medium petal folds clearly spreading outward", drawableRes = R.drawable.இதழ்கள் தெளிவாக விரிந்தது),
-            PromptChipOption("psy_shp_tulip_open", "வடிவம்: திறந்த Tulip", "wide open petal folds, inner tissue fully spread ", drawableRes = R.drawable.முழுமையாக விரிந்த மலர் வடிவம்),
-            PromptChipOption("psy_shp_extreme_open","வடிவம்:மிக அதிகமாக திறந்த Tulip","maximum spread, fully bloomed petals, hard inner vestibule fully exposed",drawableRes = R.drawable. மிக முழுமையாக விரிந்த மலர் வடிவம்),
-            PromptChipOption("psy_shp_puff_light", "வடிவம்: லேசான பருத்தம்", "slight puffiness, soft plush mound", drawableRes = R.drawable.லேசான பஞ்சு போன்ற வீக்கம்),
-            PromptChipOption("psy_shp_puff_medium", "வடிவம்: நடுத்தர பருத்தம்", "medium puffy, thick padded labia", drawableRes = R.drawable.தடிமனான சதைப்பற்று),
-            PromptChipOption("psy_shp_puff_extreme", "வடிவம்: அதிக பருத்தம்", "extreme puffy, heavy swollen cushion mound", drawableRes = R.drawable.மிக அதிக வீக்கம்),
-            PromptChipOption("psy_shp_horse_faint", "வடிவம்: மெல்லிய குதிரைலாட", "faint horseshoe, slight lower outward flare", drawableRes = R.drawable.லேசான U வளைவு),
-            PromptChipOption("psy_shp_horse_clear", "வடிவம்: தெளிவான குதிரைலாட", "clear horseshoe curve widening downward", drawableRes = R.drawable.கீழ் நோக்கி அகலும் வளைவு),
-            PromptChipOption("psy_shp_horse_broad", "வடிவம்: பரந்த குதிரைலாட", "deep broad horseshoe, wide lower sweep", drawableRes = R.drawable.மிக அகன்ற ஆழ்ந்த வளைவு),
+            PromptChipOption("psy_shp_petal _small", "வடிவம்: சிறு Tulip", "small petal - like inner folds with a gentle edge curl", drawableRes = R.drawable.மெல்லிய இதழ் மடிப்பு),
+            PromptChipOption("psy_shp_petal_medium", "வடிவம்: நடுத்தர Tulip", "medium petal folds clearly spreading outward", drawableRes = R.drawable.இதழ்கள் தெளிவாக விரிந்தது),
+            PromptChipOption("psy_shp_petal_open", "வடிவம்: திறந்த Tulip", "wide open petal folds, inner tissue fully spread ", drawableRes = R.drawable.முழுமையாக விரிந்த மலர் வடிவம்),
+            PromptChipOption("psy_shp_petal_extreme_open","வடிவம்:மிக அதிகமாக திறந்த Tulip","maximum spread, fully bloomed petals, hard inner vestibule fully exposed",drawableRes = R.drawable. மிக முழுமையாக விரிந்த மலர் வடிவம்),
+            PromptChipOption("psy_shp_petal_wide", "வடிவம்: லேசான பருத்தம்", "slight puffiness, soft plush mound", drawableRes = R.drawable.லேசான பஞ்சு போன்ற வீக்கம்),
             )
        )
     val pussyProtrusionGroup = PromptChipGroup(
