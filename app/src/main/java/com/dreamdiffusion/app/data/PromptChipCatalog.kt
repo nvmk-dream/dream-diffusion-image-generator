@@ -50,7 +50,8 @@ data class PromptChipSection(
     val groups: List<PromptChipGroup>,
     val priorityOrder: Int = 100,
     val categoryId: String = "cat_c",
-    val categoryOrder: Int = 100
+    val categoryOrder: Int = 100,
+    val note: String? = null
 )
 
 object PromptChipCatalog {
@@ -245,7 +246,8 @@ object PromptChipCatalog {
                     PromptChipCatalogStudio.locationOutdoorGroup,
                     PromptChipCatalogStudio.locationIndoorGroup
                 ),
-                priorityOrder = 320, categoryId = "cat_b", categoryOrder = 1
+                priorityOrder = 320, categoryId = "cat_b", categoryOrder = 1,
+                note = "வெளிப்புறம் அல்லது உள்புறம் — இரண்டில் ஏதேனும் ஒன்றை மட்டும் தேர்வு செய்யவும்."
             ),
 
             // C. Subject & Character (1..5)
@@ -266,7 +268,8 @@ object PromptChipCatalog {
                     PromptChipCatalogExtra.faceJawGroup,
                     PromptChipCatalogExtra.faceOverallGroup
                 ),
-                priorityOrder = 120, categoryId = "cat_d", categoryOrder = 1
+                priorityOrder = 120, categoryId = "cat_d", categoryOrder = 1,
+                note = "முக வடிவம் = மொத்த shape · கன்னம் = ஒட்டியதா/சதைப்பற்றா · தாடை = கீழ் வரிசை · முக தோற்றம் = மொத்த அளவு."
             ),
             PromptChipSection(
                 "sec_eyes", "2", "கண்கள்",
@@ -275,7 +278,8 @@ object PromptChipCatalog {
                     PromptChipCatalogExtra.eyeSizeGroup,
                     PromptChipCatalogStudio.eyeColourGroup
                 ),
-                priorityOrder = 140, categoryId = "cat_d", categoryOrder = 2
+                priorityOrder = 140, categoryId = "cat_d", categoryOrder = 2,
+                note = "கண் வடிவம் = shape · கண் அளவு = சிறிதா/பெரிதா · கண் நிறம் = கருவிழி நிறம் (மூன்றிலும் 1-1 எடுக்கலாம்)."
             ),
             PromptChipSection(
                 "sec_nose", "3", "மூக்கு",
@@ -283,7 +287,8 @@ object PromptChipCatalog {
                     PromptChipCatalogExtra.noseGroup,
                     PromptChipCatalogExtra.noseSizeGroup
                 ),
-                priorityOrder = 150, categoryId = "cat_d", categoryOrder = 3
+                priorityOrder = 150, categoryId = "cat_d", categoryOrder = 3,
+                note = "மூக்கு வடிவம் = மூக்கின் shape · மூக்கு அளவு = மெல்லியதா/அகன்றதா (இரண்டிலும் 1-1 எடுக்கலாம்)."
             ),
             PromptChipSection("sec_lips", "4", "உதடு", listOf(PromptChipCatalogExtra.lipsGroup), priorityOrder = 160, categoryId = "cat_d", categoryOrder = 4),
             PromptChipSection(
@@ -292,7 +297,8 @@ object PromptChipCatalog {
                     PromptChipCatalogExtra.mouthTeethGroup,
                     PromptChipCatalogExtra.mouthPoseGroup
                 ),
-                priorityOrder = 170, categoryId = "cat_d", categoryOrder = 5
+                priorityOrder = 170, categoryId = "cat_d", categoryOrder = 5,
+                note = "பற்கள் & கடிப்பு = பல்/சிரிப்பு நிலை · வாய் பாவனை = உதடு/வாய் Pose."
             ),
             PromptChipSection(
                 "sec_tongue", "6", "நாக்கு",
@@ -303,12 +309,14 @@ object PromptChipCatalog {
                     PromptChipCatalogExtra.tongueTipGroup,
                     PromptChipCatalogExtra.tongueVarGroup
                 ),
-                priorityOrder = 180, categoryId = "cat_d", categoryOrder = 6
+                priorityOrder = 180, categoryId = "cat_d", categoryOrder = 6,
+                note = "வடிவம் = நாக்கின் shape · தடிமன் = மெல்லிய/தடித்த · நீளம் = வெளியே நீளும் அளவு · நுனி = கூர்மை/உருண்டை · வகைகள் = தனி ஸ்டைல்."
             ),
             PromptChipSection(
                 "sec_hair_style", "7", "முடி ஸ்டைல்",
                 listOf(hairLengthGroup, hairCutGroup, hairTiedGroup, hairBraidGroup),
-                priorityOrder = 250, categoryId = "cat_d", categoryOrder = 7
+                priorityOrder = 250, categoryId = "cat_d", categoryOrder = 7,
+                note = "முடி நீளம் = எவ்வளவு நீளம் · வெட்டு = haircut style · கட்டிய விதம் = போனி/கொண்டை · பின்னல் = braid."
             ),
             PromptChipSection("sec_hair_colour", "8", "முடி நிறம்", listOf(hairColourGroup), priorityOrder = 260, categoryId = "cat_d", categoryOrder = 8),
             PromptChipSection("sec_expression", "9", "முகபாவனை", listOf(PromptChipCatalogStudio.expressionGroup), priorityOrder = 130, categoryId = "cat_d", categoryOrder = 9),
@@ -321,25 +329,32 @@ object PromptChipCatalog {
                     PromptChipCatalogExtra.bustShapeGroup,
                     PromptChipCatalogExtra.bustStructureGroup,
                     PromptChipCatalogExtra.bustFullnessGroup,
-                    PromptChipCatalogExtra.bustVarGroup
+                    PromptChipCatalogExtra.bustVarGroup,
+                    PromptChipCatalogExtra.bustNippleSizeGroup,
+                    PromptChipCatalogExtra.bustAreolaSizeGroup,
+                    PromptChipCatalogExtra.bustAreolaColourGroup,
+                    PromptChipCatalogExtra.bustVeinsGroup
                 ),
-                priorityOrder = 190, categoryId = "cat_e", categoryOrder = 1
+                priorityOrder = 190, categoryId = "cat_e", categoryOrder = 1,
+                note = "அளவு = எவ்வளவு பெருசு?\nவடிவம் = எந்த shape?\nகட்டமைப்பு = Tight-ஆ இல்ல Soft-ஆ?\nநிறைவு = மேல்பகுதி நிரம்பி இருக்கா?\nவகைகள் = உடலில் மேலே இருக்கா, கீழே இருக்கா?\nகாம்பு = காம்பு அளவு & நிலை · காம்பு வட்டம் = சுற்றியுள்ள வட்ட அளவு · நிறம் = பிங்க் முதல் கருப்பு வரை · ரேகைகள் = நரம்பு ரேகைகள்."
             ),
             PromptChipSection(
-                "sec_hips_glutes", "2", "இடுப்பு & பின்புறம்",
+                "sec_waist", "2", "இடுப்பு",
                 listOf(
-                    PromptChipCatalogExtra.hipsGlutesGroup,
+                    PromptChipCatalogExtra.waistSizeGroup,
+                    PromptChipCatalogExtra.waistFoldsGroup
+                ),
+                priorityOrder = 200, categoryId = "cat_e", categoryOrder = 2,
+                note = "இடுப்பு அளவு = எவ்வளவு மெல்லியது/அகலம்? · இடுப்பு மடிப்புகள் = தட்டையா அல்லது பக்கவாட்டு/வயிற்று மடிப்புகள் எவ்வளவு?"
+            ),
+            PromptChipSection(
+                "sec_glutes", "3", "பின்புறம்",
+                listOf(
+                    PromptChipCatalogExtra.glutesSizeGroup,
                     PromptChipCatalogExtra.glutesShapeGroup
                 ),
-                priorityOrder = 200, categoryId = "cat_e", categoryOrder = 2
-            ),
-            PromptChipSection(
-                "sec_lower_styling", "3", "கீழ் சுத்தம்",
-                listOf(
-                    PromptChipCatalogExtra.lowerContourGroup,
-                    PromptChipCatalogExtra.lowerGroomingGroup
-                ),
-                priorityOrder = 210, categoryId = "cat_e", categoryOrder = 3
+                priorityOrder = 210, categoryId = "cat_e", categoryOrder = 3,
+                note = "பின்புற அளவு = எவ்வளவு சிறிது/பெரிது? · பின்புற வடிவம் = எந்த shape (H, Pear, Heart, Bubble, V, Teardrop)?"
             ),
             PromptChipSection(
                 "sec_limbs_size", "4", "கை & தொடை",
@@ -347,7 +362,8 @@ object PromptChipCatalog {
                     PromptChipCatalogExtra.armsSizeGroup,
                     PromptChipCatalogExtra.thighsSizeGroup
                 ),
-                priorityOrder = 220, categoryId = "cat_e", categoryOrder = 4
+                priorityOrder = 220, categoryId = "cat_e", categoryOrder = 4,
+                note = "கை பருமன் = கைகளின் தடிமன் · தொடை & கால் பருமன் = தொடை மற்றும் கால் அளவு."
             ),
             PromptChipSection(
                 "sec_shoulders", "5", "தோள்பட்டை",
@@ -359,18 +375,25 @@ object PromptChipCatalog {
                     PromptChipCatalogExtra.shoulderWidthGroup,
                     PromptChipCatalogExtra.shoulderFeatGroup
                 ),
-                priorityOrder = 230, categoryId = "cat_e", categoryOrder = 5
+                priorityOrder = 230, categoryId = "cat_e", categoryOrder = 5,
+                note = "அமைப்பு/அளவு/வடிவம் = தோளின் shape & அளவு · பக்க தோள்பட்டை = சாய்வா/நேரா · அகலம் = மேல்தோள் அகலம் · அம்சம் = மென்மை/எலும்பு தோற்றம்."
             ),
-            PromptChipSection("sec_pussy", "6", "Pussy (அந்தரங்கம்)", PromptChipCatalogExtra.pussyGroups, priorityOrder = 240, categoryId = "cat_e", categoryOrder = 6),
+            PromptChipSection(
+                "sec_pussy", "6", "Pussy (அந்தரங்கம்)",
+                PromptChipCatalogExtra.pussyGroups,
+                priorityOrder = 240, categoryId = "cat_e", categoryOrder = 6,
+                note = "Outer lips = வெளி உதடு அளவு · வடிவம் = உள்ளிதழ் shape · வெளித்தள்ளல் = நீட்சி · திறப்பு = இடைவெளி · முடி அடர்த்தி = முடி அளவு · கிளிட்டோரிஸ் = தெரியும் அளவு."
+            ),
 
-            // F. Fashion (1..5)
+            // F. Fashion (1..7)
             PromptChipSection(
                 "sec_dress", "1", "உடை",
                 listOf(
                     PromptChipCatalogStudio.dressTraditionalGroup,
                     PromptChipCatalogStudio.dressModernGroup
                 ),
-                priorityOrder = 270, categoryId = "cat_f", categoryOrder = 1
+                priorityOrder = 270, categoryId = "cat_f", categoryOrder = 1,
+                note = "பாரம்பரிய உடை அல்லது நவீன உடை — இரண்டில் ஏதேனும் ஒன்றை மட்டும் தேர்வு செய்யவும்."
             ),
             PromptChipSection("sec_accessories", "2", "நகை & அணிகலன்", listOf(PromptChipCatalogStudio.accessoriesGroup), priorityOrder = 280, categoryId = "cat_f", categoryOrder = 2),
             PromptChipSection("sec_makeup", "3", "மேக்கப்", listOf(PromptChipCatalogStudio.makeupGroup), priorityOrder = 290, categoryId = "cat_f", categoryOrder = 3),
@@ -486,15 +509,7 @@ object PromptChipCatalog {
             toggleMultiSelect(currentPrompt, option)
         } else {
             val tokens = splitTokens(currentPrompt)
-            val exclusivePoseIds = setOf("body_pose", "sitting_pose", "sleeping_pose")
-            val crossGroupOptions = if (group.id in exclusivePoseIds) {
-                sections.flatMap { it.groups }
-                    .filter { it.id in exclusivePoseIds }
-                    .flatMap { it.options + extraByGroup[it.id].orEmpty() }
-            } else {
-                emptyList()
-            }
-            val groupTagsLower = (group.options + extraOptions + crossGroupOptions).map { it.promptTag.lowercase() }.toSet()
+            val groupTagsLower = (group.options + extraOptions).map { it.promptTag.lowercase() }.toSet()
             val targetLower = option.promptTag.lowercase()
             val wasSelected = tokens.any { it.lowercase() == targetLower }
             val cleaned = tokens.filterNot { it.lowercase() in groupTagsLower }
@@ -625,8 +640,8 @@ object PromptChipCatalog {
         }
 
         // 2. Bust size counter-weights
-        val largeBustCues = listOf("large heavy bust", "very large full", "huge heavy bust", "deep cleavage", "busty")
-        val smallBustCues = listOf("small delicate bust", "petite bust", "flat chest")
+        val largeBustCues = listOf("large full breasts", "extra large heavy breasts", "very large voluptuous breasts", "large heavy bust", "very large full", "huge heavy bust", "deep cleavage", "busty")
+        val smallBustCues = listOf("extra small flat chest", "small modest breasts", "small delicate bust", "petite bust", "flat chest")
         if (largeBustCues.any { it in lower }) {
             add.addAll(listOf("flat chest", "small breasts"))
             strip.addAll(listOf("large breasts", "big breasts"))
@@ -732,5 +747,249 @@ object PromptChipCatalog {
 
     fun autoCounterNegatives(positivePrompt: String): String {
         return computeAutoNegativeSync(positivePrompt).tagsToEnsure.joinToString(", ")
+    }
+
+    data class ConflictHit(
+        val option: PromptChipOption,
+        val groupTitle: String
+    )
+
+    private val exclusiveGroupClusters: List<Set<String>> = listOf(
+        setOf("dress_traditional", "dress_modern"),
+        setOf("loc_outdoor", "loc_indoor"),
+        setOf("body_pose", "sitting_pose", "sleeping_pose")
+    )
+
+    private val conflictBuckets: List<Pair<Set<String>, Set<String>>> = listOf(
+        // Breast contradictions
+        setOf("bust_size_xs") to setOf("bust_full_full", "bust_var_wide_base"),
+        setOf("bust_shape_upward") to setOf("bust_var_low_set"),
+        setOf("bust_shape_ptosis") to setOf("bust_struct_firm", "bust_var_high_set"),
+        setOf("nip_flat") to setOf("nip_large", "nip_puffy"),
+        // Waist Size vs Waist Folds
+        setOf("waist_size_xs", "waist_size_s") to setOf("waist_fold_visible", "waist_fold_deep"),
+        setOf("waist_size_xl") to setOf("waist_fold_none"),
+        // Body Type vs Waist / Butt / Thighs / Face
+        setOf("body_slim", "body_lean") to setOf("waist_size_xl", "waist_fold_deep", "glute_size_xl", "thighs_thick", "face_ov_full"),
+        setOf("body_plus_size", "body_heavyset", "body_very_plus_size", "body_bbw") to setOf("waist_size_xs", "waist_fold_none", "glute_size_xs", "thighs_slim", "face_ov_slim"),
+        // Hair Length vs Pixie/Braid
+        setOf("len_very_short") to setOf("braid_single", "braid_side", "braid_twin", "cut_u_cut", "cut_v_cut", "cut_butterfly", "cut_hime"),
+        setOf("len_waist", "len_hip") to setOf("cut_pixie", "cut_short_bob"),
+        // Face Cheek Fullness vs Cheek Structure
+        setOf("fc_full_hollow") to setOf("fc_chubby", "fc_plump"),
+        // Pussy Shape vs Opening
+        setOf("psy_shp_hidden_full", "psy_shp_closed_tight") to setOf("psy_gap_4", "psy_gap_5")
+    )
+
+    fun findCrossGroupConflicts(
+        currentPrompt: String,
+        targetGroup: PromptChipGroup,
+        targetOption: PromptChipOption,
+        orderedSections: List<PromptChipSection> = sections,
+        extraByGroup: Map<String, List<PromptChipOption>> = emptyMap()
+    ): List<ConflictHit> {
+        if (currentPrompt.isBlank()) return emptyList()
+        val selectedByGroup = linkedMapOf<PromptChipGroup, List<PromptChipOption>>()
+        orderedSections.forEach { sec ->
+            sec.groups.forEach { grp ->
+                val sel = findAllSelected(currentPrompt, grp, extraByGroup[grp.id].orEmpty())
+                if (sel.isNotEmpty()) selectedByGroup[grp] = sel
+            }
+        }
+        val hits = linkedMapOf<String, ConflictHit>()
+
+        // 1. Exclusive section clusters (e.g. Traditional Dress vs Modern Dress, Outdoor vs Indoor, Pose types)
+        val matchingCluster = exclusiveGroupClusters.firstOrNull { targetGroup.id in it }
+        if (matchingCluster != null) {
+            selectedByGroup.forEach { (grp, selList) ->
+                if (grp.id != targetGroup.id && grp.id in matchingCluster) {
+                    selList.forEach { oldOpt ->
+                        hits[oldOpt.id] = ConflictHit(oldOpt, grp.title)
+                    }
+                }
+            }
+        }
+
+        // 2. Semantic opposite pairs across sub-groups
+        val opposingIds = mutableSetOf<String>()
+        conflictBuckets.forEach { (left, right) ->
+            if (targetOption.id in left) opposingIds.addAll(right)
+            if (targetOption.id in right) opposingIds.addAll(left)
+        }
+        if (opposingIds.isNotEmpty()) {
+            selectedByGroup.forEach { (grp, selList) ->
+                if (grp.id != targetGroup.id) {
+                    selList.forEach { oldOpt ->
+                        if (oldOpt.id in opposingIds) {
+                            hits[oldOpt.id] = ConflictHit(oldOpt, grp.title)
+                        }
+                    }
+                }
+            }
+        }
+        return hits.values.toList()
+    }
+
+    fun replaceConflictsAndSelect(
+        currentPrompt: String,
+        group: PromptChipGroup,
+        option: PromptChipOption,
+        conflictsToRemove: List<PromptChipOption>,
+        extraOptions: List<PromptChipOption> = emptyList(),
+        orderedSections: List<PromptChipSection> = sections,
+        extraByGroup: Map<String, List<PromptChipOption>> = emptyMap()
+    ): String {
+        val removeTagsLower = conflictsToRemove.map { it.promptTag.lowercase() }.toSet()
+        val stripped = splitTokens(currentPrompt)
+            .filterNot { it.lowercase() in removeTagsLower }
+            .joinToString(", ")
+        return toggleInGroup(
+            currentPrompt = stripped,
+            group = group,
+            option = option,
+            extraOptions = extraOptions,
+            orderedSections = orderedSections,
+            extraByGroup = extraByGroup
+        )
+    }
+
+    /**
+     * Merges repeated anatomical nouns across adjacent sub-group chips right before inference
+     * so CLIP receives concise, natural non-redundant phrases inside its 77-token budget.
+     */
+    fun coalescePromptForInference(prompt: String): String {
+        val tokens = splitTokens(prompt)
+        if (tokens.size <= 1) return prompt.trim()
+
+        val out = mutableListOf<String>()
+        val bustMods = mutableListOf<String>()
+        val eyeMods = mutableListOf<String>()
+        val noseMods = mutableListOf<String>()
+        val tongueMods = mutableListOf<String>()
+        val shoulderMods = mutableListOf<String>()
+        var nippleColorPhrase: String? = null
+        var nippleSizePhrase: String? = null
+        var areolaSizePhrase: String? = null
+
+        fun flushBust() {
+            if (bustMods.isNotEmpty()) {
+                val cleaned = bustMods.map { m ->
+                    m.replace(Regex("\\b(bust|breasts|chest|shape|silhouette|contour|placement)\\b", RegexOption.IGNORE_CASE), "")
+                        .replace(Regex("\\s+"), " ")
+                        .trim()
+                }.filter { it.isNotEmpty() }.distinct()
+                val baseNoun = if (bustMods.any { "flat chest" in it.lowercase() }) "flat chest" else "breasts"
+                out.add(if (baseNoun == "flat chest") bustMods.joinToString(", ") else "${cleaned.joinToString(" ")} $baseNoun")
+                bustMods.clear()
+            }
+            val nipClean = nippleSizePhrase?.replace(Regex("\\bnipples\\b", RegexOption.IGNORE_CASE), "")?.trim()
+            val areolaClean = areolaSizePhrase?.replace(Regex("\\bareolas\\b", RegexOption.IGNORE_CASE), "")?.trim()
+            val colorClean = nippleColorPhrase?.replace(Regex("\\bnipples and areolas\\b", RegexOption.IGNORE_CASE), "")?.trim()
+            if (nipClean != null || areolaClean != null || colorClean != null) {
+                val parts = mutableListOf<String>()
+                if (nipClean != null) parts.add("$nipClean nipples")
+                val areolaDesc = listOfNotNull(areolaClean, colorClean).joinToString(" ").trim()
+                if (areolaDesc.isNotEmpty()) {
+                    parts.add(if (nipClean == null && colorClean != null && areolaClean == null) "$colorClean nipples and areolas" else "$areolaDesc areolas")
+                }
+                out.add(parts.joinToString(", "))
+                nippleSizePhrase = null
+                areolaSizePhrase = null
+                nippleColorPhrase = null
+            }
+        }
+
+        fun flushSimple(buf: MutableList<String>, noun: String, stripWords: Regex) {
+            if (buf.isEmpty()) return
+            val mods = buf.map { it.replace(stripWords, "").replace(Regex("\\s+"), " ").trim() }
+                .filter { it.isNotEmpty() }
+                .distinct()
+            out.add("${mods.joinToString(" ")} $noun".trim())
+            buf.clear()
+        }
+
+        val bustTagSet = (PromptChipCatalogExtra.bustSizeGroup.options +
+            PromptChipCatalogExtra.bustShapeGroup.options +
+            PromptChipCatalogExtra.bustStructureGroup.options +
+            PromptChipCatalogExtra.bustFullnessGroup.options +
+            PromptChipCatalogExtra.bustVarGroup.options).map { it.promptTag.lowercase() }.toSet()
+        val nipSizeSet = PromptChipCatalogExtra.bustNippleSizeGroup.options.map { it.promptTag.lowercase() }.toSet()
+        val areolaSizeSet = PromptChipCatalogExtra.bustAreolaSizeGroup.options.map { it.promptTag.lowercase() }.toSet()
+        val areolaColorSet = PromptChipCatalogExtra.bustAreolaColourGroup.options.map { it.promptTag.lowercase() }.toSet()
+        val eyeSet = (PromptChipCatalogExtra.eyesGroup.options +
+            PromptChipCatalogExtra.eyeSizeGroup.options +
+            PromptChipCatalogStudio.eyeColourGroup.options).map { it.promptTag.lowercase() }.toSet()
+        val noseSet = (PromptChipCatalogExtra.noseGroup.options +
+            PromptChipCatalogExtra.noseSizeGroup.options).map { it.promptTag.lowercase() }.toSet()
+        val tongueSet = (PromptChipCatalogExtra.tongueShapeGroup.options +
+            PromptChipCatalogExtra.tongueThicknessGroup.options +
+            PromptChipCatalogExtra.tongueLengthGroup.options +
+            PromptChipCatalogExtra.tongueTipGroup.options +
+            PromptChipCatalogExtra.tongueVarGroup.options).map { it.promptTag.lowercase() }.toSet()
+        val shoulderSet = (PromptChipCatalogExtra.shoulderStructureGroup.options +
+            PromptChipCatalogExtra.shoulderSizeGroup.options +
+            PromptChipCatalogExtra.shoulderShapeGroup.options +
+            PromptChipCatalogExtra.shoulderSideGroup.options +
+            PromptChipCatalogExtra.shoulderWidthGroup.options +
+            PromptChipCatalogExtra.shoulderFeatGroup.options).map { it.promptTag.lowercase() }.toSet()
+
+        for (tok in tokens) {
+            val low = tok.lowercase()
+            when {
+                low in bustTagSet -> {
+                    flushSimple(eyeMods, "eyes", Regex("\\beyes\\b", RegexOption.IGNORE_CASE))
+                    flushSimple(noseMods, "nose", Regex("\\bnose\\b", RegexOption.IGNORE_CASE))
+                    flushSimple(tongueMods, "tongue", Regex("\\btongue\\b", RegexOption.IGNORE_CASE))
+                    flushSimple(shoulderMods, "shoulders", Regex("\\bshoulders\\b", RegexOption.IGNORE_CASE))
+                    bustMods.add(tok)
+                }
+                low in nipSizeSet -> nippleSizePhrase = tok
+                low in areolaSizeSet -> areolaSizePhrase = tok
+                low in areolaColorSet -> nippleColorPhrase = tok
+                low in eyeSet -> {
+                    flushBust()
+                    flushSimple(noseMods, "nose", Regex("\\bnose\\b", RegexOption.IGNORE_CASE))
+                    flushSimple(tongueMods, "tongue", Regex("\\btongue\\b", RegexOption.IGNORE_CASE))
+                    flushSimple(shoulderMods, "shoulders", Regex("\\bshoulders\\b", RegexOption.IGNORE_CASE))
+                    eyeMods.add(tok)
+                }
+                low in noseSet -> {
+                    flushBust()
+                    flushSimple(eyeMods, "eyes", Regex("\\beyes\\b", RegexOption.IGNORE_CASE))
+                    flushSimple(tongueMods, "tongue", Regex("\\btongue\\b", RegexOption.IGNORE_CASE))
+                    flushSimple(shoulderMods, "shoulders", Regex("\\bshoulders\\b", RegexOption.IGNORE_CASE))
+                    noseMods.add(tok)
+                }
+                low in tongueSet -> {
+                    flushBust()
+                    flushSimple(eyeMods, "eyes", Regex("\\beyes\\b", RegexOption.IGNORE_CASE))
+                    flushSimple(noseMods, "nose", Regex("\\bnose\\b", RegexOption.IGNORE_CASE))
+                    flushSimple(shoulderMods, "shoulders", Regex("\\bshoulders\\b", RegexOption.IGNORE_CASE))
+                    tongueMods.add(tok)
+                }
+                low in shoulderSet -> {
+                    flushBust()
+                    flushSimple(eyeMods, "eyes", Regex("\\beyes\\b", RegexOption.IGNORE_CASE))
+                    flushSimple(noseMods, "nose", Regex("\\bnose\\b", RegexOption.IGNORE_CASE))
+                    flushSimple(tongueMods, "tongue", Regex("\\btongue\\b", RegexOption.IGNORE_CASE))
+                    shoulderMods.add(tok)
+                }
+                else -> {
+                    flushBust()
+                    flushSimple(eyeMods, "eyes", Regex("\\beyes\\b", RegexOption.IGNORE_CASE))
+                    flushSimple(noseMods, "nose", Regex("\\bnose\\b", RegexOption.IGNORE_CASE))
+                    flushSimple(tongueMods, "tongue", Regex("\\btongue\\b", RegexOption.IGNORE_CASE))
+                    flushSimple(shoulderMods, "shoulders", Regex("\\bshoulders\\b", RegexOption.IGNORE_CASE))
+                    out.add(tok)
+                }
+            }
+        }
+        flushBust()
+        flushSimple(eyeMods, "eyes", Regex("\\beyes\\b", RegexOption.IGNORE_CASE))
+        flushSimple(noseMods, "nose", Regex("\\bnose\\b", RegexOption.IGNORE_CASE))
+        flushSimple(tongueMods, "tongue", Regex("\\btongue\\b", RegexOption.IGNORE_CASE))
+        flushSimple(shoulderMods, "shoulders", Regex("\\bshoulders\\b", RegexOption.IGNORE_CASE))
+
+        return out.distinctBy { it.lowercase() }.joinToString(", ")
     }
 }

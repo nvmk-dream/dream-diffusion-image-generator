@@ -135,6 +135,7 @@ fun PromptVisualPickerCard(
     var editGroupSectionId by remember { mutableStateOf<String?>(null) }
     var addSubgroupSectionId by remember { mutableStateOf<String?>(null) }
     var renameSubgroupTarget by remember { mutableStateOf<PromptChipGroup?>(null) }
+    var pendingConflict by remember { mutableStateOf<Triple<PromptChipGroup, PromptChipOption, List<PromptChipCatalog.ConflictHit>>?>(null) }
 
     val thumbPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
@@ -216,7 +217,7 @@ fun PromptVisualPickerCard(
     val activeGroup = activeSection.groups.firstOrNull { it.id == activeGroupId } ?: activeSection.groups.first()
     val isCustomSection = activeSection.id == CUSTOM_SECTION_ID
     val isUserSection = remember(activeSection.id, userSections) { userSections.any { it.id == activeSection.id } }
-    val isSwatchGroup = activeGroup.options.firstOrNull()?.swatchColors != null
+    val isSwatchGroup = activeGroup.options.firstOrNull()?.let { it.swatchColors != null && it.drawableRes == null } == true
 
     val extraInActiveGroup = if (isCustomSection) emptyList() else groupAddedOptions[activeGroup.id].orEmpty()
     val visibleOptions = remember(activeGroup, extraInActiveGroup, hiddenIds) {
@@ -709,6 +710,37 @@ fun PromptVisualPickerCard(
                         }
                     }
 
+                    // Section Note (helpful Tamil guide for sections with >1 sub-groups)
+                    val sectionNote = activeSection.note
+                    if (!isCustomSection && !sectionNote.isNullOrBlank()) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = DreamColors.RoyalIndigo.copy(alpha = 0.07f),
+                            border = BorderStroke(1.dp, DreamColors.RoyalIndigo.copy(alpha = 0.20f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.Top,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Info,
+                                    contentDescription = "Note",
+                                    tint = DreamColors.RoyalIndigo,
+                                    modifier = Modifier.padding(top = 1.dp).size(14.dp)
+                                )
+                                Text(
+                                    text = sectionNote,
+                                    fontSize = 10.5.sp,
+                                    lineHeight = 14.5.sp,
+                                    color = DreamColors.DeepInk,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    }
+
                     // Group subtitle + selection mode badge
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -751,6 +783,52 @@ fun PromptVisualPickerCard(
                     }
 
 
+                    fun handleOptionTap(opt: PromptChipOption) {
+                        option.swatchColors?.firstOrNull()?.let { hex ->
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .padding(5.dp)
+                            .size(16.dp)
+                            .clip(CircleShape)
+                            .background(Color(hex))
+                            .border(1.5.dp, Color.White, CircleShape)
+                    )
+                }
+
+                if (removeMode) {
+                            handleRemoveOrHide(opt)
+                            return
+                        }
+                        if (isCustomSection) {
+                            onPromptChange(PromptChipCatalog.toggleMultiSelect(currentPrompt, opt))
+                            return
+                        }
+                        if (!PromptChipCatalog.isTagSelected(currentPrompt, opt)) {
+                            val conflicts = PromptChipCatalog.findCrossGroupConflicts(
+                                currentPrompt = currentPrompt,
+                                targetGroup = activeGroup,
+                                targetOption = opt,
+                                orderedSections = orderedSections,
+                                extraByGroup = groupAddedOptions
+                            )
+                            if (conflicts.isNotEmpty()) {
+                                pendingConflict = Triple(activeGroup, opt, conflicts)
+                                return
+                            }
+                        }
+                        onPromptChange(
+                            PromptChipCatalog.toggleInGroup(
+                                currentPrompt = currentPrompt,
+                                group = activeGroup,
+                                option = opt,
+                                extraOptions = extraInActiveGroup,
+                                orderedSections = orderedSections,
+                                extraByGroup = groupAddedOptions
+                            )
+                        )
+                    }
+
                     if (visibleOptions.isEmpty()) {
                         Surface(
                             onClick = { addTagTargetGroup = activeGroup.id to activeGroup.title },
@@ -785,19 +863,7 @@ fun PromptVisualPickerCard(
                             removeMode = removeMode,
                             customThumbs = customThumbs,
                             thumbVersion = thumbVersion,
-                            onSelect = { opt ->
-                                if (removeMode) handleRemoveOrHide(opt)
-                                else onPromptChange(
-                                    PromptChipCatalog.toggleInGroup(
-                                            currentPrompt = currentPrompt,
-                                            group = activeGroup,
-                                            option = opt,
-                                            extraOptions = extraInActiveGroup,
-                                            orderedSections = orderedSections,
-                                            extraByGroup = groupAddedOptions
-                                        )
-                                )
-                            },
+                            onSelect = { opt -> handleOptionTap(opt) },
                             onLongPress = { opt ->
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 longPressedInfo = Triple(
@@ -816,19 +882,7 @@ fun PromptVisualPickerCard(
                                 options = swatchItems,
                                 selectedIds = selectedIds,
                                 removeMode = removeMode,
-                                onSelect = { opt ->
-                                    if (removeMode) handleRemoveOrHide(opt)
-                                    else onPromptChange(
-                                        PromptChipCatalog.toggleInGroup(
-                                            currentPrompt = currentPrompt,
-                                            group = activeGroup,
-                                            option = opt,
-                                            extraOptions = extraInActiveGroup,
-                                            orderedSections = orderedSections,
-                                            extraByGroup = groupAddedOptions
-                                        )
-                                    )
-                                }
+                                onSelect = { opt -> handleOptionTap(opt) }
                             )
                         }
                         if (extraTextItems.isNotEmpty()) {
@@ -838,19 +892,7 @@ fun PromptVisualPickerCard(
                                 removeMode = removeMode,
                                 customThumbs = customThumbs,
                                 thumbVersion = thumbVersion,
-                                onSelect = { opt ->
-                                    if (removeMode) handleRemoveOrHide(opt)
-                                    else onPromptChange(
-                                        PromptChipCatalog.toggleInGroup(
-                                            currentPrompt = currentPrompt,
-                                            group = activeGroup,
-                                            option = opt,
-                                            extraOptions = extraInActiveGroup,
-                                            orderedSections = orderedSections,
-                                            extraByGroup = groupAddedOptions
-                                        )
-                                    )
-                                },
+                                onSelect = { opt -> handleOptionTap(opt) },
                                 onLongPress = { opt ->
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                     longPressedInfo = Triple(
@@ -873,24 +915,7 @@ fun PromptVisualPickerCard(
                             removeMode = removeMode,
                             customThumbs = customThumbs,
                             thumbVersion = thumbVersion,
-                            onSelect = { opt ->
-                                if (removeMode) {
-                                    handleRemoveOrHide(opt)
-                                } else if (isCustomSection) {
-                                    onPromptChange(PromptChipCatalog.toggleMultiSelect(currentPrompt, opt))
-                                } else {
-                                    onPromptChange(
-                                        PromptChipCatalog.toggleInGroup(
-                                            currentPrompt = currentPrompt,
-                                            group = activeGroup,
-                                            option = opt,
-                                            extraOptions = extraInActiveGroup,
-                                            orderedSections = orderedSections,
-                                            extraByGroup = groupAddedOptions
-                                        )
-                                    )
-                                }
-                            },
+                            onSelect = { opt -> handleOptionTap(opt) },
                             onLongPress = { opt ->
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 longPressedInfo = Triple(
@@ -1660,6 +1685,67 @@ fun PromptVisualPickerCard(
                 }
             )
         }
+    }
+
+    // Cross-Subgroup Conflict Confirmation Pop-up
+    pendingConflict?.let { (targetGroup, targetOpt, conflicts) ->
+        val conflictLabels = conflicts.joinToString(", ") { "'${it.option.label.replace("\n", " ")}'" }
+        AlertDialog(
+            onDismissRequest = { pendingConflict = null },
+            title = { Text("முரண்படும் தேர்வு", fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    "ஏற்கனவே தேர்வில் உள்ள $conflictLabels உடன் '${targetOpt.label.replace("\n", " ")}' முரண்படலாம்.\n\nபழைய தேர்வை நீக்கிவிட்டு இதைப் போடட்டுமா?",
+                    fontSize = 13.5.sp,
+                    lineHeight = 19.sp
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onPromptChange(
+                            PromptChipCatalog.replaceConflictsAndSelect(
+                                currentPrompt = currentPrompt,
+                                group = targetGroup,
+                                option = targetOpt,
+                                conflictsToRemove = conflicts.map { it.option },
+                                extraOptions = groupAddedOptions[targetGroup.id].orEmpty(),
+                                orderedSections = orderedSections,
+                                extraByGroup = groupAddedOptions
+                            )
+                        )
+                        pendingConflict = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = DreamColors.RoyalIndigo)
+                ) {
+                    Text("ஆம், நீக்கிவிடு")
+                }
+            },
+            dismissButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(onClick = { pendingConflict = null }) {
+                        Text("ரத்து")
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            onPromptChange(
+                                PromptChipCatalog.toggleInGroup(
+                                    currentPrompt = currentPrompt,
+                                    group = targetGroup,
+                                    option = targetOpt,
+                                    extraOptions = groupAddedOptions[targetGroup.id].orEmpty(),
+                                    orderedSections = orderedSections,
+                                    extraByGroup = groupAddedOptions
+                                )
+                            )
+                            pendingConflict = null
+                        }
+                    ) {
+                        Text("இரண்டையும் வை")
+                    }
+                }
+            }
+        )
     }
 
     // Add Subgroup Dialog

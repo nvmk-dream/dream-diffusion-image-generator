@@ -1310,14 +1310,15 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     orderedSections = orderedSections,
                     extraByGroup = extraByGroup
                 )
+                val coalescedPrompt = PromptChipCatalog.coalescePromptForInference(prioritizedPrompt)
                 val finalPrompt = if (cur.settings.autoEnhancePrompt) {
                     PromptEnhancer.enhance(
-                        raw = prioritizedPrompt,
+                        raw = coalescedPrompt,
                         maxTargetTokens = if (isCloud) 500 else 75,
                         tokenCounter = ::measureRealOrConservativeTokens
                     )
                 } else {
-                    prioritizedPrompt
+                    coalescedPrompt
                 }
 
                 val counterNeg = PromptChipCatalog.autoCounterNegatives(finalPrompt)
