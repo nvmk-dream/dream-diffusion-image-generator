@@ -3,8 +3,10 @@ package com.dreamdiffusion.app.data
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -40,11 +42,14 @@ data class SavedAvatarShortcut(
 object CloudinaryBrowserRepository {
     const val API_BASE = "https://my-dream-women-v-3-0.onrender.com"
     const val CLOUDINARY_CLOUD = "dazmrxsyc"
+    const val SAVED_PROMPTS_META_KEY = "dream_saved_prompts"
+    private val jsonMedia = "application/json; charset=utf-8".toMediaType()
 
     private val client by lazy {
         OkHttpClient.Builder()
-            .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(25, TimeUnit.SECONDS)
+            .connectTimeout(25, TimeUnit.SECONDS)
+            .readTimeout(45, TimeUnit.SECONDS)
+            .writeTimeout(30, TimeUnit.SECONDS)
             .build()
     }
 
@@ -291,6 +296,53 @@ object CloudinaryBrowserRepository {
                 val out = File(dir, "cloud_ref_${System.currentTimeMillis()}.jpg")
                 out.writeBytes(bytes)
                 out
+            }
+        }
+    }
+
+    suspend fun fetchSavedPrompts(): Result<List<SavedPromptCombo>> = withContext(Dispatchers.IO) {
+        runCatching {
+            val apiRaw = httpGet("$API_BASE/api/cloudinary/meta?key=$SAVED_PROMPTS_META_KEY")
+            val cdnRaw = if (apiRaw.isNullOrBlank()) {
+                httpGet("https://res.cloudinary.com/$CLOUDINARY_CLOUD/raw/upload/my-girls/meta/$SAVED_PROMPTS_META_KEY?_t=${System.currentTimeMillis()}")
+            } else null
+
+            val raw = apiRaw ?: cdnRaw ?: throw IOException("Could not reach Cloudinary prompt store")
+            val trimmed = raw.trim()
+            if (trimmed.isEmpty() || trimmed == "null") return@runCatching emptyList()
+
+            val arr: JSONArray? = when {
+                trimmed.startsWith("[") -> JSONArray(trimmed)
+                trimmed.startsWith("{") -> {
+                    val obj = JSONObject(trimmed)
+                    if (obj.isNull("data") && !obj.has("value")) return@runCatching emptyList()
+                    obj.optJSONArray("data") ?: obj.optJSONArray("value")
+                }
+                else -> null
+            }
+            if (arr == null) emptyList() else SavedComboStore.parseJsonArray(arr.toString())
+        }
+    }
+
+    suspend fun pushSavedPrompts(list: List<SavedPromptCombo>): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val bodyJson = JSONObject()
+                .put("key", SAVED_PROMPTS_META_KEY)
+                .put("data", SavedComboStore.toJsonArray(list))
+                .toString()
+            val req = Request.Builder()
+                .url("$API_BASE/api/cloudinary/meta")
+                .post(bodyJson.toRequestBody(jsonMedia))
+                .build()
+            client.newCall(req).execute().use { res ->
+                val respText = res.body?.string().orEmpty()
+                if (!res.isSuccessful) {
+                    val msg = runCatching { JSONObject(respText).optString("error") }.getOrNull()
+                        ?.takeIf { it.isNotBlank() } ?: "HTTP ${res.code}"
+                    throw IOException("Cloudinary sync failed: $msg")
+                }
+                val ok = runCatching { JSONObject(respText).optBoolean("ok", true) }.getOrDefault(true)
+                if (!ok) throw IOException("Cloudinary sync returned failure")
             }
         }
     }

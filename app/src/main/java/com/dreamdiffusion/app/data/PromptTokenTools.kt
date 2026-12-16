@@ -53,7 +53,8 @@ data class SavedPromptCombo(
     val id: String,
     val name: String,
     val positivePrompt: String,
-    val negativePrompt: String
+    val negativePrompt: String = "",
+    val updatedAt: Long = 0L
 )
 
 object PromptCompressor {
@@ -745,10 +746,15 @@ object EmbeddingManager {
 object SavedComboStore {
     private const val PREFS_NAME = "dream_prompt_combos"
     private const val KEY_COMBOS = "saved_combos_json"
+    private const val KEY_DELETED_IDS = "deleted_combo_ids_json"
 
     fun load(context: Context): List<SavedPromptCombo> {
         val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .getString(KEY_COMBOS, null) ?: return emptyList()
+        return parseJsonArray(raw)
+    }
+
+    fun parseJsonArray(raw: String): List<SavedPromptCombo> {
         return try {
             val arr = JSONArray(raw)
             buildList {
@@ -758,8 +764,17 @@ object SavedComboStore {
                     val name = o.optString("name").trim()
                     val pos = o.optString("positive").trim()
                     val neg = o.optString("negative").trim()
+                    val updatedAt = o.optLong("updatedAt", 0L)
                     if (id.isNotEmpty() && name.isNotEmpty() && (pos.isNotEmpty() || neg.isNotEmpty())) {
-                        add(SavedPromptCombo(id = id, name = name, positivePrompt = pos, negativePrompt = neg))
+                        add(
+                            SavedPromptCombo(
+                                id = id,
+                                name = name,
+                                positivePrompt = pos,
+                                negativePrompt = neg,
+                                updatedAt = updatedAt
+                            )
+                        )
                     }
                 }
             }
@@ -768,7 +783,7 @@ object SavedComboStore {
         }
     }
 
-    private fun persist(context: Context, list: List<SavedPromptCombo>) {
+    fun toJsonArray(list: List<SavedPromptCombo>): JSONArray {
         val arr = JSONArray()
         list.forEach { c ->
             arr.put(
@@ -777,11 +792,48 @@ object SavedComboStore {
                     .put("name", c.name)
                     .put("positive", c.positivePrompt)
                     .put("negative", c.negativePrompt)
+                    .put("updatedAt", c.updatedAt)
             )
         }
+        return arr
+    }
+
+    private fun persist(context: Context, list: List<SavedPromptCombo>) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
-            .putString(KEY_COMBOS, arr.toString())
+            .putString(KEY_COMBOS, toJsonArray(list).toString())
+            .apply()
+    }
+
+    fun getDeletedIds(context: Context): Set<String> {
+        val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_DELETED_IDS, null) ?: return emptySet()
+        return try {
+            val arr = JSONArray(raw)
+            buildSet {
+                for (i in 0 until arr.length()) {
+                    val s = arr.optString(i).trim()
+                    if (s.isNotEmpty()) add(s)
+                }
+            }
+        } catch (_: Throwable) {
+            emptySet()
+        }
+    }
+
+    private fun persistDeletedIds(context: Context, ids: Set<String>) {
+        val arr = JSONArray()
+        ids.forEach { arr.put(it) }
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_DELETED_IDS, arr.toString())
+            .apply()
+    }
+
+    fun clearDeletedIds(context: Context) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .remove(KEY_DELETED_IDS)
             .apply()
     }
 
@@ -789,30 +841,128 @@ object SavedComboStore {
         context: Context,
         name: String,
         positivePrompt: String,
-        negativePrompt: String
+        negativePrompt: String = ""
     ): List<SavedPromptCombo> {
         val cleanName = name.trim().take(36)
+        val now = System.currentTimeMillis()
         val current = load(context).toMutableList()
         val existingIdx = current.indexOfFirst { it.name.equals(cleanName, ignoreCase = true) }
         val entry = SavedPromptCombo(
-            id = if (existingIdx >= 0) current[existingIdx].id else "combo_${System.currentTimeMillis()}",
+            id = if (existingIdx >= 0) current[existingIdx].id else "combo_$now",
             name = cleanName,
             positivePrompt = positivePrompt.trim(),
-            negativePrompt = negativePrompt.trim()
+            negativePrompt = negativePrompt.trim(),
+            updatedAt = now
         )
         if (existingIdx >= 0) {
             current[existingIdx] = entry
         } else {
             current.add(0, entry)
         }
+        val deleted = getDeletedIds(context).toMutableSet()
+        if (deleted.remove(entry.id)) {
+            persistDeletedIds(context, deleted)
+        }
         persist(context, current)
         return current
+    }
+
+    fun update(
+        context: Context,
+        id: String,
+        newName: String,
+        newPositivePrompt: String
+    ): List<SavedPromptCombo> {
+        val cleanName = newName.trim().take(36)
+        val cleanPos = newPositivePrompt.trim()
+        if (cleanName.isEmpty() || cleanPos.isEmpty()) return load(context)
+        val now = System.currentTimeMillis()
+        val current = load(context).toMutableList()
+        val idx = current.indexOfFirst { it.id == id }
+        if (idx >= 0) {
+            current[idx] = current[idx].copy(
+                name = cleanName,
+                positivePrompt = cleanPos,
+                negativePrompt = "",
+                updatedAt = now
+            )
+        } else {
+            current.add(
+                0,
+                SavedPromptCombo(
+                    id = id,
+                    name = cleanName,
+                    positivePrompt = cleanPos,
+                    negativePrompt = "",
+                    updatedAt = now
+                )
+            )
+        }
+        // If another item happened to have the exact same newName, remove older duplicate
+        val deduped = current.filterIndexed { i, item ->
+            i == (if (idx >= 0) idx else 0) || !item.name.equals(cleanName, ignoreCase = true)
+        }
+        persist(context, deduped)
+        return deduped
     }
 
     fun delete(context: Context, id: String): List<SavedPromptCombo> {
         val updated = load(context).filterNot { it.id == id }
         persist(context, updated)
+        val deleted = getDeletedIds(context).toMutableSet()
+        deleted.add(id)
+        persistDeletedIds(context, deleted)
         return updated
+    }
+
+    /**
+     * Merges local saved prompts with Cloudinary cloud prompts.
+     * Returns (mergedList, shouldPushBackToCloud).
+     */
+    fun mergeWithCloud(
+        context: Context,
+        cloudList: List<SavedPromptCombo>
+    ): Pair<List<SavedPromptCombo>, Boolean> {
+        val local = load(context)
+        val deletedIds = getDeletedIds(context)
+        if (local.isEmpty() && deletedIds.isEmpty()) {
+            persist(context, cloudList)
+            return cloudList to false
+        }
+        val byId = linkedMapOf<String, SavedPromptCombo>()
+        local.forEach { byId[it.id] = it }
+        var needsPush = deletedIds.isNotEmpty()
+        cloudList.forEach { c ->
+            if (c.id in deletedIds) {
+                needsPush = true
+                return@forEach
+            }
+            val existing = byId[c.id]
+            if (existing == null) {
+                // Also avoid duplicating same name if created locally & remotely
+                val sameName = byId.values.firstOrNull { it.name.equals(c.name, ignoreCase = true) }
+                if (sameName == null) {
+                    byId[c.id] = c
+                } else if (c.updatedAt > sameName.updatedAt) {
+                    byId.remove(sameName.id)
+                    byId[c.id] = c
+                } else {
+                    needsPush = true
+                }
+            } else if (c.updatedAt > existing.updatedAt) {
+                byId[c.id] = c
+            } else if (existing.updatedAt > c.updatedAt) {
+                needsPush = true
+            }
+        }
+        // Check if local has items missing from cloud
+        val cloudIds = cloudList.map { it.id }.toSet()
+        if (local.any { it.id !in cloudIds }) {
+            needsPush = true
+        }
+        val merged = byId.values.toList()
+        persist(context, merged)
+        return merged to needsPush
     }
 }
 

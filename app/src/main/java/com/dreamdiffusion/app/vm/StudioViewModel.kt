@@ -92,6 +92,8 @@ data class StudioUiState(
     val downloadState: DownloadState = DownloadState.Idle,
     val importedEmbeddings: List<ImportedEmbedding> = emptyList(),
     val savedCombos: List<SavedPromptCombo> = emptyList(),
+    val isSyncingPrompts: Boolean = false,
+    val promptSyncStatus: String? = null,
     val posTokenInfo: TokenizeResult? = null,
     val negTokenInfo: TokenizeResult? = null,
     val lastPosCompressBadge: String? = null,
@@ -157,6 +159,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }
 
         refreshModels(preloadActive = true)
+        syncSavedPromptsFromCloud(manual = false)
         viewModelScope.launch(Dispatchers.IO) {
             val taReady = TamilPromptTranslator.isModelDownloaded()
             _ui.update { it.copy(isTamilPackReady = taReady) }
@@ -1076,21 +1079,73 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         refreshTokenCounts()
     }
 
-    fun savePromptCombo(name: String, includeNegative: Boolean) {
+    private var promptSyncJob: Job? = null
+
+    private fun pushSavedPromptsToCloud(list: List<SavedPromptCombo>, silent: Boolean = false) {
+        promptSyncJob?.cancel()
+        promptSyncJob = viewModelScope.launch {
+            _ui.update { it.copy(isSyncingPrompts = true, promptSyncStatus = "☁️ Syncing…") }
+            val res = CloudinaryBrowserRepository.pushSavedPrompts(list)
+            res.onSuccess {
+                SavedComboStore.clearDeletedIds(appCtx)
+                _ui.update { it.copy(isSyncingPrompts = false, promptSyncStatus = "☁️ Synced") }
+            }.onFailure {
+                _ui.update { it.copy(isSyncingPrompts = false, promptSyncStatus = "Local ✓ (Cloud pending)") }
+                if (!silent) {
+                    _toast.tryEmit("Local saved ✓ · Cloud sync later")
+                }
+            }
+        }
+    }
+
+    fun syncSavedPromptsFromCloud(manual: Boolean = true) {
+        viewModelScope.launch {
+            _ui.update { it.copy(isSyncingPrompts = true, promptSyncStatus = "☁️ Syncing…") }
+            val res = CloudinaryBrowserRepository.fetchSavedPrompts()
+            res.onSuccess { cloudList ->
+                val (merged, needsPush) = SavedComboStore.mergeWithCloud(appCtx, cloudList)
+                _ui.update { it.copy(savedCombos = merged) }
+                if (needsPush) {
+                    pushSavedPromptsToCloud(merged, silent = !manual)
+                } else {
+                    _ui.update { it.copy(isSyncingPrompts = false, promptSyncStatus = "☁️ Synced") }
+                    if (manual) _toast.tryEmit("☁️ Cloudinary Prompts Synced (${merged.size}) ✓")
+                }
+            }.onFailure { err ->
+                _ui.update { it.copy(isSyncingPrompts = false, promptSyncStatus = "Offline (Local)") }
+                if (manual) _toast.tryEmit(err.message ?: "Cloudinary sync failed")
+            }
+        }
+    }
+
+    fun savePromptCombo(name: String, includeNegative: Boolean = false) {
         val clean = name.trim()
         if (clean.isEmpty()) return
         val pos = _ui.value.prompt.trim()
-        val neg = if (includeNegative) _ui.value.settings.negativePrompt.trim() else ""
-        if (pos.isEmpty() && neg.isEmpty()) {
-            _toast.tryEmit("Save செய்ய Prompt காலியாக உள்ளது")
+        if (pos.isEmpty()) {
+            _toast.tryEmit("Save செய்ய Positive Prompt காலியாக உள்ளது")
             return
         }
-        val updated = SavedComboStore.save(appCtx, clean, pos, neg)
+        val updated = SavedComboStore.save(appCtx, clean, pos, "")
         _ui.update { it.copy(savedCombos = updated) }
-        _toast.tryEmit("Saved combo '$clean' ✓")
+        _toast.tryEmit("Saved '$clean' ✓")
+        pushSavedPromptsToCloud(updated, silent = true)
     }
 
-    fun applyPromptCombo(combo: SavedPromptCombo, append: Boolean) {
+    fun updatePromptCombo(id: String, newName: String, newPositivePrompt: String) {
+        val cleanName = newName.trim()
+        val cleanPos = newPositivePrompt.trim()
+        if (cleanName.isEmpty() || cleanPos.isEmpty()) {
+            _toast.tryEmit("பெயர் மற்றும் Prompt காலியாக இருக்கக் கூடாது")
+            return
+        }
+        val updated = SavedComboStore.update(appCtx, id, cleanName, cleanPos)
+        _ui.update { it.copy(savedCombos = updated) }
+        _toast.tryEmit("Updated '$cleanName' ✓")
+        pushSavedPromptsToCloud(updated, silent = true)
+    }
+
+    fun applyPromptCombo(combo: SavedPromptCombo, append: Boolean = false) {
         if (combo.positivePrompt.isNotBlank()) {
             val nextPos = if (append && _ui.value.prompt.isNotBlank()) {
                 "${_ui.value.prompt.trim().trimEnd(',')}, ${combo.positivePrompt}"
@@ -1099,22 +1154,15 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             }
             updatePrompt(nextPos)
         }
-        if (combo.negativePrompt.isNotBlank()) {
-            val nextNeg = if (append && _ui.value.settings.negativePrompt.isNotBlank()) {
-                "${_ui.value.settings.negativePrompt.trim().trimEnd(',')}, ${combo.negativePrompt}"
-            } else {
-                combo.negativePrompt
-            }
-            updateSettings { it.copy(negativePrompt = nextNeg) }
-        }
         refreshTokenCounts()
-        _toast.tryEmit("Applied '${combo.name}' ✓")
+        _toast.tryEmit(if (append) "Appended '${combo.name}' ✓" else "Loaded '${combo.name}' ✓")
     }
 
     fun deletePromptCombo(id: String) {
         val updated = SavedComboStore.delete(appCtx, id)
         _ui.update { it.copy(savedCombos = updated) }
-        _toast.tryEmit("Deleted saved combo")
+        _toast.tryEmit("Deleted saved prompt")
+        pushSavedPromptsToCloud(updated, silent = true)
     }
 
     fun setMode(mode: GenMode) {

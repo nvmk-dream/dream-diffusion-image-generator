@@ -82,9 +82,11 @@ import coil.compose.AsyncImage
 import com.dreamdiffusion.app.data.AiHordeClient
 import com.dreamdiffusion.app.data.CloudProvider
 import com.dreamdiffusion.app.data.GalleryItem
+import com.dreamdiffusion.app.data.SavedPromptCombo
 import com.dreamdiffusion.app.data.TamilPromptTranslator
 import com.dreamdiffusion.app.ui.components.ActionChipButton
 import com.dreamdiffusion.app.ui.components.FullscreenImageDialog
+import com.dreamdiffusion.app.ui.components.GenerateQuickPromptStrip
 import com.dreamdiffusion.app.ui.components.GlassCard
 import com.dreamdiffusion.app.ui.components.SparkleGenerateButton
 import com.dreamdiffusion.app.ui.components.ZoomableAsyncImageBox
@@ -102,6 +104,11 @@ fun GenerateScreen(
     onToggleCloudEngine: (Boolean) -> Unit,
     onOpenPromptEditor: () -> Unit,
     onPromptChange: (String) -> Unit,
+    onSaveQuickCombo: (String) -> Unit = {},
+    onApplyQuickCombo: (SavedPromptCombo, Boolean) -> Unit = { _, _ -> },
+    onUpdateQuickCombo: (String, String, String) -> Unit = { _, _, _ -> },
+    onDeleteQuickCombo: (String) -> Unit = {},
+    onSyncQuickCombos: () -> Unit = {},
     onModeChange: (GenMode) -> Unit,
     onSourceImagePicked: (android.net.Uri?) -> Unit,
     onPickCloudPhoto: () -> Unit = {},
@@ -804,6 +811,17 @@ fun GenerateScreen(
                 }
             }
 
+            GenerateQuickPromptStrip(
+                combos = ui.savedCombos,
+                currentPrompt = ui.prompt,
+                isSyncing = ui.isSyncingPrompts,
+                onPromptReplace = onPromptChange,
+                onSaveNewCombo = onSaveQuickCombo,
+                onApplyCombo = onApplyQuickCombo,
+                onUpdateCombo = onUpdateQuickCombo,
+                onDeleteCombo = onDeleteQuickCombo,
+                onSyncCloud = onSyncQuickCombos
+            )
             if (hasPositive) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),

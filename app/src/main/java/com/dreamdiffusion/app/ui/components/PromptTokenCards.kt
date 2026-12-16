@@ -4,6 +4,9 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -11,22 +14,34 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.Bookmarks
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.CloudDone
+import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.Compress
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Extension
-import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.filled.FaceRetouchingNatural
 import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material.icons.filled.WarningAmber
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -229,17 +244,368 @@ fun ClipTokenMeterBar(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun QuickPromptChipPill(
+    combo: SavedPromptCombo,
+    isActive: Boolean,
+    onTap: () -> Unit,
+    onLongPress: () -> Unit
+) {
+    val haptics = LocalHapticFeedback.current
+    val shape = RoundedCornerShape(12.dp)
+    Surface(
+        shape = shape,
+        color = if (isActive) DreamColors.RoyalIndigo else DreamColors.GlassSurfaceStrong,
+        border = BorderStroke(
+            width = if (isActive) 1.2.dp else 1.dp,
+            color = if (isActive) DreamColors.RoyalIndigo else DreamColors.RoyalIndigo.copy(alpha = 0.28f)
+        ),
+        modifier = Modifier
+            .minimumInteractiveComponentSize()
+            .clip(shape)
+            .combinedClickable(
+                onClick = onTap,
+                onLongClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onLongPress()
+                }
+            )
+            .testTag("combo_chip_${combo.id}")
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Text(
+                text = combo.name,
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = if (isActive) Color.White else DreamColors.DeepInk,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+fun SaveQuickPromptDialog(
+    initialPrompt: String,
+    onDismiss: () -> Unit,
+    onSave: (name: String, editedPrompt: String) -> Unit
+) {
+    var name by remember { mutableStateOf("") }
+    var promptText by remember(initialPrompt) { mutableStateOf(initialPrompt) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Quick Prompt Save", fontWeight = FontWeight.Bold, fontSize = 17.sp) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text("Chip பெயர் (எ.கா: xxxx1)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = promptText,
+                    onValueChange = { promptText = it },
+                    label = { Text("Positive Prompt") },
+                    minLines = 2,
+                    maxLines = 5,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 160.dp)
+                )
+                Text(
+                    text = "☁️ Save செய்தவுடன் Cloudinary-இலும் backup ஆகும் · Long-Press செய்து எப்போது வேண்டுமானாலும் மாற்றலாம்.",
+                    fontSize = 11.sp,
+                    color = DreamColors.MutedInk
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    onSave(name.trim(), promptText.trim())
+                    onDismiss()
+                },
+                enabled = name.isNotBlank() && promptText.isNotBlank()
+            ) {
+                Text("Save")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        }
+    )
+}
+
+@Composable
+fun EditQuickPromptDialog(
+    combo: SavedPromptCombo,
+    onDismiss: () -> Unit,
+    onSaveEdit: (id: String, newName: String, newPrompt: String) -> Unit,
+    onAppendToBox: (SavedPromptCombo) -> Unit,
+    onDelete: (id: String) -> Unit
+) {
+    var name by remember(combo.id) { mutableStateOf(combo.name) }
+    var promptText by remember(combo.id) { mutableStateOf(combo.positivePrompt) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text("Prompt மாற்றம் / Edit", fontWeight = FontWeight.Bold, fontSize = 16.5.sp)
+                IconButton(
+                    onClick = {
+                        onDelete(combo.id)
+                        onDismiss()
+                    },
+                    modifier = Modifier.testTag("delete_combo_${combo.id}")
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.DeleteOutline,
+                        contentDescription = "Delete saved prompt",
+                        tint = DreamColors.DangerRed,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text("Chip பெயர்") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = promptText,
+                    onValueChange = { promptText = it },
+                    label = { Text("Positive Prompt") },
+                    minLines = 3,
+                    maxLines = 6,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 180.dp)
+                )
+            }
+        },
+        confirmButton = {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                TextButton(
+                    onClick = {
+                        onAppendToBox(combo)
+                        onDismiss()
+                    }
+                ) {
+                    Text("+ Append")
+                }
+                Button(
+                    onClick = {
+                        onSaveEdit(combo.id, name.trim(), promptText.trim())
+                        onDismiss()
+                    },
+                    enabled = name.isNotBlank() && promptText.isNotBlank()
+                ) {
+                    Text("Update")
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        }
+    )
+}
+
+@Composable
+fun GenerateQuickPromptStrip(
+    combos: List<SavedPromptCombo>,
+    currentPrompt: String,
+    isSyncing: Boolean,
+    onPromptReplace: (String) -> Unit,
+    onSaveNewCombo: (name: String) -> Unit,
+    onApplyCombo: (combo: SavedPromptCombo, append: Boolean) -> Unit,
+    onUpdateCombo: (id: String, newName: String, newPrompt: String) -> Unit,
+    onDeleteCombo: (id: String) -> Unit,
+    onSyncCloud: () -> Unit
+) {
+    var showSaveDialog by remember { mutableStateOf(false) }
+    var editingCombo by remember { mutableStateOf<SavedPromptCombo?>(null) }
+
+    if (combos.isNotEmpty() || currentPrompt.isNotBlank()) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Bolt,
+                        contentDescription = null,
+                        tint = DreamColors.RoyalIndigo,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Text(
+                        text = "Quick Chips (Tap: Load · Long-Press: Edit)",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = DreamColors.MutedInk
+                    )
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Surface(
+                        onClick = onSyncCloud,
+                        shape = RoundedCornerShape(8.dp),
+                        color = DreamColors.GlassSurfaceStrong,
+                        border = BorderStroke(0.8.dp, DreamColors.GlassBorder),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("generate_sync_prompts_button")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            if (isSyncing) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(11.dp),
+                                    strokeWidth = 1.6.dp,
+                                    color = DreamColors.RoyalIndigo
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Filled.CloudSync,
+                                    contentDescription = "Sync Cloudinary Prompts",
+                                    tint = DreamColors.CloudBlue,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                            }
+                            Text(
+                                text = "Sync",
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = DreamColors.CloudBlue
+                            )
+                        }
+                    }
+                    if (currentPrompt.isNotBlank()) {
+                        Surface(
+                            onClick = { showSaveDialog = true },
+                            shape = RoundedCornerShape(8.dp),
+                            color = DreamColors.RoyalIndigo,
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("generate_save_quick_chip_button")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Add,
+                                    contentDescription = "Save prompt as Quick Chip",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Text(
+                                    text = "Save",
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (combos.isNotEmpty()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    combos.forEach { combo ->
+                        val active = currentPrompt.trim().isNotEmpty() &&
+                            currentPrompt.trim() == combo.positivePrompt.trim()
+                        QuickPromptChipPill(
+                            combo = combo,
+                            isActive = active,
+                            onTap = { onApplyCombo(combo, false) },
+                            onLongPress = { editingCombo = combo }
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    if (showSaveDialog) {
+        SaveQuickPromptDialog(
+            initialPrompt = currentPrompt,
+            onDismiss = { showSaveDialog = false },
+            onSave = { name, editedPrompt ->
+                if (editedPrompt != currentPrompt.trim()) {
+                    onPromptReplace(editedPrompt)
+                }
+                onSaveNewCombo(name)
+            }
+        )
+    }
+
+    editingCombo?.let { combo ->
+        EditQuickPromptDialog(
+            combo = combo,
+            onDismiss = { editingCombo = null },
+            onSaveEdit = onUpdateCombo,
+            onAppendToBox = { onApplyCombo(it, true) },
+            onDelete = onDeleteCombo
+        )
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SavedCombosCard(
     combos: List<SavedPromptCombo>,
+    currentPrompt: String,
     canSaveCurrent: Boolean,
+    isSyncing: Boolean,
+    syncStatus: String?,
+    onPromptReplace: (String) -> Unit,
     onSaveCombo: (name: String, includeNegative: Boolean) -> Unit,
     onApplyCombo: (combo: SavedPromptCombo, append: Boolean) -> Unit,
-    onDeleteCombo: (id: String) -> Unit
+    onUpdateCombo: (id: String, newName: String, newPrompt: String) -> Unit,
+    onDeleteCombo: (id: String) -> Unit,
+    onSyncCloud: () -> Unit
 ) {
     var showSaveDialog by remember { mutableStateOf(false) }
-    var comboToConfirm by remember { mutableStateOf<SavedPromptCombo?>(null) }
+    var editingCombo by remember { mutableStateOf<SavedPromptCombo?>(null) }
 
     GlassCard(
         modifier = Modifier.fillMaxWidth(),
@@ -264,49 +630,93 @@ fun SavedCombosCard(
                     )
                     Column {
                         Text(
-                            text = "Saved Combos · சுருக்கு விசை",
+                            text = "Quick Chips · சுருக்கு விசை",
                             fontSize = 14.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = DreamColors.DeepInk
                         )
                         Text(
-                            text = "1-Tap-ல் உங்களுக்குப் பிடித்த Prompt combo-வை load செய்யலாம்",
+                            text = syncStatus?.let { "$it · Tap: Load · Long-Press: Edit" }
+                                ?: "Tap: Load Prompt · Long-Press: Edit / Delete",
                             fontSize = 11.sp,
-                            color = DreamColors.MutedInk
+                            color = DreamColors.MutedInk,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
-
-                Surface(
-                    onClick = { if (canSaveCurrent) showSaveDialog = true },
-                    shape = RoundedCornerShape(10.dp),
-                    color = if (canSaveCurrent) DreamColors.RoyalIndigo else Color(0xFFE2E8F0),
-                    modifier = Modifier.testTag("save_prompt_combo_button")
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    Surface(
+                        onClick = onSyncCloud,
+                        shape = RoundedCornerShape(10.dp),
+                        color = DreamColors.GlassSurfaceStrong,
+                        border = BorderStroke(1.dp, DreamColors.GlassBorder),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("sync_prompt_combo_button")
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.BookmarkAdd,
-                            contentDescription = "Save current combo",
-                            tint = if (canSaveCurrent) Color.White else DreamColors.MutedInk,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Text(
-                            text = "+ Save",
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (canSaveCurrent) Color.White else DreamColors.MutedInk
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            if (isSyncing) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(13.dp),
+                                    strokeWidth = 1.8.dp,
+                                    color = DreamColors.RoyalIndigo
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Filled.CloudSync,
+                                    contentDescription = "Sync with Cloudinary",
+                                    tint = DreamColors.CloudBlue,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            }
+                            Text(
+                                text = "Sync",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = DreamColors.CloudBlue
+                            )
+                        }
+                    }
+                    Surface(
+                        onClick = { if (canSaveCurrent) showSaveDialog = true },
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (canSaveCurrent) DreamColors.RoyalIndigo else Color(0xFFE2E8F0),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("save_prompt_combo_button")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.BookmarkAdd,
+                                contentDescription = "Save current prompt",
+                                tint = if (canSaveCurrent) Color.White else DreamColors.MutedInk,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = "+ Save",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (canSaveCurrent) Color.White else DreamColors.MutedInk
+                            )
+                        }
                     }
                 }
             }
-
             if (combos.isEmpty()) {
                 Text(
-                    text = "இன்னும் எந்த combo-வும் சேமிக்கப்படவில்லை. Tags தேர்வு செய்த பிறகு '+ Save' அழுத்தி சேமிக்கவும்.",
+                    text = "இன்னும் எந்த Quick Chip-உம் சேமிக்கப்படவில்லை. Prompt எழுதி '+ Save' அழுத்தி பெயரிட்டு சேமிக்கவும்.",
                     fontSize = 11.5.sp,
                     color = DreamColors.MutedInk
                 )
@@ -316,45 +726,14 @@ fun SavedCombosCard(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     combos.forEach { combo ->
-                        Surface(
-                            onClick = { comboToConfirm = combo },
-                            shape = RoundedCornerShape(12.dp),
-                            color = DreamColors.GlassSurfaceStrong,
-                            border = BorderStroke(1.dp, DreamColors.RoyalIndigo.copy(alpha = 0.28f)),
-                            modifier = Modifier.testTag("combo_chip_${combo.id}")
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(start = 10.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Text(
-                                    text = combo.name,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = DreamColors.DeepInk
-                                )
-                                if (combo.negativePrompt.isNotBlank()) {
-                                    Text(
-                                        text = "+NEG",
-                                        fontSize = 9.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = DreamColors.PeacockBlue
-                                    )
-                                }
-                                IconButton(
-                                    onClick = { onDeleteCombo(combo.id) },
-                                    modifier = Modifier.size(22.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Close,
-                                        contentDescription = "Delete combo",
-                                        tint = DreamColors.MutedInk,
-                                        modifier = Modifier.size(13.dp)
-                                    )
-                                }
-                            }
-                        }
+                        val active = currentPrompt.trim().isNotEmpty() &&
+                            currentPrompt.trim() == combo.positivePrompt.trim()
+                        QuickPromptChipPill(
+                            combo = combo,
+                            isActive = active,
+                            onTap = { onApplyCombo(combo, false) },
+                            onLongPress = { editingCombo = combo }
+                        )
                     }
                 }
             }
@@ -362,99 +741,25 @@ fun SavedCombosCard(
     }
 
     if (showSaveDialog) {
-        var name by remember { mutableStateOf("") }
-        var includeNeg by remember { mutableStateOf(true) }
-        AlertDialog(
-            onDismissRequest = { showSaveDialog = false },
-            title = { Text("Save Prompt Combo", fontWeight = FontWeight.Bold, fontSize = 17.sp) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(
-                        value = name,
-                        onValueChange = { name = it },
-                        label = { Text("Combo பெயர் (எ.கா: சேலை Portrait)") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Checkbox(
-                            checked = includeNeg,
-                            onCheckedChange = { includeNeg = it }
-                        )
-                        Text(
-                            text = "Negative Prompt-ஐயும் சேர்த்து சேமிக்கவும்",
-                            fontSize = 12.5.sp,
-                            color = DreamColors.DeepInk
-                        )
-                    }
+        SaveQuickPromptDialog(
+            initialPrompt = currentPrompt,
+            onDismiss = { showSaveDialog = false },
+            onSave = { name, editedPrompt ->
+                if (editedPrompt != currentPrompt.trim()) {
+                    onPromptReplace(editedPrompt)
                 }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        onSaveCombo(name, includeNeg)
-                        showSaveDialog = false
-                    },
-                    enabled = name.isNotBlank()
-                ) {
-                    Text("Save")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showSaveDialog = false }) {
-                    Text("Cancel")
-                }
+                onSaveCombo(name, false)
             }
         )
     }
 
-    comboToConfirm?.let { combo ->
-        AlertDialog(
-            onDismissRequest = { comboToConfirm = null },
-            title = { Text(combo.name, fontWeight = FontWeight.Bold, fontSize = 17.sp) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = combo.positivePrompt.take(180),
-                        fontSize = 12.sp,
-                        color = DreamColors.SlateInk
-                    )
-                    Text(
-                        text = "தற்போதைய prompt-ஐ மாற்ற வேண்டுமா அல்லது இறுதியில் சேர்க்க வேண்டுமா?",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = DreamColors.DeepInk
-                    )
-                }
-            },
-            confirmButton = {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(
-                        onClick = {
-                            onApplyCombo(combo, true)
-                            comboToConfirm = null
-                        }
-                    ) {
-                        Text("+ Append")
-                    }
-                    Button(
-                        onClick = {
-                            onApplyCombo(combo, false)
-                            comboToConfirm = null
-                        }
-                    ) {
-                        Text("Replace")
-                    }
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { comboToConfirm = null }) {
-                    Text("Cancel")
-                }
-            }
+    editingCombo?.let { combo ->
+        EditQuickPromptDialog(
+            combo = combo,
+            onDismiss = { editingCombo = null },
+            onSaveEdit = onUpdateCombo,
+            onAppendToBox = { onApplyCombo(it, true) },
+            onDelete = onDeleteCombo
         )
     }
 }

@@ -79,7 +79,9 @@ fun PromptEditorScreen(
     onRefreshTokenCounts: () -> Unit,
     onSaveCombo: (name: String, includeNegative: Boolean) -> Unit,
     onApplyCombo: (combo: SavedPromptCombo, append: Boolean) -> Unit,
+    onUpdateCombo: (id: String, newName: String, newPrompt: String) -> Unit,
     onDeleteCombo: (id: String) -> Unit,
+    onSyncCloudPrompts: () -> Unit,
     onTogglePositiveBooster: (Boolean) -> Unit,
     onToggleNegativeSaver: (Boolean) -> Unit,
     onImportEmbedding: (Uri) -> Unit,
@@ -371,13 +373,19 @@ fun PromptEditorScreen(
             }
         }
 
-        // Saved Combos ("சுருக்கு விசை" 1-Tap Presets)
+        // Quick Chips ("சுருக்கு விசை" 1-Tap Presets + Long-Press Edit + Cloudinary Sync)
         SavedCombosCard(
             combos = ui.savedCombos,
-            canSaveCurrent = ui.prompt.isNotBlank() || ui.settings.negativePrompt.isNotBlank(),
+            currentPrompt = ui.prompt,
+            canSaveCurrent = ui.prompt.isNotBlank(),
+            isSyncing = ui.isSyncingPrompts,
+            syncStatus = ui.promptSyncStatus,
+            onPromptReplace = onPromptChange,
             onSaveCombo = onSaveCombo,
             onApplyCombo = onApplyCombo,
-            onDeleteCombo = onDeleteCombo
+            onUpdateCombo = onUpdateCombo,
+            onDeleteCombo = onDeleteCombo,
+            onSyncCloud = onSyncCloudPrompts
         )
 
         // Visual Option Picker (A. Photography & Quality ... F. Fashion)
