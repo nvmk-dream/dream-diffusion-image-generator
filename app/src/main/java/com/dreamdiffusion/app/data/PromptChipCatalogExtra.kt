@@ -134,10 +134,10 @@ object PromptChipCatalogExtra {
             PromptChipOption("psy_shp_petal_wide", "வடிவம்: லேசான பருத்தம்", "soft plush puffy mound", drawableRes = R.drawable.psy_shp_petal_wide),
         )
     )
-    val pussyProtrusionGroup = PromptChipGroup(
-        id = "pussy_protrusion",
-        title = "வெளித்தள்ளல்",
-        subtitle = "வெளித்தள்ளல் (4 tags · Single Select · Long-press = photo)",
+    val pussyOuterColourGroup = PromptChipGroup(
+        id = "pussy_outer_colour",
+        title = "வெளி உதடு நிறம்",
+        subtitle = "வெளி உதடு நிறம் (8 photo cards · Single Select)",
         thumbnailAspectRatio = 0.96f,
         fitFullImage = true,
         centerImage = true,
@@ -145,16 +145,57 @@ object PromptChipCatalogExtra {
         multiSelect = false,
         columns = 3,
         options = listOf(
-            PromptChipOption("psy_shp_prot_slight", "வெளித்தள்ளல்: லேசான", "slight inner labia protrusion"),
-            PromptChipOption("psy_shp_prot_clear", "வெளித்தள்ளல்: தெளிவு", "visible protruding inner labia"),
-            PromptChipOption("psy_shp_prot_long", "வெளித்தள்ளல்: நீண்ட", "long elongated inner labia"),
-            PromptChipOption("psy_shp_prot_verylong", "வெளித்தள்ளல்: மிக நீண்ட", "very long drooping inner labia"),
+            PromptChipOption("psy_ocol_pale", "மிக வெளிர் நிறம்", "very pale fair outer labia skin tone", info = "மிக வெளிர் சரும நிறம்", drawableRes = R.drawable.psy_ocol_pale),
+            PromptChipOption("psy_ocol_pink", "இளஞ்சிவப்பு பீச்", "soft rosy peach outer labia", info = "மென்மையான இளஞ்சிவப்பு பீச் நிறம்", drawableRes = R.drawable.psy_ocol_pink),
+            PromptChipOption("psy_ocol_wheat", "இளம்பழுப்பு", "warm light brown wheatish outer labia", info = "இயல்பான கோதுமை இளம்பழுப்பு", drawableRes = R.drawable.psy_ocol_wheat),
+            PromptChipOption("psy_ocol_rosy_tan", "ரோஸ் பழுப்பு", "warm rosy tanned outer labia", info = "ரோஸ் கலந்த பழுப்பு நிறம்", drawableRes = R.drawable.psy_ocol_rosy_tan),
+            PromptChipOption("psy_ocol_twotone", "இரு நிறம் (Two-tone)", "two-tone darker outer labia with pink inner center", info = "வெளிப்பகுதி அடர்த்தியும் உள் பகுதி இளஞ்சிவப்பும்", drawableRes = R.drawable.psy_ocol_twotone),
+            PromptChipOption("psy_ocol_med_brown", "நடுத்தர பழுப்பு", "medium brown pigmented outer labia", info = "நடுத்தர பழுப்பு நிறம்", drawableRes = R.drawable.psy_ocol_med_brown),
+            PromptChipOption("psy_ocol_deep_brown", "அடர் பழுப்பு", "deep chocolate brown outer labia", info = "அடர் சாக்லேட் பழுப்பு நிறம்", drawableRes = R.drawable.psy_ocol_deep_brown),
+            PromptChipOption("psy_ocol_ebony", "அடர் கருப்பு", "deep dark ebony outer labia", info = "அடர் கருப்பு நிறம்", drawableRes = R.drawable.psy_ocol_ebony)
+        )
+    )
+    val pussyInnerColourGroup = PromptChipGroup(
+        id = "pussy_inner_colour",
+        title = "உள் உதடு நிறம்",
+        subtitle = "உள் உதடு நிறம் (6 photo cards · Single Select)",
+        thumbnailAspectRatio = 0.96f,
+        fitFullImage = true,
+        centerImage = true,
+        isPillMode = false,
+        multiSelect = false,
+        columns = 3,
+        options = listOf(
+            PromptChipOption("psy_icol_bright_pink", "இளஞ்சிவப்பு", "bright rosy pink inner labia petals", info = "தெளிவான இளஞ்சிவப்பு உள் இதழ்கள்", drawableRes = R.drawable.psy_icol_bright_pink),
+            PromptChipOption("psy_icol_peach_pink", "பீச் இளஞ்சிவப்பு", "soft peach pink inner labia", info = "மென்மையான பீச் இளஞ்சிவப்பு", drawableRes = R.drawable.psy_icol_peach_pink),
+            PromptChipOption("psy_icol_cherry_red", "அடர் சிவப்பு-பிங்க்", "deep cherry red-pink flushed inner labia", info = "அடர் சிவப்பு கலந்த பிங்க் இதழ்கள்", drawableRes = R.drawable.psy_icol_cherry_red),
+            PromptChipOption("psy_icol_mauve", "ஊதா பழுப்பு", "mauve purplish-brown tipped inner labia", info = "ஊதா கலந்த பழுப்பு ஓரங்கள்", drawableRes = R.drawable.psy_icol_mauve),
+            PromptChipOption("psy_icol_plum", "பழுப்பு ஊதா", "muted dark plum brown inner labia", info = "அடர் பழுப்பு ஊதா இதழ்கள்", drawableRes = R.drawable.psy_icol_plum),
+            PromptChipOption("psy_icol_dark_charcoal", "அடர் கருப்பு-பழுப்பு", "dark charcoal-brown pigmented inner labia", info = "அடர் கருப்பு-பழுப்பு உள் இதழ்கள்", drawableRes = R.drawable.psy_icol_dark_charcoal)
+        )
+    )
+    val pussyProtrusionGroup = PromptChipGroup(
+        id = "pussy_protrusion",
+        title = "வெளித்தள்ளல்",
+        subtitle = "வெளித்தள்ளல் (5 photo cards · Single Select)",
+        thumbnailAspectRatio = 0.96f,
+        fitFullImage = true,
+        centerImage = true,
+        isPillMode = false,
+        multiSelect = false,
+        columns = 3,
+        options = listOf(
+            PromptChipOption("psy_shp_prot_tucked", "உள்ளடங்கிய / மறைவு", "tucked recessed inner labia", info = "உள்ளே மறைந்த அமைப்பு", drawableRes = R.drawable.psy_prot_tucked),
+            PromptChipOption("psy_shp_prot_slight", "வெளித்தள்ளல்: லேசான", "slight inner labia protrusion", info = "சிறிய அளவில் வெளியே தெரியும்", drawableRes = R.drawable.psy_prot_slight),
+            PromptChipOption("psy_shp_prot_clear", "வெளித்தள்ளல்: தெளிவு", "visible parted protruding inner labia", info = "தெளிவாகத் தெரியும் உள் இதழ்கள்", drawableRes = R.drawable.psy_prot_open),
+            PromptChipOption("psy_shp_prot_long", "வெளித்தள்ளல்: நீண்ட", "long thin dangling inner labia", info = "நீண்ட மெல்லிய தொங்கல்", drawableRes = R.drawable.psy_prot_long),
+            PromptChipOption("psy_shp_prot_verylong", "வெளித்தள்ளல்: மிக நீண்ட", "very long large pendulous hanging inner labia", info = "பெரியதாகத் தொங்கும் உள் இதழ்கள்", drawableRes = R.drawable.psy_prot_verylong)
         )
     )
     val pussyOpeningGroup = PromptChipGroup(
         id = "pussy_opening",
         title = "திறப்பு",
-        subtitle = "திறப்பு (5 tags · Single Select · Long-press = photo)",
+        subtitle = "திறப்பு (9 photo cards · Single Select)",
         thumbnailAspectRatio = 0.96f,
         fitFullImage = true,
         centerImage = true,
@@ -162,17 +203,21 @@ object PromptChipCatalogExtra {
         multiSelect = false,
         columns = 3,
         options = listOf(
-            PromptChipOption("psy_gap_1", "இடைவெளி: இல்லை", "closed sealed slit, no gap"),
-            PromptChipOption("psy_gap_2", "இடைவெளி: மிகச் சிறு", "very narrow split between lips"),
-            PromptChipOption("psy_gap_3", "இடைவெளி: நடுத்தர", "medium parted labia slit"),
-            PromptChipOption("psy_gap_4", "இடைவெளி: அகன்ற", "wide parted labia"),
-            PromptChipOption("psy_gap_5", "இடைவெளி: முழு திறப்பு", "fully parted open vulva"),
+            PromptChipOption("psy_gap_1", "இடைவெளி: இல்லை", "closed tightly sealed slit, no gap", info = "இறுக்கமாக மூடிய நிலை", drawableRes = R.drawable.psy_gap_1),
+            PromptChipOption("psy_gap_2", "இடைவெளி: மிகச் சிறு", "very narrow soft split between closed lips", info = "மிக மெல்லிய பிளவு", drawableRes = R.drawable.psy_gap_2),
+            PromptChipOption("psy_gap_side", "இடைவெளி: லேசான சாய்வு", "slightly parted angled labia opening", info = "சற்று திறந்த பக்கவாட்டு நிலை", drawableRes = R.drawable.psy_gap_side),
+            PromptChipOption("psy_gap_rear", "இடைவெளி: பின்பக்க லேசான", "rear angle slightly parted vulva opening", info = "பின்புறத்திலிருந்து சற்று திறந்த நிலை", drawableRes = R.drawable.psy_gap_rear),
+            PromptChipOption("psy_gap_3", "இடைவெளி: நடுத்தர திறப்பு", "hands gently spreading medium parted opening", info = "கையால் சற்று விரித்த நடுத்தர திறப்பு", drawableRes = R.drawable.psy_gap_3),
+            PromptChipOption("psy_gap_4", "இடைவெளி: அகன்ற திறப்பு", "wide parted open vulva showing inner folds", info = "நடுத்தர அகன்ற திறப்பு", drawableRes = R.drawable.psy_gap_4),
+            PromptChipOption("psy_gap_wet", "இடைவெளி: ஈரமான தெளிவு", "glistening moist close-up parted opening", info = "ஈரமான நெருக்கமான திறப்பு", drawableRes = R.drawable.psy_gap_wet),
+            PromptChipOption("psy_gap_vertical", "இடைவெளி: நீளமான திறப்பு", "elongated vertical spread visible inner opening", info = "நீளமாக விரிந்த உள் திறப்பு", drawableRes = R.drawable.psy_gap_vertical),
+            PromptChipOption("psy_gap_5", "இடைவெளி: முழு திறப்பு", "fully spread wide open vulva interior visible", info = "மிக அகலமாகத் திறந்த முழு திறப்பு", drawableRes = R.drawable.psy_gap_5)
         )
     )
     val pussyHairDensityGroup = PromptChipGroup(
         id = "pussy_hair_density",
         title = "முடி அடர்த்தி",
-        subtitle = "முடி அடர்த்தி (5 tags · Single Select · Long-press = photo)",
+        subtitle = "முடி அடர்த்தி (8 photo cards · Single Select)",
         thumbnailAspectRatio = 0.96f,
         fitFullImage = true,
         centerImage = true,
@@ -180,17 +225,20 @@ object PromptChipCatalogExtra {
         multiSelect = false,
         columns = 3,
         options = listOf(
-            PromptChipOption("psy_hd_1", "முடி: மிகக் குறைவு", "smooth shaved hairless mons"),
-            PromptChipOption("psy_hd_2", "முடி: குறைவு", "sparse light pubic hair"),
-            PromptChipOption("psy_hd_3", "முடி: நடுத்தர", "medium natural pubic hair"),
-            PromptChipOption("psy_hd_4", "முடி: அடர்த்தி", "dense thick pubic hair"),
-            PromptChipOption("psy_hd_5", "முடி: மிக அடர்த்தி", "very dense full pubic bush"),
+            PromptChipOption("psy_hd_strip", "மெல்லிய Strip", "neat narrow vertical pubic hair strip, smooth lower skin", info = "மேலே சிறிய நேர்கோடு முடி", drawableRes = R.drawable.psy_hd_strip),
+            PromptChipOption("psy_hd_1", "முடி: மிகக் குறைவு", "minimal faint short stubble hair", info = "மிகக் குறைந்த மெல்லிய முடி", drawableRes = R.drawable.psy_hd_minimal),
+            PromptChipOption("psy_hd_2", "முடி: குறைவு", "sparse light natural pubic hair", info = "குறைவான இயல்பான முடி", drawableRes = R.drawable.psy_hd_sparse),
+            PromptChipOption("psy_hd_light_wisp", "மென் லேசான முடி", "soft thin wispy natural pubic hair", info = "மிக மென்மையான லேசான முடி", drawableRes = R.drawable.psy_hd_light_wisp),
+            PromptChipOption("psy_hd_3", "முடி: நடுத்தர முக்கோணம்", "neat medium natural triangle pubic hair", info = "சீரான முக்கோண முடி அமைப்பு", drawableRes = R.drawable.psy_hd_triangle),
+            PromptChipOption("psy_hd_soft_bush", "முடி: இயல்பான முழு", "full soft natural fluffy pubic hair", info = "இயல்பான முழுமையான முடி", drawableRes = R.drawable.psy_hd_soft_bush),
+            PromptChipOption("psy_hd_4", "முடி: அடர்த்தி", "dense thick dark triangular pubic hair", info = "அடர்த்தியான கருப்பு முடி", drawableRes = R.drawable.psy_hd_wide_bush),
+            PromptChipOption("psy_hd_5", "முடி: மிக அடர்த்தி", "very dense untrimmed full thick pubic bush", info = "மிக அடர்த்தியான முழு முடி", drawableRes = R.drawable.psy_hd_dense_bush)
         )
     )
     val pussyClitorisGroup = PromptChipGroup(
         id = "pussy_clitoris",
         title = "கிளிட்டோரிஸ்",
-        subtitle = "கிளிட்டோரிஸ் (4 tags · Single Select · Long-press = photo)",
+        subtitle = "கிளிட்டோரிஸ் (5 photo cards · Single Select)",
         thumbnailAspectRatio = 0.96f,
         fitFullImage = true,
         centerImage = true,
@@ -198,20 +246,46 @@ object PromptChipCatalogExtra {
         multiSelect = false,
         columns = 3,
         options = listOf(
-            PromptChipOption("psy_clit_hidden", "கிளிட்டோரிஸ்: மறைந்த", "hooded hidden clitoris"),
-            PromptChipOption("psy_clit_small", "கிளிட்டோரிஸ்: சிறிய தெரிவு", "small peeking clitoris"),
-            PromptChipOption("psy_clit_visible", "கிளிட்டோரிஸ்: தெளிவு", "clearly visible clitoris"),
-            PromptChipOption("psy_clit_prominent", "கிளிட்டோரிஸ்: பெரிதாக நீட்டியது", "prominent protruding clitoris"),
+            PromptChipOption("psy_clit_small", "கிளிட்டோரிஸ்: சிறிய", "small delicate peeking clitoris", info = "சிறிய இயல்பான அளவு", drawableRes = R.drawable.psy_clit_small),
+            PromptChipOption("psy_clit_visible", "கிளிட்டோரிஸ்: தெளிவு", "clearly visible exposed medium clitoris", info = "நடுத்தர தெளிவாகத் தெரியும் அளவு", drawableRes = R.drawable.psy_clit_visible),
+            PromptChipOption("psy_clit_plump", "கிளிட்டோரிஸ்: பருத்த", "plump swollen prominent clitoral glans", info = "பருத்த / உப்பிய அமைப்பு", drawableRes = R.drawable.psy_clit_plump),
+            PromptChipOption("psy_clit_erect", "கிளிட்டோரிஸ்: நீண்ட விரைத்த", "long erect extended clitoris", info = "நீளமாக விரைத்த அமைப்பு", drawableRes = R.drawable.psy_clit_erect),
+            PromptChipOption("psy_clit_prominent", "கிளிட்டோரிஸ்: மிகப் பெரிய", "very large enlarged prominent clitoris", info = "மிகப் பெரிய தனித்துவ அமைப்பு", drawableRes = R.drawable.psy_clit_large)
+        )
+    )
+    val pussyAnusGroup = PromptChipGroup(
+        id = "pussy_anus",
+        title = "பின்புற துளை (Anus)",
+        subtitle = "பின்புற துளை அமைப்பு & நிறம் (9 photo cards · Single Select)",
+        thumbnailAspectRatio = 0.96f,
+        fitFullImage = true,
+        centerImage = true,
+        isPillMode = false,
+        multiSelect = false,
+        columns = 3,
+        options = listOf(
+            PromptChipOption("psy_anus_tight_pink", "இறுக்கமான இளஞ்சிவப்பு", "tight smooth pale pink closed anus", info = "மிக இறுக்கமான இளஞ்சிவப்பு", drawableRes = R.drawable.psy_anus_tight_pink),
+            PromptChipOption("psy_anus_smooth_peach", "மென்மையான பீச்", "smooth natural peach-tan tight anus", info = "இயல்பான மென் பீச் நிறம்", drawableRes = R.drawable.psy_anus_smooth_peach),
+            PromptChipOption("psy_anus_ringed_tight", "அடர் வளைய இறுக்கம்", "tight puckered anus with subtle dark outer ring", info = "வெளிப்புற அடர் வளைய இறுக்கம்", drawableRes = R.drawable.psy_anus_ringed_tight),
+            PromptChipOption("psy_anus_creased_brown", "சுருக்கமான பழுப்பு", "finely creased medium brown closed anus", info = "மென் சுருக்கமான பழுப்பு நிறம்", drawableRes = R.drawable.psy_anus_creased_brown),
+            PromptChipOption("psy_anus_dark_tight", "அடர் பழுப்பு இறுக்கம்", "tight textured deep brown anus", info = "அடர் பழுப்பு இறுக்கமான அமைப்பு", drawableRes = R.drawable.psy_anus_dark_tight),
+            PromptChipOption("psy_anus_ebony", "அடர் கருப்பு", "deep dark ebony relaxed anus", info = "அடர் கருப்பு நிற அமைப்பு", drawableRes = R.drawable.psy_anus_ebony),
+            PromptChipOption("psy_anus_subtle_hair", "மெல்லிய முடி அமைப்பு", "natural anus with light fine surrounding hair", info = "மெல்லிய இயல்பான முடி சூழ்ந்தது", drawableRes = R.drawable.psy_anus_subtle_hair),
+            PromptChipOption("psy_anus_puffy", "பருத்த / உப்பிய", "puffy slightly swollen relaxed anus folds", info = "சற்று பருத்த வெளிப்புற மடிப்புகள்", drawableRes = R.drawable.psy_anus_puffy),
+            PromptChipOption("psy_anus_wide_open", "விரிந்த / திறந்த", "widely dilated open anus", info = "விரிந்த திறந்த நிலை", drawableRes = R.drawable.psy_anus_wide_open)
         )
     )
 
     val pussyGroups = listOf(
         pussySizeGroup,
+        pussyOuterColourGroup,
         pussyShapeGroup,
+        pussyInnerColourGroup,
         pussyProtrusionGroup,
         pussyOpeningGroup,
         pussyHairDensityGroup,
-        pussyClitorisGroup
+        pussyClitorisGroup,
+        pussyAnusGroup
     )
 
     val armsSizeGroup = PromptChipGroup(
@@ -606,72 +680,74 @@ object PromptChipCatalogExtra {
     val bustShapeGroup = PromptChipGroup(
         id = "bust_shape",
         title = "மார்பக வடிவம்",
-        subtitle = "மார்பக அமைப்புகள் (6 வடிவங்கள் · Single Select)",
+        subtitle = "மார்பக அமைப்புகள் (10 வடிவங்கள் · Single Select)",
         thumbnailAspectRatio = 1.02f,
         options = listOf(
-            PromptChipOption("bust_shape_round", "உருண்டை", "round bust shape", drawableRes = R.drawable.bust_shape_round),
-            PromptChipOption("bust_shape_teardrop", "நீர்த்துளி", "teardrop bust shape", drawableRes = R.drawable.bust_shape_teardrop),
-            PromptChipOption("bust_shape_symmetric", "சமச்சீர்", "symmetric balanced bust", drawableRes = R.drawable.bust_shape_symmetric),
-            PromptChipOption("bust_shape_side_set", "பக்கவாட்டு", "wide side-set bust", drawableRes = R.drawable.bust_shape_side_set),
-            PromptChipOption("bust_shape_upward", "மேல் நோக்கிய", "upward perky bust", drawableRes = R.drawable.bust_shape_upward),
-            PromptChipOption("bust_shape_ptosis", "இயல்பு சாய்வு", "relaxed downward-sloping bust", drawableRes = R.drawable.bust_shape_ptosis)
+            PromptChipOption("bust_shape_round", "உருண்டை", "round full sculpted breasts", drawableRes = R.drawable.bust_shape_round),
+            PromptChipOption("bust_shape_high_round", "அதீத வட்ட வடிவம்", "high-profile firm round projected breasts", drawableRes = R.drawable.bust_shape_high_round),
+            PromptChipOption("bust_shape_teardrop", "நீர்த்துளி", "natural teardrop breast shape", drawableRes = R.drawable.bust_shape_teardrop),
+            PromptChipOption("bust_shape_symmetric", "சமச்சீர்", "symmetric balanced natural breasts", drawableRes = R.drawable.bust_shape_symmetric),
+            PromptChipOption("bust_shape_side_set", "பக்கவாட்டு", "wide side-set east-west breasts", drawableRes = R.drawable.bust_shape_side_set),
+            PromptChipOption("bust_shape_upward", "மேல் நோக்கிய", "upward perky lifted breasts", drawableRes = R.drawable.bust_shape_upward),
+            PromptChipOption("bust_shape_conical", "கூம்பு வடிவம்", "conical slender pointed perky breasts", drawableRes = R.drawable.bust_shape_conical),
+            PromptChipOption("bust_shape_bell", "மணி வடிவம்", "bell-shaped elongated lower-full breasts", drawableRes = R.drawable.bust_shape_bell),
+            PromptChipOption("bust_shape_ptosis", "இயல்பு சாய்வு", "relaxed downward-sloping natural breasts", drawableRes = R.drawable.bust_shape_ptosis),
+            PromptChipOption("bust_shape_pendulous", "நீண்ட தொங்கும்", "heavy pendulous hanging natural breasts", drawableRes = R.drawable.bust_shape_pendulous)
         )
     )
-
     val bustStructureGroup = PromptChipGroup(
         id = "bust_structure",
         title = "மார்பக கட்டமைப்பு",
         subtitle = "மார்பக கட்டமைப்பு (4 வகைகள் · Single Select)",
         thumbnailAspectRatio = 1.02f,
         options = listOf(
-            PromptChipOption("bust_struct_firm", "உறுதியான", "firm lifted bust", drawableRes = R.drawable.bust_struct_firm),
-            PromptChipOption("bust_struct_soft", "மென்மையான", "soft natural bust", drawableRes = R.drawable.bust_struct_soft),
-            PromptChipOption("bust_struct_dense", "அடர்த்தியான", "dense shapely bust", drawableRes = R.drawable.bust_struct_dense),
-            PromptChipOption("bust_struct_fatty", "சதைப்பற்று", "plush soft bust", drawableRes = R.drawable.bust_struct_fatty)
+            PromptChipOption("bust_struct_firm", "உறுதியான", "firm lifted taut breasts", drawableRes = R.drawable.bust_struct_firm),
+            PromptChipOption("bust_struct_soft", "மென்மையான", "soft gentle natural resting breasts", drawableRes = R.drawable.bust_struct_soft),
+            PromptChipOption("bust_struct_dense", "அடர்த்தியான", "dense heavy shapely breasts", drawableRes = R.drawable.bust_struct_dense),
+            PromptChipOption("bust_struct_fatty", "சதைப்பற்று", "plush heavy soft fleshy breasts", drawableRes = R.drawable.bust_struct_fatty)
         )
     )
-
     val bustFullnessGroup = PromptChipGroup(
         id = "bust_fullness",
         title = "மார்பக நிறைவு",
         subtitle = "மார்பக பூர்த்தி நிலை (3 நிலைகள் · Single Select)",
         thumbnailAspectRatio = 0.96f,
         options = listOf(
-            PromptChipOption("bust_full_less", "குறைவான நிறைவு", "subtle upper bust fullness", drawableRes = R.drawable.bust_full_less),
-            PromptChipOption("bust_full_moderate", "மிதமான நிறைவு", "moderate bust fullness", drawableRes = R.drawable.bust_full_moderate),
-            PromptChipOption("bust_full_full", "முழு நிறைவு", "full upper bust", drawableRes = R.drawable.bust_full_full)
+            PromptChipOption("bust_full_less", "குறைவான நிறைவு", "subtle modest upper bust fullness", drawableRes = R.drawable.bust_full_less),
+            PromptChipOption("bust_full_moderate", "மிதமான நிறைவு", "moderate balanced bust fullness", drawableRes = R.drawable.bust_full_moderate),
+            PromptChipOption("bust_full_full", "முழு நிறைவு", "full lush upper breast slope", drawableRes = R.drawable.bust_full_full)
         )
     )
-
     val bustVarGroup = PromptChipGroup(
         id = "bust_variations",
         title = "மார்பக வகைகள்",
-        subtitle = "மார்பக நிலை & அகலம் (3 வகைகள் · Single Select)",
+        subtitle = "மார்பக நிலை & அகலம் (4 வகைகள் · Single Select)",
         thumbnailAspectRatio = 0.98f,
         options = listOf(
-            PromptChipOption("bust_var_high_set", "உயர் நிலை", "high-set bust", drawableRes = R.drawable.bust_var_high_set),
-            PromptChipOption("bust_var_low_set", "தாழ் நிலை", "low-set bust", drawableRes = R.drawable.bust_var_low_set),
-            PromptChipOption("bust_var_wide_base", "அகன்ற அடிப்பகுதி", "wide-base bust", drawableRes = R.drawable.bust_var_wide_base)
+            PromptChipOption("bust_var_high_set", "உயர் நிலை", "high-set upper chest breasts", drawableRes = R.drawable.bust_var_high_set),
+            PromptChipOption("bust_var_low_set", "தாழ் நிலை", "low-set relaxed chest placement breasts", drawableRes = R.drawable.bust_var_low_set),
+            PromptChipOption("bust_var_wide_base", "அகன்ற அடிப்பகுதி", "wide-base shallow chest breasts", drawableRes = R.drawable.bust_var_wide_base),
+            PromptChipOption("bust_var_close_set", "நெருக்கமான", "close-set deep cleavage breasts", drawableRes = R.drawable.bust_var_close_set)
         )
     )
-
     val bustNippleSizeGroup = PromptChipGroup(
         id = "bust_nipple_size",
         title = "காம்பு & அளவு",
-        subtitle = "காம்பு அளவு & நிலை (6 photo cards · Single Select)",
+        subtitle = "காம்பு அளவு & நிலை (8 photo cards · Single Select)",
         thumbnailAspectRatio = 1.0f,
         fitFullImage = false,
         centerImage = true,
         options = listOf(
-            PromptChipOption("nip_tiny", "மிகச் சிறிய காம்பு", "tiny petite nipples", info = "மிகச் சிறிய மென்மையான காம்பு", drawableRes = R.drawable.nip_tiny),
-            PromptChipOption("nip_small", "சிறிய காம்பு", "small delicate nipples", info = "சிறிய இயல்பான காம்பு", drawableRes = R.drawable.nip_small),
-            PromptChipOption("nip_medium", "நடுத்தர காம்பு", "medium natural nipples", info = "நடுத்தர அளவு காம்பு", drawableRes = R.drawable.nip_medium),
-            PromptChipOption("nip_large", "பெரிய / நீண்ட காம்பு", "large prominent protruding nipples", info = "பெரியதாக வெளியே நீட்டிய காம்பு", drawableRes = R.drawable.nip_large),
-            PromptChipOption("nip_puffy", "விரைத்த / உப்பிய காம்பு", "hard erect puffy nipples", info = "விரைத்த மற்றும் உப்பிய காம்பு", drawableRes = R.drawable.nip_puffy),
-            PromptChipOption("nip_flat", "தட்டையான / உள்வாங்கிய", "flat inverted nipples", info = "தட்டையான அல்லது உள்வாங்கிய காம்பு", drawableRes = R.drawable.nip_flat)
+            PromptChipOption("nip_flat", "உள்வாங்கிய / தட்டை", "flat inverted recessed nipples", info = "உள்வாங்கிய அல்லது தட்டையான காம்பு", drawableRes = R.drawable.nip_flat),
+            PromptChipOption("nip_tiny", "சிறிய மென் காம்பு", "small delicate soft pink nipples", info = "சிறிய மென்மையான காம்பு", drawableRes = R.drawable.nip_tiny),
+            PromptChipOption("nip_small", "நடுத்தர வட்ட காம்பு", "medium round natural nipples", info = "நடுத்தர அளவு இயல்பான காம்பு", drawableRes = R.drawable.nip_small),
+            PromptChipOption("nip_medium", "விரைத்த நீண்ட காம்பு", "erect elongated prominent nipples", info = "விரைத்த நீளமான காம்பு", drawableRes = R.drawable.nip_medium),
+            PromptChipOption("nip_puffy", "பருத்த / அடர் காம்பு", "thick puffy dark protruding nipples", info = "பருத்த மற்றும் உப்பிய காம்பு", drawableRes = R.drawable.nip_puffy),
+            PromptChipOption("nip_angled_long", "வெளியே நீட்டிய கூர் காம்பு", "widely projecting hard extended nipples", info = "வெளியே கூராக நீட்டிய காம்பு", drawableRes = R.drawable.nip_angled_long),
+            PromptChipOption("nip_large", "மிக நீண்ட / தடித்த காம்பு", "very long thick cylindrical protruding nipples", info = "மிக நீளமான தடித்த காம்பு", drawableRes = R.drawable.nip_large),
+            PromptChipOption("nip_xlarge", "மிகப் பெரிய உருண்டை காம்பு", "extra large thick bulbous nipples", info = "மிகப் பெரிய உருண்டையான காம்பு", drawableRes = R.drawable.nip_xlarge)
         )
     )
-
     val bustAreolaSizeGroup = PromptChipGroup(
         id = "bust_areola_size",
         title = "காம்பு வட்ட அளவு",
@@ -687,7 +763,6 @@ object PromptChipCatalogExtra {
             PromptChipOption("areola_xlarge", "மிகப் பெரிய வட்டம்", "very large wide puffy areolas", info = "மிகப் பெரிய சதைப்பற்று வட்டம்", drawableRes = R.drawable.areola_xlarge)
         )
     )
-
     val bustAreolaColourGroup = PromptChipGroup(
         id = "bust_areola_colour",
         title = "காம்பு & வட்ட நிறம்",
@@ -706,20 +781,20 @@ object PromptChipCatalogExtra {
             PromptChipOption("areola_col_dark_black", "அடர் கருப்பு", "deep dark black nipples and areolas", swatchColors = listOf(0xFF1A110E), drawableRes = R.drawable.areola_col_dark_black)
         )
     )
-
-    val bustVeinsGroup = PromptChipGroup(
-        id = "bust_veins",
-        title = "மார்பக ரேகைகள்",
-        subtitle = "காம்பு மேல் & மார்பக நரம்பு ரேகைகள் (5 photo cards · Single Select)",
+    val bustNippleCreasesGroup = PromptChipGroup(
+        id = "bust_nipple_creases",
+        title = "காம்பு சுருக்கங்கள் (Creases)",
+        subtitle = "காம்பு & வட்ட சுருக்க அமைப்பு (6 photo cards · Single Select)",
         thumbnailAspectRatio = 1.0f,
         fitFullImage = false,
         centerImage = true,
         options = listOf(
-            PromptChipOption("bust_veins_none", "இல்லை", "smooth veinless breast skin", info = "நரம்பு ரேகைகள் இல்லாத சருமம்", drawableRes = R.drawable.bust_veins_none),
-            PromptChipOption("bust_veins_slight", "குறைவு", "faint subtle veins on breasts", info = "மிக மெல்லிய ரேகைகள்", drawableRes = R.drawable.bust_veins_slight),
-            PromptChipOption("bust_veins_medium", "நடுத்தர", "moderate visible veins on breasts", info = "மிதமாகத் தெரியும் ரேகைகள்", drawableRes = R.drawable.bust_veins_medium),
-            PromptChipOption("bust_veins_high", "அதிகம்", "prominent visible veins on breasts", info = "தெளிவாகத் தெரியும் நரம்பு ரேகைகள்", drawableRes = R.drawable.bust_veins_high),
-            PromptChipOption("bust_veins_extreme", "மிக அதிகம்", "very prominent dense veins across breasts", info = "மிக அடர்த்தியாகத் தெரியும் ரேகைகள்", drawableRes = R.drawable.bust_veins_extreme)
+            PromptChipOption("nip_crease_subtle", "மென் வட்ட சுருக்கங்கள்", "subtle fine circular creases on nipples and areolas", info = "வட்டத்தில் மெல்லிய சுருக்கங்கள் & புள்ளிகள்", drawableRes = R.drawable.nip_crease_subtle),
+            PromptChipOption("nip_crease_pebbled", "பருமன் / உருண்டை சுருக்கங்கள்", "textured pebbled areola bumps and fine nipple creases", info = "உருண்டையான பருமன் கொண்ட காம்பு அமைப்பு", drawableRes = R.drawable.nip_crease_pebbled),
+            PromptChipOption("nip_crease_corrugated", "ஆழமான நெளிவு (Corrugated)", "deeply corrugated ridged textured nipple creases", info = "ஆழமான நெளிவு நெளிவான காம்பு சுருக்கங்கள்", drawableRes = R.drawable.nip_crease_corrugated),
+            PromptChipOption("nip_crease_fine", "நுண்ணிய மென் சுருக்கங்கள்", "delicate fine wrinkled soft nipple surface texture", info = "மிக நுண்ணிய மெல்லிய சுருக்கங்கள்", drawableRes = R.drawable.nip_crease_fine),
+            PromptChipOption("nip_crease_deep_fold", "ஆழமான அடர் மடிப்புகள்", "deep folded dark textured nipple creases", info = "ஆழமான அடர் மடிப்பு சுருக்கங்கள்", drawableRes = R.drawable.nip_crease_deep_fold),
+            PromptChipOption("nip_crease_radial", "அகன்ற ரேகை சுருக்கங்கள்", "wide radial corrugated wrinkled folds across areolas", info = "வட்டம் முழுவதும் பரவிய அகன்ற சுருக்க ரேகைகள்", drawableRes = R.drawable.nip_crease_radial)
         )
     )
 }

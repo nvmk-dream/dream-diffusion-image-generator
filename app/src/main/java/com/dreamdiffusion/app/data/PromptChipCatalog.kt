@@ -333,10 +333,10 @@ object PromptChipCatalog {
                     PromptChipCatalogExtra.bustNippleSizeGroup,
                     PromptChipCatalogExtra.bustAreolaSizeGroup,
                     PromptChipCatalogExtra.bustAreolaColourGroup,
-                    PromptChipCatalogExtra.bustVeinsGroup
+                    PromptChipCatalogExtra.bustNippleCreasesGroup
                 ),
                 priorityOrder = 190, categoryId = "cat_e", categoryOrder = 1,
-                note = "அளவு = எவ்வளவு பெருசு?\nவடிவம் = எந்த shape?\nகட்டமைப்பு = Tight-ஆ இல்ல Soft-ஆ?\nநிறைவு = மேல்பகுதி நிரம்பி இருக்கா?\nவகைகள் = உடலில் மேலே இருக்கா, கீழே இருக்கா?\nகாம்பு = காம்பு அளவு & நிலை · காம்பு வட்டம் = சுற்றியுள்ள வட்ட அளவு · நிறம் = பிங்க் முதல் கருப்பு வரை · ரேகைகள் = நரம்பு ரேகைகள்."
+                note = "அளவு = எவ்வளவு பெருசு?\nவடிவம் = எந்த shape?\nகட்டமைப்பு = Tight-ஆ இல்ல Soft-ஆ?\nநிறைவு = மேல்பகுதி நிரம்பி இருக்கா?\nவகைகள் = உடலில் மேலே இருக்கா, கீழே இருக்கா?\nகாம்பு = காம்பு அளவு & நிலை · காம்பு வட்டம் = சுற்றியுள்ள வட்ட அளவு · நிறம் = பிங்க் முதல் கருப்பு வரை · சுருக்கங்கள் = காம்பு மேல் சுருக்கங்கள் / நெளிவுகள் (Creases)."
             ),
             PromptChipSection(
                 "sec_waist", "2", "இடுப்பு",
@@ -382,7 +382,7 @@ object PromptChipCatalog {
                 "sec_pussy", "6", "Pussy (அந்தரங்கம்)",
                 PromptChipCatalogExtra.pussyGroups,
                 priorityOrder = 240, categoryId = "cat_e", categoryOrder = 6,
-                note = "Outer lips = வெளி உதடு அளவு · வடிவம் = உள்ளிதழ் shape · வெளித்தள்ளல் = நீட்சி · திறப்பு = இடைவெளி · முடி அடர்த்தி = முடி அளவு · கிளிட்டோரிஸ் = தெரியும் அளவு."
+                note = "வெளி உதடு அளவு & நிறம் · வடிவம் & உள் உதடு நிறம் · வெளித்தள்ளல் = நீட்சி · திறப்பு = இடைவெளி · முடி அடர்த்தி · கிளிட்டோரிஸ் · பின்புற துளை (Anus)."
             ),
 
             // F. Fashion (1..7)
