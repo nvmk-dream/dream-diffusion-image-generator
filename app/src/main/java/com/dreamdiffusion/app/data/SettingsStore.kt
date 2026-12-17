@@ -21,7 +21,7 @@ enum class CloudProvider(val id: String, val label: String) {
 data class StudioSettings(
     val selectedModelId: String = ModelCatalog.defaultModelIdForDevice,
     val width: Int = 512,
-    val height: Int = 512,
+    val height: Int = ModelCatalog.defaultLocalHeightForDevice,
     val steps: Int = 22,
     val cfgScale: Float = 5.0f,
     val seedText: String = "-1",
@@ -30,8 +30,8 @@ data class StudioSettings(
     val img2ImgStrength: Float = 0.55f,
     val autoEnhancePrompt: Boolean = false,
     val useOpenCl: Boolean = false,
-    val autoFaceDetailer: Boolean = false,
-    val autoHandDetailer: Boolean = false,
+    val autoFaceDetailer: Boolean = true,
+    val autoHandDetailer: Boolean = true,
     val faceDetailerSteps: Int = 12,
     val faceDetailerStrength: Float = 0.38f,
     val useCloudEngine: Boolean = false,
@@ -39,7 +39,7 @@ data class StudioSettings(
     val cloudflareAccountId: String = "",
     val cloudflareApiToken: String = "",
     val cloudModelId: String = CloudflareAiClient.DEFAULT_MODEL_ID,
-    val cloudWidth: Int = 1024,
+    val cloudWidth: Int = 768,
     val cloudHeight: Int = 1024,
     val cloudSteps: Int = 6,
     val aiHordeApiKey: String = "",
@@ -69,10 +69,11 @@ class SettingsStore(context: Context) {
                 ModelCatalog.defaultModelIdForDevice
             }
             val isHyper = savedId == ModelCatalog.ID_RV_HYPER_NPU
+            val defaultH = if (ModelCatalog.isNpuModelId(savedId)) 512 else 768
             val migrated = StudioSettings(
                 selectedModelId = savedId,
                 width = 512,
-                height = 512,
+                height = defaultH,
                 steps = if (isHyper) 10 else 22,
                 cfgScale = if (isHyper) 2.0f else 5.0f,
                 seedText = "-1",
@@ -81,9 +82,14 @@ class SettingsStore(context: Context) {
                 img2ImgStrength = prefs.getFloat("img2img_strength", 0.55f).coerceIn(0.1f, 0.95f),
                 autoEnhancePrompt = prefs.getBoolean("auto_enhance_prompt", false),
                 useOpenCl = prefs.getBoolean("use_opencl", false),
-                autoFaceDetailer = false,
+                autoFaceDetailer = true,
+                autoHandDetailer = true,
                 faceDetailerSteps = 12,
-                faceDetailerStrength = 0.38f
+                faceDetailerStrength = 0.38f,
+                cloudWidth = 768,
+                cloudHeight = 1024,
+                aiHordeWidth = 512,
+                aiHordeHeight = 768
             )
             save(migrated)
             return migrated
@@ -104,9 +110,12 @@ class SettingsStore(context: Context) {
                 img2ImgStrength = prefs.getFloat("img2img_strength", 0.55f).coerceIn(0.1f, 0.95f),
                 autoEnhancePrompt = prefs.getBoolean("auto_enhance_prompt", false),
                 useOpenCl = prefs.getBoolean("use_opencl", false),
-                autoFaceDetailer = false,
+                autoFaceDetailer = true,
+                autoHandDetailer = true,
                 faceDetailerSteps = 12,
-                faceDetailerStrength = 0.38f
+                faceDetailerStrength = 0.38f,
+                cloudWidth = 768,
+                cloudHeight = 1024
             )
             save(upgraded)
             return upgraded
@@ -125,18 +134,67 @@ class SettingsStore(context: Context) {
                 img2ImgStrength = prefs.getFloat("img2img_strength", 0.55f).coerceIn(0.1f, 0.95f),
                 autoEnhancePrompt = prefs.getBoolean("auto_enhance_prompt", false),
                 useOpenCl = prefs.getBoolean("use_opencl", false),
-                autoFaceDetailer = false,
+                autoFaceDetailer = true,
+                autoHandDetailer = true,
                 faceDetailerSteps = 12,
-                faceDetailerStrength = prefs.getFloat("face_detailer_strength", 0.38f).coerceIn(0.25f, 0.55f)
+                faceDetailerStrength = prefs.getFloat("face_detailer_strength", 0.38f).coerceIn(0.25f, 0.55f),
+                cloudWidth = 768,
+                cloudHeight = 1024
             )
             save(upgraded)
             return upgraded
         }
+        val selectedId = prefs.getString("selected_model_id", ModelCatalog.defaultModelIdForDevice)
+            ?: ModelCatalog.defaultModelIdForDevice
+        val isNpu = ModelCatalog.isNpuModelId(selectedId)
+        val rawW = prefs.getInt("width", 512)
+        val rawH = prefs.getInt("height", if (isNpu) 512 else 768)
+        val rawCloudW = prefs.getInt("cf_width", 768).coerceIn(256, 2048)
+        val rawCloudH = prefs.getInt("cf_height", 1024).coerceIn(256, 2048)
+        val rawHordeW = prefs.getInt("horde_width", 512).coerceIn(256, 1280)
+        val rawHordeH = prefs.getInt("horde_height", 768).coerceIn(256, 1280)
+
+        if (version == 6) {
+            val upgraded = StudioSettings(
+                selectedModelId = selectedId,
+                width = rawW,
+                height = if (!isNpu && rawW == 512 && rawH == 512) 768 else rawH,
+                steps = prefs.getInt("steps", 22).coerceIn(1, 50),
+                cfgScale = prefs.getFloat("cfg_scale", 5.0f).coerceIn(1.0f, 20.0f),
+                seedText = prefs.getString("seed_text", "-1") ?: "-1",
+                negativePrompt = rawNeg,
+                scheduler = prefs.getString("scheduler", "dpm_sde_karras") ?: "dpm_sde_karras",
+                img2ImgStrength = prefs.getFloat("img2img_strength", 0.55f).coerceIn(0.1f, 0.95f),
+                autoEnhancePrompt = prefs.getBoolean("auto_enhance_prompt", false),
+                useOpenCl = prefs.getBoolean("use_opencl", false),
+                autoFaceDetailer = true,
+                autoHandDetailer = true,
+                faceDetailerSteps = prefs.getInt("face_detailer_steps", 12).coerceIn(6, 28),
+                faceDetailerStrength = prefs.getFloat("face_detailer_strength", 0.38f).coerceIn(0.25f, 0.55f),
+                useCloudEngine = prefs.getBoolean("use_cloud_engine", false),
+                cloudProvider = CloudProvider.fromId(prefs.getString("cloud_provider", CloudProvider.AI_HORDE.id)),
+                cloudflareAccountId = prefs.getString("cf_account_id", "") ?: "",
+                cloudflareApiToken = prefs.getString("cf_api_token", "") ?: "",
+                cloudModelId = prefs.getString("cf_model_id", CloudflareAiClient.DEFAULT_MODEL_ID)
+                    ?: CloudflareAiClient.DEFAULT_MODEL_ID,
+                cloudWidth = if (rawCloudW == 1024 && rawCloudH == 1024) 768 else rawCloudW,
+                cloudHeight = if (rawCloudW == 1024 && rawCloudH == 1024) 1024 else rawCloudH,
+                cloudSteps = prefs.getInt("cf_steps", 6).coerceIn(1, 30),
+                aiHordeApiKey = prefs.getString("horde_api_key", "") ?: "",
+                aiHordeModelId = prefs.getString("horde_model_id", AiHordeClient.DEFAULT_MODEL_ID)
+                    ?: AiHordeClient.DEFAULT_MODEL_ID,
+                aiHordeWidth = rawHordeW,
+                aiHordeHeight = if (rawHordeW == 512 && rawHordeH == 512) 768 else rawHordeH,
+                aiHordeSteps = prefs.getInt("horde_steps", 24).coerceIn(10, 50)
+            )
+            save(upgraded)
+            return upgraded
+        }
+
         return StudioSettings(
-            selectedModelId = prefs.getString("selected_model_id", ModelCatalog.defaultModelIdForDevice)
-                ?: ModelCatalog.defaultModelIdForDevice,
-            width = prefs.getInt("width", 512),
-            height = prefs.getInt("height", 512),
+            selectedModelId = selectedId,
+            width = rawW,
+            height = rawH,
             steps = prefs.getInt("steps", 22).coerceIn(1, 50),
             cfgScale = prefs.getFloat("cfg_scale", 5.0f).coerceIn(1.0f, 20.0f),
             seedText = prefs.getString("seed_text", "-1") ?: "-1",
@@ -145,8 +203,8 @@ class SettingsStore(context: Context) {
             img2ImgStrength = prefs.getFloat("img2img_strength", 0.55f).coerceIn(0.1f, 0.95f),
             autoEnhancePrompt = prefs.getBoolean("auto_enhance_prompt", false),
             useOpenCl = prefs.getBoolean("use_opencl", false),
-            autoFaceDetailer = prefs.getBoolean("auto_face_detailer", false),
-            autoHandDetailer = prefs.getBoolean("auto_hand_detailer", false),
+            autoFaceDetailer = prefs.getBoolean("auto_face_detailer", true),
+            autoHandDetailer = prefs.getBoolean("auto_hand_detailer", true),
             faceDetailerSteps = prefs.getInt("face_detailer_steps", 12).coerceIn(6, 28),
             faceDetailerStrength = prefs.getFloat("face_detailer_strength", 0.38f).coerceIn(0.25f, 0.55f),
             useCloudEngine = prefs.getBoolean("use_cloud_engine", false),
@@ -155,21 +213,21 @@ class SettingsStore(context: Context) {
             cloudflareApiToken = prefs.getString("cf_api_token", "") ?: "",
             cloudModelId = prefs.getString("cf_model_id", CloudflareAiClient.DEFAULT_MODEL_ID)
                 ?: CloudflareAiClient.DEFAULT_MODEL_ID,
-            cloudWidth = prefs.getInt("cf_width", 1024).coerceIn(256, 2048),
-            cloudHeight = prefs.getInt("cf_height", 1024).coerceIn(256, 2048),
+            cloudWidth = rawCloudW,
+            cloudHeight = rawCloudH,
             cloudSteps = prefs.getInt("cf_steps", 6).coerceIn(1, 30),
             aiHordeApiKey = prefs.getString("horde_api_key", "") ?: "",
             aiHordeModelId = prefs.getString("horde_model_id", AiHordeClient.DEFAULT_MODEL_ID)
                 ?: AiHordeClient.DEFAULT_MODEL_ID,
-            aiHordeWidth = prefs.getInt("horde_width", 512).coerceIn(256, 1280),
-            aiHordeHeight = prefs.getInt("horde_height", 768).coerceIn(256, 1280),
+            aiHordeWidth = rawHordeW,
+            aiHordeHeight = rawHordeH,
             aiHordeSteps = prefs.getInt("horde_steps", 24).coerceIn(10, 50)
         )
     }
 
     fun save(s: StudioSettings) {
         prefs.edit()
-            .putInt("prefs_version", 6)
+            .putInt("prefs_version", 7)
             .putString("selected_model_id", s.selectedModelId)
             .putInt("width", s.width)
             .putInt("height", s.height)
@@ -235,8 +293,8 @@ class SettingsStore(context: Context) {
         )
 
         val cloudResolutionPresets = listOf(
-            ResolutionPreset("1024×1024 (Square HD)", 1024, 1024),
             ResolutionPreset("768×1024 (Portrait HD)", 768, 1024),
+            ResolutionPreset("1024×1024 (Square HD)", 1024, 1024),
             ResolutionPreset("896×1152 (Full Body HD)", 896, 1152),
             ResolutionPreset("1024×768 (Wide HD)", 1024, 768)
         )

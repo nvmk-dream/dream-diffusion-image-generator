@@ -41,6 +41,12 @@ object ModelCatalog {
     val defaultModelIdForDevice: String
         get() = if (LocalDreamEngine.isNpuSupported()) ID_ABS_REALITY_NPU else ID_ABS_REALITY_CPU
 
+    val defaultLocalHeightForDevice: Int
+        get() = if (LocalDreamEngine.isNpuSupported()) 512 else 768
+
+    fun isNpuModelId(modelId: String): Boolean =
+        builtInModels.firstOrNull { it.id == modelId }?.isNpu ?: modelId.contains("npu", ignoreCase = true)
+
     val builtInModels: List<SdModelSpec> by lazy {
         val suffix = LocalDreamEngine.getChipsetSuffix(LocalDreamEngine.getSocModel()) ?: "min"
         val npuBadge = "NPU ($suffix)"

@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.Bookmarks
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudDone
@@ -70,6 +71,7 @@ import androidx.compose.ui.unit.sp
 import com.dreamdiffusion.app.data.BuiltInEmbeddingCatalog
 import com.dreamdiffusion.app.data.ImportedEmbedding
 import com.dreamdiffusion.app.data.PromptChipCatalog
+import com.dreamdiffusion.app.data.QuickComboMerger
 import com.dreamdiffusion.app.data.SavedPromptCombo
 import com.dreamdiffusion.app.data.TokenizeResult
 import com.dreamdiffusion.app.ui.theme.DreamColors
@@ -278,6 +280,14 @@ fun QuickPromptChipPill(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
+            if (isActive) {
+                Icon(
+                    imageVector = Icons.Filled.Check,
+                    contentDescription = "Active",
+                    tint = Color.White,
+                    modifier = Modifier.size(13.dp)
+                )
+            }
             Text(
                 text = combo.name,
                 fontSize = 12.5.sp,
@@ -346,12 +356,14 @@ fun SaveQuickPromptDialog(
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun EditQuickPromptDialog(
     combo: SavedPromptCombo,
     onDismiss: () -> Unit,
     onSaveEdit: (id: String, newName: String, newPrompt: String) -> Unit,
     onAppendToBox: (SavedPromptCombo) -> Unit,
+    onReplaceAllInBox: ((SavedPromptCombo) -> Unit)? = null,
     onDelete: (id: String) -> Unit
 ) {
     var name by remember(combo.id) { mutableStateOf(combo.name) }
@@ -403,14 +415,27 @@ fun EditQuickPromptDialog(
             }
         },
         confirmButton = {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                if (onReplaceAllInBox != null) {
+                    TextButton(
+                        onClick = {
+                            onReplaceAllInBox(combo)
+                            onDismiss()
+                        }
+                    ) {
+                        Text("Replace All")
+                    }
+                }
                 TextButton(
                     onClick = {
                         onAppendToBox(combo)
                         onDismiss()
                     }
                 ) {
-                    Text("+ Append")
+                    Text("+ Add")
                 }
                 Button(
                     onClick = {
@@ -439,6 +464,7 @@ fun GenerateQuickPromptStrip(
     onPromptReplace: (String) -> Unit,
     onSaveNewCombo: (name: String) -> Unit,
     onApplyCombo: (combo: SavedPromptCombo, append: Boolean) -> Unit,
+    onReplaceCombo: ((SavedPromptCombo) -> Unit)? = null,
     onUpdateCombo: (id: String, newName: String, newPrompt: String) -> Unit,
     onDeleteCombo: (id: String) -> Unit,
     onSyncCloud: () -> Unit
@@ -464,7 +490,7 @@ fun GenerateQuickPromptStrip(
                         modifier = Modifier.size(15.dp)
                     )
                     Text(
-                        text = "Quick Chips (Tap: Load · Long-Press: Edit)",
+                        text = "Quick Chips (Tap: Combine · Long-Press: Edit)",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = DreamColors.MutedInk
@@ -551,8 +577,7 @@ fun GenerateQuickPromptStrip(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     combos.forEach { combo ->
-                        val active = currentPrompt.trim().isNotEmpty() &&
-                            currentPrompt.trim() == combo.positivePrompt.trim()
+                        val active = QuickComboMerger.isActive(currentPrompt, combo)
                         QuickPromptChipPill(
                             combo = combo,
                             isActive = active,
@@ -584,8 +609,129 @@ fun GenerateQuickPromptStrip(
             onDismiss = { editingCombo = null },
             onSaveEdit = onUpdateCombo,
             onAppendToBox = { onApplyCombo(it, true) },
+            onReplaceAllInBox = onReplaceCombo,
             onDelete = onDeleteCombo
         )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun FullBodySquareHintBanner(
+    isNpuSquare: Boolean,
+    onOpenModels: (() -> Unit)? = null,
+    onEnableCloud: (() -> Unit)? = null,
+    onSwitchToPortraitSize: (() -> Unit)? = null,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = Color(0xFFFDF3D7),
+        border = BorderStroke(1.dp, DreamColors.RoyalGold.copy(alpha = 0.65f)),
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("full_body_square_hint_banner")
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.WarningAmber,
+                    contentDescription = "Resolution hint",
+                    tint = Color(0xFFB45309),
+                    modifier = Modifier
+                        .padding(top = 1.dp)
+                        .size(18.dp)
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = if (isNpuSquare) {
+                            "512×512 NPU — Full Body crop ஆகலாம்"
+                        } else {
+                            "512×512 Square — Full Body crop ஆகலாம்"
+                        },
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF78350F)
+                    )
+                    Text(
+                        text = if (isNpuSquare) {
+                            "முழு உடல் portrait தலை முதல் கால் வரை & முகம்/கை தெளிவாக வர CPU Portrait (512×768) அல்லது Cloud (512×768 / 768×1024) பயன்படுத்தவும். NPU 512×512-ல் மட்டுமே இயங்கும்."
+                        } else {
+                            "முழு உடல் portrait படம் பாதி நெஞ்சு வரை வெட்டப்படாமல் வர 512×768 Portrait அளவுக்கு மாற்றவும்."
+                        },
+                        fontSize = 11.sp,
+                        lineHeight = 15.5.sp,
+                        color = Color(0xFF92400E)
+                    )
+                }
+            }
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                if (isNpuSquare) {
+                    if (onOpenModels != null) {
+                        Surface(
+                            onClick = onOpenModels,
+                            shape = RoundedCornerShape(9.dp),
+                            color = DreamColors.RoyalIndigo,
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("hint_open_models_button")
+                        ) {
+                            Text(
+                                text = "CPU / Models",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+                    if (onEnableCloud != null) {
+                        Surface(
+                            onClick = onEnableCloud,
+                            shape = RoundedCornerShape(9.dp),
+                            color = DreamColors.CloudBlue,
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("hint_enable_cloud_button")
+                        ) {
+                            Text(
+                                text = "Cloud Portrait",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+                } else if (onSwitchToPortraitSize != null) {
+                    Surface(
+                        onClick = onSwitchToPortraitSize,
+                        shape = RoundedCornerShape(9.dp),
+                        color = DreamColors.RoyalIndigo,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("hint_switch_portrait_size_button")
+                    ) {
+                        Text(
+                            text = "512×768 Portrait மாற்று",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -600,6 +746,7 @@ fun SavedCombosCard(
     onPromptReplace: (String) -> Unit,
     onSaveCombo: (name: String, includeNegative: Boolean) -> Unit,
     onApplyCombo: (combo: SavedPromptCombo, append: Boolean) -> Unit,
+    onReplaceCombo: ((SavedPromptCombo) -> Unit)? = null,
     onUpdateCombo: (id: String, newName: String, newPrompt: String) -> Unit,
     onDeleteCombo: (id: String) -> Unit,
     onSyncCloud: () -> Unit
@@ -636,8 +783,8 @@ fun SavedCombosCard(
                             color = DreamColors.DeepInk
                         )
                         Text(
-                            text = syncStatus?.let { "$it · Tap: Load · Long-Press: Edit" }
-                                ?: "Tap: Load Prompt · Long-Press: Edit / Delete",
+                            text = syncStatus?.let { "$it · Tap: Combine · Long-Press: Edit" }
+                                ?: "Tap: Combine (Quality + Character) · Long-Press: Edit",
                             fontSize = 11.sp,
                             color = DreamColors.MutedInk,
                             maxLines = 2,
@@ -726,8 +873,7 @@ fun SavedCombosCard(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     combos.forEach { combo ->
-                        val active = currentPrompt.trim().isNotEmpty() &&
-                            currentPrompt.trim() == combo.positivePrompt.trim()
+                        val active = QuickComboMerger.isActive(currentPrompt, combo)
                         QuickPromptChipPill(
                             combo = combo,
                             isActive = active,
@@ -759,6 +905,7 @@ fun SavedCombosCard(
             onDismiss = { editingCombo = null },
             onSaveEdit = onUpdateCombo,
             onAppendToBox = { onApplyCombo(it, true) },
+            onReplaceAllInBox = onReplaceCombo,
             onDelete = onDeleteCombo
         )
     }

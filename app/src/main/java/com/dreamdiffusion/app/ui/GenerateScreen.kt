@@ -82,9 +82,11 @@ import coil.compose.AsyncImage
 import com.dreamdiffusion.app.data.AiHordeClient
 import com.dreamdiffusion.app.data.CloudProvider
 import com.dreamdiffusion.app.data.GalleryItem
+import com.dreamdiffusion.app.data.PromptChipCatalog
 import com.dreamdiffusion.app.data.SavedPromptCombo
 import com.dreamdiffusion.app.data.TamilPromptTranslator
 import com.dreamdiffusion.app.ui.components.ActionChipButton
+import com.dreamdiffusion.app.ui.components.FullBodySquareHintBanner
 import com.dreamdiffusion.app.ui.components.FullscreenImageDialog
 import com.dreamdiffusion.app.ui.components.GenerateQuickPromptStrip
 import com.dreamdiffusion.app.ui.components.GlassCard
@@ -106,6 +108,8 @@ fun GenerateScreen(
     onPromptChange: (String) -> Unit,
     onSaveQuickCombo: (String) -> Unit = {},
     onApplyQuickCombo: (SavedPromptCombo, Boolean) -> Unit = { _, _ -> },
+    onReplaceQuickCombo: ((SavedPromptCombo) -> Unit)? = null,
+    onSwitchToPortraitSize: (() -> Unit)? = null,
     onUpdateQuickCombo: (String, String, String) -> Unit = { _, _, _ -> },
     onDeleteQuickCombo: (String) -> Unit = {},
     onSyncQuickCombos: () -> Unit = {},
@@ -818,6 +822,7 @@ fun GenerateScreen(
                 onPromptReplace = onPromptChange,
                 onSaveNewCombo = onSaveQuickCombo,
                 onApplyCombo = onApplyQuickCombo,
+                onReplaceCombo = onReplaceQuickCombo,
                 onUpdateCombo = onUpdateQuickCombo,
                 onDeleteCombo = onDeleteQuickCombo,
                 onSyncCloud = onSyncQuickCombos
@@ -953,7 +958,7 @@ fun GenerateScreen(
                         MiniInfoPill("${ui.settings.cloudSteps.coerceIn(1, activeCloud.maxSteps)} steps")
                     }
                 } else {
-                    MiniInfoPill("${ui.settings.width}×${ui.settings.height}")
+                    MiniInfoPill("${ui.effectiveLocalWidth}×${ui.effectiveLocalHeight}")
                     MiniInfoPill("${ui.settings.steps} steps")
                 }
                 MiniInfoPill("CFG ${String.format("%.1f", ui.settings.cfgScale)}")
@@ -961,6 +966,22 @@ fun GenerateScreen(
                     MiniInfoPill("Seed ${ui.settings.parsedSeed}")
                 }
             }
+        }
+
+        // Smart hint when active engine runs at 512×512 square and prompt requests full-body framing
+        val isSquare512 = if (ui.settings.useCloudEngine) {
+            isHordeProvider && ui.settings.aiHordeWidth == 512 && ui.settings.aiHordeHeight == 512
+        } else {
+            ui.effectiveLocalWidth == 512 && ui.effectiveLocalHeight == 512
+        }
+        val showFullBodyHint = isSquare512 && PromptChipCatalog.isFullBodyPrompt(ui.prompt)
+        AnimatedVisibility(visible = showFullBodyHint) {
+            FullBodySquareHintBanner(
+                isNpuSquare = !ui.settings.useCloudEngine && ui.activeModel.isNpu,
+                onOpenModels = onOpenModels,
+                onEnableCloud = { onToggleCloudEngine(true) },
+                onSwitchToPortraitSize = onSwitchToPortraitSize
+            )
         }
 
         // Primary Gradient Generate Button

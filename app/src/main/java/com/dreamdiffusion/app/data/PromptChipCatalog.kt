@@ -407,13 +407,77 @@ object PromptChipCatalog {
     val allGroups: List<PromptChipGroup>
         get() = sections.flatMap { it.groups }
 
+    private val multiSpaceRegex = Regex("\\s+")
+    private val lineBreakRegex = Regex("\\r?\\n+")
+    private val knownEmbeddingStemRegex = Regex("(?i)(fcDetailPortrait|EasyNegative|badhandv4)")
+    private val fullBodyCueRegex = Regex(
+        "(?i)\\b(full[\\s-]body|head[\\s-]+to[\\s-]+toe|full[\\s-]length|full[\\s-]+figure|" +
+            "full[\\s-]size[\\s-]+portrait|full[\\s-]+portrait|wide[\\s-]+shot|very[\\s-]+wide|" +
+            "long[\\s-]+shot|whole[\\s-]+body|standing[\\s-]+full)\\b"
+    )
+    private val wideFramingOptionIds = setOf(
+        "dist_full_body", "dist_wide", "dist_very_wide", "dist_long_shot"
+    )
+
+    /** Normalizes line breaks and splits known embedding stems accidentally glued to adjacent words. */
+    fun normalizePromptText(prompt: String): String {
+        if (prompt.isBlank()) return ""
+        val withLines = lineBreakRegex.replace(prompt, ", ")
+        val sb = StringBuilder(withLines.length + 12)
+        var cursor = 0
+        for (m in knownEmbeddingStemRegex.findAll(withLines)) {
+            val start = m.range.first
+            val end = m.range.last + 1
+            sb.append(withLines, cursor, start)
+            val prev = if (start > 0) withLines[start - 1] else ' '
+            val next = if (end < withLines.length) withLines[end] else ' '
+            if (prev.isLetterOrDigit() && prev != '_') {
+                sb.append(", ")
+            }
+            sb.append(m.value)
+            if (next.isLetterOrDigit() && next != '_') {
+                sb.append(", ")
+            }
+            cursor = end
+        }
+        sb.append(withLines, cursor, withLines.length)
+        return sb.toString()
+    }
+
+    fun normalizeTokenKey(token: String): String =
+        token.trim().replace(multiSpaceRegex, " ").lowercase()
+
+    fun dedupeTokens(tokens: List<String>): List<String> {
+        if (tokens.size <= 1) return tokens
+        val seen = HashSet<String>(tokens.size * 2)
+        val out = ArrayList<String>(tokens.size)
+        for (tok in tokens) {
+            val cleaned = tok.trim().replace(multiSpaceRegex, " ")
+            if (cleaned.isEmpty()) continue
+            val key = cleaned.lowercase()
+            if (seen.add(key)) out.add(cleaned)
+        }
+        return out
+    }
+
+    fun cleanPrompt(prompt: String): String {
+        if (prompt.isBlank()) return ""
+        return dedupeTokens(splitTokens(prompt)).joinToString(", ")
+    }
+
+    fun isFullBodyPrompt(prompt: String): Boolean {
+        if (prompt.isBlank()) return false
+        return fullBodyCueRegex.containsMatchIn(prompt)
+    }
+
     fun splitTokens(prompt: String): List<String> {
         if (prompt.isBlank()) return emptyList()
+        val normalized = normalizePromptText(prompt)
         val out = mutableListOf<String>()
         val sb = StringBuilder()
         var parenDepth = 0
         var bracketDepth = 0
-        for (ch in prompt) {
+        for (ch in normalized) {
             when (ch) {
                 '(' -> {
                     parenDepth++
@@ -433,7 +497,7 @@ object PromptChipCatalog {
                 }
                 ',' -> {
                     if (parenDepth == 0 && bracketDepth == 0) {
-                        val trimmed = sb.toString().trim()
+                        val trimmed = sb.toString().trim().replace(multiSpaceRegex, " ")
                         if (trimmed.isNotEmpty()) out.add(trimmed)
                         sb.clear()
                     } else {
@@ -443,15 +507,103 @@ object PromptChipCatalog {
                 else -> sb.append(ch)
             }
         }
-        val tail = sb.toString().trim()
+        val tail = sb.toString().trim().replace(multiSpaceRegex, " ")
         if (tail.isNotEmpty()) out.add(tail)
         return out
     }
 
+    private fun tagParts(promptTag: String): List<String> =
+        splitTokens(promptTag).map(::normalizeTokenKey).filter { it.isNotEmpty() }
+
+    private fun containsTagParts(tokensLower: List<String>, parts: List<String>): Boolean {
+        if (parts.isEmpty() || tokensLower.size < parts.size) return false
+        if (parts.size == 1) return parts[0] in tokensLower
+        // Fast path: contiguous ordered sequence
+        val limit = tokensLower.size - parts.size
+        for (i in 0..limit) {
+            var ok = true
+            for (j in parts.indices) {
+                if (tokensLower[i + j] != parts[j]) {
+                    ok = false
+                    break
+                }
+            }
+            if (ok) return true
+        }
+        // Fallback: all parts present (handles previously split/reordered multi-comma tags)
+        val counts = HashMap<String, Int>(parts.size * 2)
+        for (p in parts) counts[p] = (counts[p] ?: 0) + 1
+        var remaining = parts.size
+        for (t in tokensLower) {
+            val need = counts[t] ?: continue
+            if (need > 0) {
+                counts[t] = need - 1
+                remaining--
+                if (remaining == 0) return true
+            }
+        }
+        return false
+    }
+
+    private fun stripTagParts(tokens: List<String>, parts: List<String>): List<String> {
+        if (parts.isEmpty() || tokens.isEmpty()) return tokens
+        if (parts.size == 1) {
+            val target = parts[0]
+            return tokens.filterNot { normalizeTokenKey(it) == target }
+        }
+        // Pass 1: strip every contiguous occurrence
+        val afterContiguous = ArrayList<String>(tokens.size)
+        val keys = tokens.map(::normalizeTokenKey)
+        var i = 0
+        while (i < tokens.size) {
+            var matched = false
+            if (i + parts.size <= tokens.size) {
+                matched = true
+                for (j in parts.indices) {
+                    if (keys[i + j] != parts[j]) {
+                        matched = false
+                        break
+                    }
+                }
+            }
+            if (matched) {
+                i += parts.size
+            } else {
+                afterContiguous.add(tokens[i])
+                i++
+            }
+        }
+        // Pass 2: strip complete scattered occurrences (only while ALL parts remain present)
+        val working = afterContiguous.toMutableList()
+        while (true) {
+            val workKeys = working.map(::normalizeTokenKey)
+            if (!containsTagParts(workKeys, parts)) break
+            for (p in parts) {
+                val idx = working.indexOfFirst { normalizeTokenKey(it) == p }
+                if (idx >= 0) working.removeAt(idx)
+            }
+        }
+        return working
+    }
+
+    private fun stripTags(tokens: List<String>, tags: Collection<String>): List<String> {
+        if (tokens.isEmpty() || tags.isEmpty()) return tokens
+        val sortedParts = tags
+            .map(::tagParts)
+            .filter { it.isNotEmpty() }
+            .distinct()
+            .sortedByDescending { it.size }
+        var cur = tokens
+        for (parts in sortedParts) {
+            cur = stripTagParts(cur, parts)
+        }
+        return cur
+    }
+
     fun findSelected(prompt: String, group: PromptChipGroup): PromptChipOption? {
         if (prompt.isBlank()) return null
-        val tokensLower = splitTokens(prompt).map { it.lowercase() }.toSet()
-        return group.options.firstOrNull { it.promptTag.lowercase() in tokensLower }
+        val tokensLower = splitTokens(prompt).map(::normalizeTokenKey)
+        return group.options.firstOrNull { containsTagParts(tokensLower, tagParts(it.promptTag)) }
     }
 
     fun findAllSelected(
@@ -460,8 +612,8 @@ object PromptChipCatalog {
         extraOptions: List<PromptChipOption> = emptyList()
     ): List<PromptChipOption> {
         if (prompt.isBlank()) return emptyList()
-        val tokensLower = splitTokens(prompt).map { it.lowercase() }.toSet()
-        return (group.options + extraOptions).filter { it.promptTag.lowercase() in tokensLower }
+        val tokensLower = splitTokens(prompt).map(::normalizeTokenKey)
+        return (group.options + extraOptions).filter { containsTagParts(tokensLower, tagParts(it.promptTag)) }
     }
 
     fun countSelectedInSection(
@@ -487,13 +639,11 @@ object PromptChipCatalog {
         group: PromptChipGroup,
         option: PromptChipOption
     ): String {
-        val tokens = splitTokens(currentPrompt)
-        val groupTagsLower = group.options.map { it.promptTag.lowercase() }.toSet()
-        val targetLower = option.promptTag.lowercase()
-        val wasSelected = tokens.any { it.lowercase() == targetLower }
-
-        val cleaned = tokens.filterNot { it.lowercase() in groupTagsLower }
-        val updated = if (wasSelected) cleaned else cleaned + option.promptTag
+        val tokens = dedupeTokens(splitTokens(currentPrompt))
+        val tokensLower = tokens.map(::normalizeTokenKey)
+        val wasSelected = containsTagParts(tokensLower, tagParts(option.promptTag))
+        val cleaned = stripTags(tokens, group.options.map { it.promptTag })
+        val updated = if (wasSelected) cleaned else dedupeTokens(cleaned + splitTokens(option.promptTag))
         return updated.joinToString(", ")
     }
 
@@ -508,19 +658,26 @@ object PromptChipCatalog {
         val updated = if (group.multiSelect) {
             toggleMultiSelect(currentPrompt, option)
         } else {
-            val tokens = splitTokens(currentPrompt)
-            val groupTagsLower = (group.options + extraOptions).map { it.promptTag.lowercase() }.toSet()
-            val targetLower = option.promptTag.lowercase()
-            val wasSelected = tokens.any { it.lowercase() == targetLower }
-            val cleaned = tokens.filterNot { it.lowercase() in groupTagsLower }
-            (if (wasSelected) cleaned else cleaned + option.promptTag).joinToString(", ")
+            val tokens = dedupeTokens(splitTokens(currentPrompt))
+            val tokensLower = tokens.map(::normalizeTokenKey)
+            val wasSelected = containsTagParts(tokensLower, tagParts(option.promptTag))
+            val cleaned = stripTags(tokens, (group.options + extraOptions).map { it.promptTag })
+            (if (wasSelected) cleaned else dedupeTokens(cleaned + splitTokens(option.promptTag)))
+                .joinToString(", ")
         }
         return reorderPromptByPriority(updated, orderedSections, extraByGroup)
     }
 
+    private data class MultiTagPriority(
+        val parts: List<String>,
+        val canonicalTag: String,
+        val priority: Int,
+        val order: Int
+    )
+
     /**
-     * Reorders known visual-picker tags by Smart Prompt Priority Order while keeping any custom
-     * free-text tokens right after Framing/Subject (or at the front if no framing tags exist).
+     * Reorders known visual-picker tags by Smart Prompt Priority Order while keeping multi-comma
+     * chip tags together as atomic units, removing duplicates, and prioritizing full-body framing.
      */
     fun reorderPromptByPriority(
         prompt: String,
@@ -528,28 +685,87 @@ object PromptChipCatalog {
         extraByGroup: Map<String, List<PromptChipOption>> = emptyMap()
     ): String {
         if (prompt.isBlank()) return ""
-        val tokens = splitTokens(prompt)
-        if (tokens.size <= 1) return tokens.joinToString(", ")
+        val tokens = dedupeTokens(splitTokens(prompt))
+        if (tokens.isEmpty()) return ""
+        if (tokens.size == 1) return tokens[0]
 
-        val priorityMap = mutableMapOf<String, Pair<Int, Int>>()
+        val boostWideFraming = isFullBodyPrompt(tokens.joinToString(", "))
+        val singlePriorityMap = HashMap<String, Pair<Int, Int>>()
+        val multiEntries = mutableListOf<MultiTagPriority>()
+        val seenMulti = HashSet<List<String>>()
         var ord = 0
         orderedSections.forEach { sec ->
             sec.groups.forEach { grp ->
                 (grp.options + extraByGroup[grp.id].orEmpty()).forEach { opt ->
-                    val k = opt.promptTag.lowercase()
-                    if (k !in priorityMap) {
-                        priorityMap[k] = sec.priorityOrder to ord++
+                    val effPrio = if (boostWideFraming && opt.id in wideFramingOptionIds) 15 else sec.priorityOrder
+                    val parts = tagParts(opt.promptTag)
+                    if (parts.size >= 2) {
+                        if (seenMulti.add(parts)) {
+                            multiEntries.add(MultiTagPriority(parts, splitTokens(opt.promptTag).joinToString(", "), effPrio, ord++))
+                        }
+                    } else if (parts.size == 1) {
+                        val k = parts[0]
+                        if (k !in singlePriorityMap) {
+                            singlePriorityMap[k] = effPrio to ord++
+                        }
                     }
                 }
             }
         }
+        multiEntries.sortWith(compareByDescending<MultiTagPriority> { it.parts.size }.thenBy { it.priority }.thenBy { it.order })
 
+        val tokensLower = tokens.map(::normalizeTokenKey)
+        val used = BooleanArray(tokens.size)
         val knownTokens = mutableListOf<Triple<Int, Int, String>>()
         val freeTextTokens = mutableListOf<String>()
 
-        tokens.forEach { tok ->
-            val key = tok.lowercase()
-            val prio = priorityMap[key]
+        // 1. Match contiguous multi-comma tags atomically
+        for (entry in multiEntries) {
+            val len = entry.parts.size
+            if (len > tokens.size) continue
+            for (i in 0..(tokens.size - len)) {
+                var ok = true
+                for (j in 0 until len) {
+                    if (used[i + j] || tokensLower[i + j] != entry.parts[j]) {
+                        ok = false
+                        break
+                    }
+                }
+                if (ok) {
+                    for (j in 0 until len) used[i + j] = true
+                    knownTokens.add(Triple(entry.priority, entry.order, tokens.subList(i, i + len).joinToString(", ")))
+                }
+            }
+        }
+
+        // 2. Reassemble scattered multi-comma tags if all their parts are still unused
+        for (entry in multiEntries) {
+            val indices = IntArray(entry.parts.size) { -1 }
+            val claimed = HashSet<Int>()
+            var allFound = true
+            for (j in entry.parts.indices) {
+                val target = entry.parts[j]
+                val found = (tokens.indices).firstOrNull { idx ->
+                    !used[idx] && idx !in claimed && tokensLower[idx] == target
+                }
+                if (found == null) {
+                    allFound = false
+                    break
+                }
+                indices[j] = found
+                claimed.add(found)
+            }
+            if (allFound) {
+                indices.forEach { used[it] = true }
+                knownTokens.add(Triple(entry.priority, entry.order, entry.canonicalTag))
+            }
+        }
+
+        // 3. Classify remaining single tokens
+        for (i in tokens.indices) {
+            if (used[i]) continue
+            val tok = tokens[i]
+            val prio = singlePriorityMap[tokensLower[i]]
             if (prio != null) {
                 knownTokens.add(Triple(prio.first, prio.second, tok))
             } else {
@@ -564,31 +780,26 @@ object PromptChipCatalog {
     }
 
     fun clearAllChipTags(currentPrompt: String): String {
-        val allTagsLower = allGroups
-            .flatMap { it.options }
-            .map { it.promptTag.lowercase() }
-            .toSet()
-        return splitTokens(currentPrompt)
-            .filterNot { it.lowercase() in allTagsLower }
-            .joinToString(", ")
+        val tokens = dedupeTokens(splitTokens(currentPrompt))
+        val allTags = allGroups.flatMap { it.options }.map { it.promptTag }
+        return stripTags(tokens, allTags).joinToString(", ")
     }
 
     fun toggleMultiSelect(currentPrompt: String, option: PromptChipOption): String {
-        val tokens = splitTokens(currentPrompt)
-        val targetLower = option.promptTag.lowercase()
-        val exists = tokens.any { it.lowercase() == targetLower }
+        val tokens = dedupeTokens(splitTokens(currentPrompt))
+        val parts = tagParts(option.promptTag)
+        val exists = containsTagParts(tokens.map(::normalizeTokenKey), parts)
         val updated = if (exists) {
-            tokens.filterNot { it.lowercase() == targetLower }
+            stripTagParts(tokens, parts)
         } else {
-            tokens + option.promptTag
+            dedupeTokens(tokens + splitTokens(option.promptTag))
         }
         return updated.joinToString(", ")
     }
 
     fun isTagSelected(prompt: String, option: PromptChipOption): Boolean {
         if (prompt.isBlank()) return false
-        val targetLower = option.promptTag.lowercase()
-        return splitTokens(prompt).any { it.lowercase() == targetLower }
+        return containsTagParts(splitTokens(prompt).map(::normalizeTokenKey), tagParts(option.promptTag))
     }
 
     /** Approximate SD 1.5 CLIP BPE token count (2..77 budget excluding BOS/EOS). */
@@ -770,13 +981,32 @@ object PromptChipCatalog {
         setOf("waist_size_xs", "waist_size_s") to setOf("waist_fold_visible", "waist_fold_deep"),
         setOf("waist_size_xl") to setOf("waist_fold_none"),
         // Body Type vs Waist / Butt / Thighs / Face
-        setOf("body_slim", "body_lean") to setOf("waist_size_xl", "waist_fold_deep", "glute_size_xl", "thighs_thick", "face_ov_full"),
-        setOf("body_plus_size", "body_heavyset", "body_very_plus_size", "body_bbw") to setOf("waist_size_xs", "waist_fold_none", "glute_size_xs", "thighs_slim", "face_ov_slim"),
+        setOf("body_slim", "body_lean") to setOf("waist_size_xl", "waist_fold_deep", "glute_size_xl", "thigh_sz_thick", "face_look_plump"),
+        setOf("body_plus_size", "body_heavyset", "body_very_plus_size", "body_bbw") to setOf("waist_size_xs", "waist_fold_none", "glute_size_xs", "thigh_sz_slim", "face_look_slim"),
         // Hair Length vs Pixie/Braid
         setOf("len_very_short") to setOf("braid_single", "braid_side", "braid_twin", "cut_u_cut", "cut_v_cut", "cut_butterfly", "cut_hime"),
-        setOf("len_waist", "len_hip") to setOf("cut_pixie", "cut_short_bob"),
+        setOf("len_mid_back", "len_waist") to setOf("cut_pixie", "cut_short_bob"),
         // Face Cheek Fullness vs Cheek Structure
-        setOf("fc_full_hollow") to setOf("fc_chubby", "fc_plump"),
+        setOf("chk_f_hollow", "chk_s_hollow", "face_cheek_hollow") to setOf("chk_f_chubby", "chk_f_plump", "chk_s_chubby", "face_cheek_full", "face_cheek_chubby"),
+        // Shoulder cross-subgroup contradictions
+        setOf("sh_narrow", "sh_width_narrow", "sh_size_slim") to setOf("sh_broad", "sh_width_wide", "sh_size_heavy", "sh_feat_full"),
+        setOf("sh_narrow", "sh_width_narrow") to setOf("sh_average", "sh_size_medium", "sh_width_average"),
+        setOf("sh_broad", "sh_width_wide") to setOf("sh_average", "sh_size_medium", "sh_width_average"),
+        setOf("sh_size_slim", "sh_feat_bony") to setOf("sh_size_heavy", "sh_feat_full", "sh_feat_soft"),
+        setOf("sh_sloped", "sh_side_sloped") to setOf("sh_square", "sh_side_straight", "sh_side_high", "sh_shape_flat"),
+        setOf("sh_shape_round", "sh_feat_soft", "sh_feat_full") to setOf("sh_shape_angular", "sh_feat_bony"),
+        // Lens vs Full-Body / Wide Framing contradictions
+        setOf("clq_85mm_portrait", "cam_85mm") to setOf("dist_full_body", "dist_wide", "dist_very_wide", "dist_long_shot", "ang_wide_persp"),
+        setOf("clq_85mm_portrait", "cam_85mm") to setOf("clq_35mm", "clq_50mm", "cam_35mm"),
+        setOf("clq_35mm", "cam_35mm") to setOf("clq_50mm"),
+        setOf("clq_shallow_dof", "clq_bokeh_bg") to setOf("clq_deep_dof"),
+        // Camera Angle vs Framing contradictions
+        setOf("ang_top_down", "ang_aerial") to setOf("ang_bottom_up", "ang_ground"),
+        setOf("ang_selfie") to setOf("dist_full_body", "dist_long_shot", "dist_very_wide", "dist_wide"),
+        // Lighting contradictions (studio vs natural vs night)
+        setOf("lq_natural_window", "lq_golden_hour") to setOf("light_studio", "lq_soft_studio", "light_neon", "light_candle"),
+        setOf("lq_soft_studio") to setOf("light_golden", "light_window", "light_overcast", "light_neon", "light_candle"),
+        setOf("light_golden", "lq_golden_hour", "light_overcast", "light_window") to setOf("light_neon", "light_candle"),
         // Pussy Shape vs Opening
         setOf("psy_shp_hidden_full", "psy_shp_closed_tight") to setOf("psy_gap_4", "psy_gap_5")
     )
@@ -818,9 +1048,9 @@ object PromptChipCatalog {
         }
         if (opposingIds.isNotEmpty()) {
             selectedByGroup.forEach { (grp, selList) ->
-                if (grp.id != targetGroup.id) {
+                if (grp.id != targetGroup.id || targetGroup.multiSelect) {
                     selList.forEach { oldOpt ->
-                        if (oldOpt.id in opposingIds) {
+                        if (oldOpt.id != targetOption.id && oldOpt.id in opposingIds) {
                             hits[oldOpt.id] = ConflictHit(oldOpt, grp.title)
                         }
                     }
@@ -839,10 +1069,8 @@ object PromptChipCatalog {
         orderedSections: List<PromptChipSection> = sections,
         extraByGroup: Map<String, List<PromptChipOption>> = emptyMap()
     ): String {
-        val removeTagsLower = conflictsToRemove.map { it.promptTag.lowercase() }.toSet()
-        val stripped = splitTokens(currentPrompt)
-            .filterNot { it.lowercase() in removeTagsLower }
-            .joinToString(", ")
+        val tokens = dedupeTokens(splitTokens(currentPrompt))
+        val stripped = stripTags(tokens, conflictsToRemove.map { it.promptTag }).joinToString(", ")
         return toggleInGroup(
             currentPrompt = stripped,
             group = group,
@@ -858,7 +1086,7 @@ object PromptChipCatalog {
      * so CLIP receives concise, natural non-redundant phrases inside its 77-token budget.
      */
     fun coalescePromptForInference(prompt: String): String {
-        val tokens = splitTokens(prompt)
+        val tokens = dedupeTokens(splitTokens(prompt))
         if (tokens.size <= 1) return prompt.trim()
 
         val out = mutableListOf<String>()

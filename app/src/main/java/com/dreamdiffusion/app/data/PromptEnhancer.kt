@@ -49,7 +49,8 @@ object PromptEnhancer {
             "woman", "girl", "man", "boy", "portrait", "face", "lady", "headshot",
             "tamil", "indian", "saree", "kurta", "smile", "bride", "model", "selfie", "person"
         ).any { it in lower }
-        val isClosePortrait = !isSleeping && !isSittingOrLow && listOf(
+        val isFullBody = PromptChipCatalog.isFullBodyPrompt(clean)
+        val isClosePortrait = !isSleeping && !isSittingOrLow && !isFullBody && listOf(
             "close-up", "close up", "headshot", "portrait", "face", "selfie", "chin", "smile"
         ).any { it in lower }
         val mentionsHands = isSittingOrLow || isSleeping || listOf(
@@ -106,7 +107,7 @@ object PromptEnhancer {
             if (!hasCameraCue) {
                 val lens = when {
                     isClosePortrait -> "shot on Canon EOS R5 85mm f/1.8"
-                    isSleeping || isSittingOrLow || "full body" in lower || "wide" in lower -> "shot on Sony A7IV 35mm f/2.0"
+                    isSleeping || isSittingOrLow || isFullBody || "wide" in lower -> "shot on Sony A7IV 35mm f/2.0"
                     else -> "shot on Sony A7IV 50mm f/1.8"
                 }
                 additions.add(lens)

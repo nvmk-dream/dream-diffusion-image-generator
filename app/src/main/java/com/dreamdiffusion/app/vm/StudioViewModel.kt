@@ -31,6 +31,9 @@ import com.dreamdiffusion.app.data.EmbeddingPreset
 import com.dreamdiffusion.app.data.ImportEmbeddingOutcome
 import com.dreamdiffusion.app.data.ImportedEmbedding
 import com.dreamdiffusion.app.data.PromptCompressor
+import com.dreamdiffusion.app.data.QuickComboApplyMode
+import com.dreamdiffusion.app.data.QuickComboKind
+import com.dreamdiffusion.app.data.QuickComboMerger
 import com.dreamdiffusion.app.data.SavedComboStore
 import com.dreamdiffusion.app.data.SavedPromptCombo
 import com.dreamdiffusion.app.data.TamilPromptTranslator
@@ -108,7 +111,9 @@ data class StudioUiState(
     val isTestingHordeKey: Boolean = false,
     val hordeKeyStatus: String? = null,
     val isRefreshingHordeModels: Boolean = false,
-    val isDownloadingCloudRef: Boolean = false
+    val isDownloadingCloudRef: Boolean = false,
+    val effectiveLocalWidth: Int = 512,
+    val effectiveLocalHeight: Int = ModelCatalog.defaultLocalHeightForDevice
 ) {
     val activeModel: SdModelSpec
         get() = models.firstOrNull { it.id == settings.selectedModelId } ?: models.first()
@@ -135,6 +140,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     private var timerJob: Job? = null
     private var tokenizeJob: Job? = null
     private var lastAutoNegativeTags: Set<String> = emptySet()
+    private var lastAppliedQualityComboId: String? = null
+    private var lastAppliedCharacterComboId: String? = null
 
     companion object {
         const val IMG2IMG_IDENTITY_PROMPT =
@@ -146,11 +153,15 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         val savedGallery = galleryRepo.loadAll()
         val initialEmbeddings = EmbeddingManager.listImported(appCtx)
         val initialCombos = SavedComboStore.load(appCtx)
-        _ui.update {
-            it.copy(
+        _ui.update { cur ->
+            val activeSpec = cur.models.firstOrNull { it.id == loadedSettings.selectedModelId } ?: cur.models.first()
+            val (effW, effH) = resolveEffectiveSize(activeSpec, loadedSettings)
+            cur.copy(
                 detectedDevices = LocalDreamEngine.getDeviceSummary(),
                 engineLogPreview = LocalDreamEngine.getRecentLogs(appCtx),
                 settings = loadedSettings,
+                effectiveLocalWidth = effW,
+                effectiveLocalHeight = effH,
                 gallery = savedGallery,
                 latestResult = savedGallery.firstOrNull(),
                 importedEmbeddings = initialEmbeddings,
@@ -233,6 +244,9 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 } else {
                     all.first().id
                 }
+                val nextSettings = cur.settings.copy(selectedModelId = safeSelected)
+                val activeSpec = all.firstOrNull { it.id == safeSelected } ?: all.first()
+                val (effW, effH) = resolveEffectiveSize(activeSpec, nextSettings)
                 cur.copy(
                     models = all,
                     downloadedIds = usable,
@@ -240,7 +254,9 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     partialBytesMap = partials,
                     storageUsedBytes = used,
                     legacyGgufBytes = legacy,
-                    settings = cur.settings.copy(selectedModelId = safeSelected)
+                    settings = nextSettings,
+                    effectiveLocalWidth = effW,
+                    effectiveLocalHeight = effH
                 )
             }
 
@@ -272,10 +288,16 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun selectModel(modelId: String, preload: Boolean = true) {
-        val target = _ui.value.models.firstOrNull { it.id == modelId } ?: return
-        val nextW = if (target.isNpu) 512 else _ui.value.settings.width
-        val nextH = if (target.isNpu) 512 else _ui.value.settings.height
-        val updatedSettings = _ui.value.settings.copy(
+        val curState = _ui.value
+        val target = curState.models.firstOrNull { it.id == modelId } ?: return
+        val prevWasNpu = curState.activeModel.isNpu
+        val curSettings = curState.settings
+        val (nextW, nextH) = when {
+            target.isNpu -> resolveEffectiveSize(target, curSettings)
+            prevWasNpu && curSettings.width == 512 && curSettings.height == 512 -> 512 to 768
+            else -> curSettings.width to curSettings.height
+        }
+        val updatedSettings = curSettings.copy(
             selectedModelId = target.id,
             width = nextW,
             height = nextH,
@@ -283,8 +305,16 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             cfgScale = target.defaultCfg,
             scheduler = target.defaultScheduler
         )
+        val (effW, effH) = resolveEffectiveSize(target, updatedSettings)
         settingsStore.save(updatedSettings)
-        _ui.update { it.copy(settings = updatedSettings, lastEngineError = null) }
+        _ui.update {
+            it.copy(
+                settings = updatedSettings,
+                effectiveLocalWidth = effW,
+                effectiveLocalHeight = effH,
+                lastEngineError = null
+            )
+        }
         if (preload && target.id in _ui.value.downloadedIds && !_ui.value.isGenerating) {
             preloadModel(target)
         }
@@ -1145,17 +1175,52 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         pushSavedPromptsToCloud(updated, silent = true)
     }
 
-    fun applyPromptCombo(combo: SavedPromptCombo, append: Boolean = false) {
-        if (combo.positivePrompt.isNotBlank()) {
-            val nextPos = if (append && _ui.value.prompt.isNotBlank()) {
-                "${_ui.value.prompt.trim().trimEnd(',')}, ${combo.positivePrompt}"
-            } else {
-                combo.positivePrompt
-            }
-            updatePrompt(nextPos)
+    fun applyPromptCombo(
+        combo: SavedPromptCombo,
+        append: Boolean = false,
+        replaceAll: Boolean = false
+    ) {
+        if (combo.positivePrompt.isBlank()) return
+        val mode = when {
+            replaceAll -> QuickComboApplyMode.REPLACE_ALL
+            append -> QuickComboApplyMode.APPEND
+            else -> QuickComboApplyMode.SMART_MERGE
         }
-        refreshTokenCounts()
-        _toast.tryEmit(if (append) "Appended '${combo.name}' ✓" else "Loaded '${combo.name}' ✓")
+        val cur = _ui.value
+        val orderedSections = CustomChipStore.buildAllOrderedSections(appCtx)
+        val extraByGroup = CustomChipStore.loadAllGroupOptions(appCtx)
+        val res = QuickComboMerger.apply(
+            currentPrompt = cur.prompt,
+            target = combo,
+            allCombos = cur.savedCombos,
+            mode = mode,
+            lastAppliedQualityId = lastAppliedQualityComboId,
+            lastAppliedCharacterId = lastAppliedCharacterComboId,
+            orderedSections = orderedSections,
+            extraByGroup = extraByGroup
+        )
+        when {
+            mode == QuickComboApplyMode.REPLACE_ALL || res.kind == QuickComboKind.CUSTOM -> {
+                lastAppliedQualityComboId = if (res.kind == QuickComboKind.QUALITY) combo.id else null
+                lastAppliedCharacterComboId = if (res.kind == QuickComboKind.CHARACTER) combo.id else null
+            }
+            res.kind == QuickComboKind.QUALITY -> {
+                lastAppliedQualityComboId = if (res.wasRemoved) null else combo.id
+            }
+            res.kind == QuickComboKind.CHARACTER -> {
+                lastAppliedCharacterComboId = if (res.wasRemoved) null else combo.id
+            }
+        }
+        applyPositiveAndSyncNegative(res.prompt)
+        val has85mmFullBodyConflict = !res.wasRemoved &&
+            res.prompt.contains("85mm", ignoreCase = true) &&
+            PromptChipCatalog.isFullBodyPrompt(res.prompt)
+        val toastText = if (has85mmFullBodyConflict) {
+            "${res.toastMessage} · குறிப்பு: Full Body-க்கு 85mm-ஐ விட 50mm/35mm சிறந்தது"
+        } else {
+            res.toastMessage
+        }
+        _toast.tryEmit(toastText)
     }
 
     fun deletePromptCombo(id: String) {
@@ -1212,9 +1277,18 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun updateSettings(transform: (StudioSettings) -> StudioSettings) {
-        val next = transform(_ui.value.settings)
+        val cur = _ui.value
+        val next = transform(cur.settings)
+        val activeSpec = cur.models.firstOrNull { it.id == next.selectedModelId } ?: cur.activeModel
+        val (effW, effH) = resolveEffectiveSize(activeSpec, next)
         settingsStore.save(next)
-        _ui.update { it.copy(settings = next) }
+        _ui.update {
+            it.copy(
+                settings = next,
+                effectiveLocalWidth = effW,
+                effectiveLocalHeight = effH
+            )
+        }
     }
 
     fun verifyCloudflareToken() {
@@ -1398,8 +1472,9 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 }
                 val orderedSections = CustomChipStore.buildAllOrderedSections(appCtx)
                 val extraByGroup = CustomChipStore.loadAllGroupOptions(appCtx)
+                val sanitizedPrompt = PromptChipCatalog.cleanPrompt(englishPrompt)
                 val prioritizedPrompt = PromptChipCatalog.reorderPromptByPriority(
-                    prompt = englishPrompt,
+                    prompt = sanitizedPrompt,
                     orderedSections = orderedSections,
                     extraByGroup = extraByGroup
                 )

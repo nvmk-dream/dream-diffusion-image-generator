@@ -979,6 +979,194 @@ data class EmbeddingPreset(
     val downloadUrl: String
 )
 
+enum class QuickComboKind {
+    QUALITY,
+    CHARACTER,
+    CUSTOM
+}
+
+enum class QuickComboApplyMode {
+    SMART_MERGE,
+    APPEND,
+    REPLACE_ALL
+}
+
+data class QuickComboMergeResult(
+    val prompt: String,
+    val toastMessage: String,
+    val kind: QuickComboKind,
+    val wasRemoved: Boolean
+)
+
+/**
+ * Smartly combines Quick Chips ("சுருக்கு விசை") so picking a Quality preset (e.g. Realistic 1)
+ * and a Character chip (e.g. char_*) preserves both instead of overwriting each other.
+ * Switching within the same slot replaces only the previous chip of that slot; tapping an
+ * already-active chip toggles it off cleanly.
+ */
+object QuickComboMerger {
+
+    private val qualityKeywordCues = listOf(
+        "raw photo", "photorealistic", "hyperrealistic", "best quality", "masterpiece",
+        "ultra detailed", "sharp focus", "lens", "lighting", "bokeh", "depth of field",
+        "candid photography", "dslr", "mirrorless", "film grain", "8k", "4k",
+        "natural skin texture", "color grading", "softbox", "studio", "golden hour",
+        "exposure", "high dynamic range", "hdr", "tack sharp", "fine detail",
+        "cinematic", "professional photography", "high resolution", "soft shadows"
+    )
+
+    private val subjectOrSceneCues = listOf(
+        "woman", "man", "girl", "boy", "person", "lady", "indian", "asian",
+        "sitting", "standing", "sleeping", "walking", "wearing", "saree", "kurta",
+        "dress", "face", "forehead", "eyes", "nose", "cheeks", "jawline", "chin", "ears"
+    )
+
+    fun classify(combo: SavedPromptCombo): QuickComboKind {
+        val idLow = combo.id.trim().lowercase()
+        if (idLow.startsWith("char_")) return QuickComboKind.CHARACTER
+        if (idLow.startsWith("preset_")) return QuickComboKind.QUALITY
+
+        val tokens = PromptChipCatalog.splitTokens(combo.positivePrompt)
+        if (tokens.isEmpty()) return QuickComboKind.CUSTOM
+        val fullLow = tokens.joinToString(", ").lowercase()
+        val hasSubject = subjectOrSceneCues.any { cue ->
+            Regex("\\b${Regex.escape(cue)}\\b").containsMatchIn(fullLow)
+        } || Regex("\\b\\d{2}yo\\b").containsMatchIn(fullLow)
+        if (hasSubject) return QuickComboKind.CUSTOM
+
+        val qualityHits = tokens.count { tok ->
+            val low = tok.lowercase()
+            qualityKeywordCues.any { cue -> cue in low }
+        }
+        return if (qualityHits * 100 / tokens.size >= 70) QuickComboKind.QUALITY else QuickComboKind.CUSTOM
+    }
+
+    fun isActive(currentPrompt: String, combo: SavedPromptCombo): Boolean {
+        if (currentPrompt.isBlank() || combo.positivePrompt.isBlank()) return false
+        val comboKeys = PromptChipCatalog.splitTokens(combo.positivePrompt)
+            .map(PromptChipCatalog::normalizeTokenKey)
+            .filter { it.isNotEmpty() }
+            .distinct()
+        if (comboKeys.isEmpty()) return false
+        val curKeys = PromptChipCatalog.splitTokens(currentPrompt)
+            .map(PromptChipCatalog::normalizeTokenKey)
+            .toSet()
+        return comboKeys.all { it in curKeys }
+    }
+
+    private fun matchRatio(curKeys: Set<String>, combo: SavedPromptCombo): Float {
+        val comboKeys = PromptChipCatalog.splitTokens(combo.positivePrompt)
+            .map(PromptChipCatalog::normalizeTokenKey)
+            .filter { it.isNotEmpty() }
+            .distinct()
+        if (comboKeys.isEmpty()) return 0f
+        return comboKeys.count { it in curKeys }.toFloat() / comboKeys.size.toFloat()
+    }
+
+    fun apply(
+        currentPrompt: String,
+        target: SavedPromptCombo,
+        allCombos: List<SavedPromptCombo>,
+        mode: QuickComboApplyMode = QuickComboApplyMode.SMART_MERGE,
+        lastAppliedQualityId: String? = null,
+        lastAppliedCharacterId: String? = null,
+        orderedSections: List<PromptChipSection> = PromptChipCatalog.sections,
+        extraByGroup: Map<String, List<PromptChipOption>> = emptyMap()
+    ): QuickComboMergeResult {
+        val kind = classify(target)
+        val targetTokens = PromptChipCatalog.dedupeTokens(PromptChipCatalog.splitTokens(target.positivePrompt))
+        val curTokens = PromptChipCatalog.dedupeTokens(PromptChipCatalog.splitTokens(currentPrompt))
+
+        if (targetTokens.isEmpty()) {
+            return QuickComboMergeResult(curTokens.joinToString(", "), "'${target.name}' is empty", kind, false)
+        }
+
+        if (mode == QuickComboApplyMode.REPLACE_ALL || (curTokens.isEmpty() && mode != QuickComboApplyMode.APPEND)) {
+            val label = if (mode == QuickComboApplyMode.REPLACE_ALL) "Replaced with '${target.name}' ✓" else "Loaded '${target.name}' ✓"
+            return QuickComboMergeResult(targetTokens.joinToString(", "), label, kind, false)
+        }
+
+        if (mode == QuickComboApplyMode.APPEND) {
+            val merged = PromptChipCatalog.dedupeTokens(curTokens + targetTokens).joinToString(", ")
+            return QuickComboMergeResult(merged, "Added '${target.name}' ✓", kind, false)
+        }
+
+        // SMART_MERGE
+        if (kind == QuickComboKind.CUSTOM) {
+            return QuickComboMergeResult(targetTokens.joinToString(", "), "Loaded '${target.name}' ✓", kind, false)
+        }
+
+        val curKeys = curTokens.map(PromptChipCatalog::normalizeTokenKey).toSet()
+        val otherKind = if (kind == QuickComboKind.QUALITY) QuickComboKind.CHARACTER else QuickComboKind.QUALITY
+        val protectedKeys = allCombos
+            .filter { classify(it) == otherKind && isActive(currentPrompt, it) }
+            .flatMap { PromptChipCatalog.splitTokens(it.positivePrompt) }
+            .map(PromptChipCatalog::normalizeTokenKey)
+            .toSet()
+
+        // Toggle off if this exact chip is already active inside the prompt
+        if (isActive(currentPrompt, target)) {
+            val targetKeySet = targetTokens.map(PromptChipCatalog::normalizeTokenKey).toSet() - protectedKeys
+            val remaining = curTokens.filterNot { PromptChipCatalog.normalizeTokenKey(it) in targetKeySet }
+            return QuickComboMergeResult(
+                prompt = remaining.joinToString(", "),
+                toastMessage = "Removed '${target.name}'",
+                kind = kind,
+                wasRemoved = true
+            )
+        }
+
+        // Strip previously active chips of the SAME kind (Quality or Character) while keeping everything else
+        val lastSameId = if (kind == QuickComboKind.QUALITY) lastAppliedQualityId else lastAppliedCharacterId
+        val minRatio = if (kind == QuickComboKind.QUALITY) 0.70f else 0.55f
+        val oldSameKeys = allCombos
+            .filter { c ->
+                c.id != target.id && classify(c) == kind &&
+                    (c.id == lastSameId || isActive(currentPrompt, c) || matchRatio(curKeys, c) >= minRatio)
+            }
+            .flatMap { PromptChipCatalog.splitTokens(it.positivePrompt) }
+            .map(PromptChipCatalog::normalizeTokenKey)
+            .toSet() - protectedKeys
+
+        val remaining = curTokens.filterNot { PromptChipCatalog.normalizeTokenKey(it) in oldSameKeys }
+        val framingKeys = orderedSections
+            .filter { it.id == "sec_distance" }
+            .flatMap { it.groups }
+            .flatMap { g -> g.options + extraByGroup[g.id].orEmpty() }
+            .flatMap { PromptChipCatalog.splitTokens(it.promptTag) }
+            .map(PromptChipCatalog::normalizeTokenKey)
+            .toSet()
+
+        val assembled = if (kind == QuickComboKind.QUALITY) {
+            PromptChipCatalog.dedupeTokens(targetTokens + remaining)
+        } else {
+            val activeQualityKeys = allCombos
+                .filter { classify(it) == QuickComboKind.QUALITY && isActive(remaining.joinToString(", "), it) }
+                .flatMap { PromptChipCatalog.splitTokens(it.positivePrompt) }
+                .map(PromptChipCatalog::normalizeTokenKey)
+                .toSet()
+            val qualityPrefix = remaining.filter { PromptChipCatalog.normalizeTokenKey(it) in activeQualityKeys }
+            val framingPrefix = remaining.filter {
+                val k = PromptChipCatalog.normalizeTokenKey(it)
+                k !in activeQualityKeys && k in framingKeys
+            }
+            val rest = remaining.filter {
+                val k = PromptChipCatalog.normalizeTokenKey(it)
+                k !in activeQualityKeys && k !in framingKeys
+            }
+            PromptChipCatalog.dedupeTokens(qualityPrefix + framingPrefix + targetTokens + rest)
+        }
+
+        val finalPrompt = assembled.joinToString(", ")
+        val toast = when {
+            oldSameKeys.isNotEmpty() && remaining.isNotEmpty() -> "Switched to '${target.name}' ✓"
+            remaining.isNotEmpty() -> "Combined '${target.name}' ✓"
+            else -> "Loaded '${target.name}' ✓"
+        }
+        return QuickComboMergeResult(finalPrompt, toast, kind, false)
+    }
+}
+
 object BuiltInEmbeddingCatalog {
     const val POSITIVE_BOOSTER_ID = "fc_detail_portrait"
     const val POSITIVE_BOOSTER_STEM = "fcDetailPortrait"

@@ -28,9 +28,11 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.runtime.LaunchedEffect
+import com.dreamdiffusion.app.data.CloudProvider
 import com.dreamdiffusion.app.data.SavedPromptCombo
 import com.dreamdiffusion.app.ui.components.ClipTokenMeterBar
 import com.dreamdiffusion.app.ui.components.EmbeddingsManagerCard
+import com.dreamdiffusion.app.ui.components.FullBodySquareHintBanner
 import com.dreamdiffusion.app.ui.components.SavedCombosCard
 import kotlinx.coroutines.delay
 import android.net.Uri
@@ -79,6 +81,10 @@ fun PromptEditorScreen(
     onRefreshTokenCounts: () -> Unit,
     onSaveCombo: (name: String, includeNegative: Boolean) -> Unit,
     onApplyCombo: (combo: SavedPromptCombo, append: Boolean) -> Unit,
+    onReplaceCombo: ((SavedPromptCombo) -> Unit)? = null,
+    onOpenModels: (() -> Unit)? = null,
+    onEnableCloud: (() -> Unit)? = null,
+    onSwitchToPortraitSize: (() -> Unit)? = null,
     onUpdateCombo: (id: String, newName: String, newPrompt: String) -> Unit,
     onDeleteCombo: (id: String) -> Unit,
     onSyncCloudPrompts: () -> Unit,
@@ -321,6 +327,22 @@ fun PromptEditorScreen(
                     )
                 }
 
+                // Smart hint when active engine runs at 512×512 square and prompt requests full-body framing
+                val isSquare512 = if (ui.settings.useCloudEngine) {
+                    ui.settings.cloudProvider == CloudProvider.AI_HORDE &&
+                        ui.settings.aiHordeWidth == 512 && ui.settings.aiHordeHeight == 512
+                } else {
+                    ui.effectiveLocalWidth == 512 && ui.effectiveLocalHeight == 512
+                }
+                if (isSquare512 && PromptChipCatalog.isFullBodyPrompt(ui.prompt)) {
+                    FullBodySquareHintBanner(
+                        isNpuSquare = !ui.settings.useCloudEngine && ui.activeModel.isNpu,
+                        onOpenModels = onOpenModels,
+                        onEnableCloud = onEnableCloud,
+                        onSwitchToPortraitSize = onSwitchToPortraitSize
+                    )
+                }
+
                 // Tamil -> English offline auto-translate banner
                 if (promptHasTamil || !ui.lastTranslatedPrompt.isNullOrBlank()) {
                     Surface(
@@ -383,6 +405,7 @@ fun PromptEditorScreen(
             onPromptReplace = onPromptChange,
             onSaveCombo = onSaveCombo,
             onApplyCombo = onApplyCombo,
+            onReplaceCombo = onReplaceCombo,
             onUpdateCombo = onUpdateCombo,
             onDeleteCombo = onDeleteCombo,
             onSyncCloud = onSyncCloudPrompts

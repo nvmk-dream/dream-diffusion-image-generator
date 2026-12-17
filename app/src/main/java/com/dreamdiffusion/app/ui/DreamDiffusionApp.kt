@@ -55,6 +55,8 @@ import com.dreamdiffusion.app.ui.components.CloudinaryPickerDialog
 import com.dreamdiffusion.app.ui.components.CloudinarySaveDialog
 import com.dreamdiffusion.app.ui.components.PeacockWallpaperBackground
 import com.dreamdiffusion.app.ui.theme.DreamColors
+import com.dreamdiffusion.app.data.CloudProvider
+import com.dreamdiffusion.app.data.PromptChipCatalog
 import com.dreamdiffusion.app.vm.StudioViewModel
 import kotlinx.coroutines.launch
 
@@ -308,6 +310,22 @@ fun DreamDiffusionApp(viewModel: StudioViewModel) {
                         onRefreshTokenCounts = { viewModel.refreshTokenCounts() },
                         onSaveCombo = { name, incNeg -> viewModel.savePromptCombo(name, incNeg) },
                         onApplyCombo = { combo, append -> viewModel.applyPromptCombo(combo, append) },
+                        onReplaceCombo = { combo -> viewModel.applyPromptCombo(combo, replaceAll = true) },
+                        onOpenModels = { subScreen = SubScreen.MODELS },
+                        onEnableCloud = {
+                            viewModel.updateSettings { it.copy(useCloudEngine = true) }
+                            showToast("Switched to Cloud Portrait engine ✓")
+                        },
+                        onSwitchToPortraitSize = {
+                            viewModel.updateSettings { s ->
+                                if (s.useCloudEngine && s.cloudProvider == CloudProvider.AI_HORDE) {
+                                    s.copy(aiHordeWidth = 512, aiHordeHeight = 768)
+                                } else {
+                                    s.copy(width = 512, height = 768)
+                                }
+                            }
+                            showToast("Switched to 512×768 Portrait ✓")
+                        },
                         onUpdateCombo = { id, newName, newPos -> viewModel.updatePromptCombo(id, newName, newPos) },
                         onDeleteCombo = { id -> viewModel.deletePromptCombo(id) },
                         onSyncCloudPrompts = { viewModel.syncSavedPromptsFromCloud(manual = true) },
@@ -339,6 +357,17 @@ fun DreamDiffusionApp(viewModel: StudioViewModel) {
                             onPromptChange = { viewModel.updatePrompt(it) },
                             onSaveQuickCombo = { name -> viewModel.savePromptCombo(name, false) },
                             onApplyQuickCombo = { combo, append -> viewModel.applyPromptCombo(combo, append) },
+                            onReplaceQuickCombo = { combo -> viewModel.applyPromptCombo(combo, replaceAll = true) },
+                            onSwitchToPortraitSize = {
+                                viewModel.updateSettings { s ->
+                                    if (s.useCloudEngine && s.cloudProvider == CloudProvider.AI_HORDE) {
+                                        s.copy(aiHordeWidth = 512, aiHordeHeight = 768)
+                                    } else {
+                                        s.copy(width = 512, height = 768)
+                                    }
+                                }
+                                showToast("Switched to 512×768 Portrait ✓")
+                            },
                             onUpdateQuickCombo = { id, newName, newPos -> viewModel.updatePromptCombo(id, newName, newPos) },
                             onDeleteQuickCombo = { id -> viewModel.deletePromptCombo(id) },
                             onSyncQuickCombos = { viewModel.syncSavedPromptsFromCloud(manual = true) },
@@ -387,7 +416,7 @@ fun DreamDiffusionApp(viewModel: StudioViewModel) {
                                 currentTab = BottomTab.GENERATE
                             },
                             onReusePrompt = { prompt ->
-                                viewModel.updatePrompt(prompt)
+                                viewModel.updatePrompt(PromptChipCatalog.cleanPrompt(prompt))
                                 currentTab = BottomTab.GENERATE
                             },
                             onFixFace = { item ->
