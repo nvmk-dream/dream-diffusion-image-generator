@@ -53,6 +53,7 @@ import com.dreamdiffusion.app.data.GalleryItem
 import com.dreamdiffusion.app.data.SdModelSpec
 import com.dreamdiffusion.app.ui.components.CloudinaryPickerDialog
 import com.dreamdiffusion.app.ui.components.CloudinarySaveDialog
+import com.dreamdiffusion.app.ui.components.FaceSwapSetupSheet
 import com.dreamdiffusion.app.ui.components.PeacockWallpaperBackground
 import com.dreamdiffusion.app.ui.theme.DreamColors
 import com.dreamdiffusion.app.data.CloudProvider
@@ -82,6 +83,7 @@ fun DreamDiffusionApp(viewModel: StudioViewModel) {
 
     var currentTab by remember { mutableStateOf(BottomTab.GENERATE) }
     var showCloudPicker by remember { mutableStateOf(false) }
+    var showFaceSwapSheet by remember { mutableStateOf(false) }
     var pendingCloudSaveItem by remember { mutableStateOf<GalleryItem?>(null) }
     var subScreen by remember { mutableStateOf(SubScreen.NONE) }
     var pendingDownloadSpec by remember { mutableStateOf<SdModelSpec?>(null) }
@@ -401,6 +403,13 @@ fun DreamDiffusionApp(viewModel: StudioViewModel) {
                                     onNeedModelDownload = { subScreen = SubScreen.MODELS }
                                 )
                             },
+                            onToggleAutoFaceSwap = { enabled ->
+                                viewModel.toggleAutoFaceSwap(enabled) { showFaceSwapSheet = true }
+                            },
+                            onOpenFaceSwapSetup = { showFaceSwapSheet = true },
+                            onApplyCharacterFaceSwap = { item ->
+                                viewModel.applyFaceSwapToGalleryItem(item) { showFaceSwapSheet = true }
+                            },
                             onToast = { showToast(it) }
                         )
 
@@ -425,6 +434,10 @@ fun DreamDiffusionApp(viewModel: StudioViewModel) {
                                     item = item,
                                     onNeedModelDownload = { subScreen = SubScreen.MODELS }
                                 )
+                            },
+                            onFaceSwap = { item ->
+                                currentTab = BottomTab.GENERATE
+                                viewModel.applyFaceSwapToGalleryItem(item) { showFaceSwapSheet = true }
                             },
                             onToast = { showToast(it) }
                         )
@@ -468,6 +481,28 @@ fun DreamDiffusionApp(viewModel: StudioViewModel) {
                     viewModel.uploadToCloudinary(item, folder, label)
                 }
             }
+        )
+
+        FaceSwapSetupSheet(
+            visible = showFaceSwapSheet,
+            ui = ui,
+            onDismiss = { showFaceSwapSheet = false },
+            onToggleAutoFaceSwap = { enabled ->
+                viewModel.toggleAutoFaceSwap(enabled) { showFaceSwapSheet = true }
+            },
+            onSelectCharacter = { charItem, url ->
+                viewModel.selectFaceSwapCharacter(charItem, url)
+            },
+            onRefreshAvatar = { viewModel.refreshFaceSwapAvatar() },
+            onDownloadRecommended = { viewModel.downloadRecommendedFaceSwapModels() },
+            onDownloadSingle = { slot -> viewModel.downloadSingleFaceSwapModel(slot) },
+            onCancelDownload = { viewModel.cancelFaceSwapDownload() },
+            onScanDownloads = { viewModel.refreshFaceSwapModels(scanDownloads = true, showToast = true) },
+            onImportFiles = { uris -> viewModel.importFaceSwapModelUris(uris) },
+            onImportFolder = { treeUri -> viewModel.importFaceSwapModelFolder(treeUri) },
+            onDeleteSlot = { slot -> viewModel.deleteFaceSwapModel(slot) },
+            onToggleMirror = { useMirror -> viewModel.toggleFaceSwapMirror(useMirror) },
+            onTogglePreferInswapper = { prefer -> viewModel.toggleFaceSwapPreferInswapper(prefer) },
         )
     }
 }

@@ -12,7 +12,16 @@ import com.dreamdiffusion.app.data.AiHordeModelSpec
 import com.dreamdiffusion.app.data.CloudProvider
 import com.dreamdiffusion.app.data.CloudflareAiClient
 import com.dreamdiffusion.app.data.CloudinaryBrowserRepository
+import com.dreamdiffusion.app.data.CloudFolderItem
 import com.dreamdiffusion.app.data.CloudinaryUploader
+import com.dreamdiffusion.app.data.SavedAvatarShortcut
+import com.dreamdiffusion.app.faceswap.FaceSwapDownloadState
+import com.dreamdiffusion.app.faceswap.FaceSwapOptions
+import com.dreamdiffusion.app.faceswap.OnnxFaceModelDownloader
+import com.dreamdiffusion.app.faceswap.OnnxFaceModelManager
+import com.dreamdiffusion.app.faceswap.OnnxFaceSwapEngine
+import com.dreamdiffusion.app.faceswap.OnnxSlot
+import com.dreamdiffusion.app.faceswap.OnnxSlotInfo
 import com.dreamdiffusion.app.data.CustomChipStore
 import com.dreamdiffusion.app.data.PromptChipCatalog
 import com.dreamdiffusion.app.data.DownloadForegroundService
@@ -113,7 +122,18 @@ data class StudioUiState(
     val isRefreshingHordeModels: Boolean = false,
     val isDownloadingCloudRef: Boolean = false,
     val effectiveLocalWidth: Int = 512,
-    val effectiveLocalHeight: Int = ModelCatalog.defaultLocalHeightForDevice
+    val effectiveLocalHeight: Int = ModelCatalog.defaultLocalHeightForDevice,
+    val faceSwapCharacters: List<CloudFolderItem> = CloudinaryBrowserRepository.builtInCharactersList(),
+    val faceSwapAvatarPath: String? = null,
+    val faceSwapAvatarChoices: List<SavedAvatarShortcut> = emptyList(),
+    val isLoadingFaceSwapAvatar: Boolean = false,
+    val faceSwapSlots: List<OnnxSlotInfo> = emptyList(),
+    val isFaceSwapReady: Boolean = false,
+    val faceSwapMissingText: String = "w600k_r50.onnx + inswapper_128.onnx",
+    val faceSwapDownloadState: FaceSwapDownloadState = FaceSwapDownloadState(),
+    val isImportingFaceSwapModels: Boolean = false,
+    val isSwappingFace: Boolean = false,
+    val swapStatusLabel: String = ""
 ) {
     val activeModel: SdModelSpec
         get() = models.firstOrNull { it.id == settings.selectedModelId } ?: models.first()
@@ -176,6 +196,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             _ui.update { it.copy(isTamilPackReady = taReady) }
         }
         seedRecommendedEmbeddingsIfFirstRun()
+        initFaceSwapState(loadedSettings)
 
         viewModelScope.launch {
             ModelDownloader.state.collect { ds ->
@@ -1714,13 +1735,59 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                         _toast.tryEmit("HD Hands stopped — saved previous pass")
                     }
                 }
-                val totalSec = ((System.currentTimeMillis() - startMs) / 1000L).toInt().coerceAtLeast(1)
-                val suffixTag = when {
-                    faceFixedCount > 0 && handFixedCount > 0 -> " · HD Face+Hands"
-                    faceFixedCount > 0 -> " · HD Face"
-                    handFixedCount > 0 -> " · HD Hands"
-                    else -> ""
+                var faceSwappedName: String? = null
+                if (cur.settings.autoFaceSwap && LocalDreamEngine.getLastError() != "CANCELLED") {
+                    if (OnnxFaceModelManager.hasSwapPipeline(appCtx)) {
+                        val charId = cur.settings.faceSwapCharId.ifBlank { "kiruthika" }
+                        val charName = cur.settings.faceSwapCharName.ifBlank { "கிருத்திகா" }
+                        _ui.update {
+                            it.copy(
+                                statusLabel = "Loading $charName face…",
+                                stepCompleted = 0,
+                                stepTotal = 0
+                            )
+                        }
+                        val srcFaceFile = ensureCharacterAvatarFile(charId, cur.settings.faceSwapAvatarUrl)
+                        val srcFaceBmp = srcFaceFile?.let { f -> BitmapFactory.decodeFile(f.absolutePath) }
+                        if (srcFaceBmp != null) {
+                            try {
+                                val prevBmp = finalBitmap
+                                val swapRes = OnnxFaceSwapEngine.swapStill(
+                                    ctx = appCtx,
+                                    sourceBitmap = srcFaceBmp,
+                                    targetBitmap = prevBmp,
+                                    opts = FaceSwapOptions(preferInswapper = cur.settings.faceSwapPreferInswapper),
+                                    onStage = { stage ->
+                                        _ui.update { it.copy(statusLabel = stage) }
+                                    }
+                                )
+                                if (swapRes.bitmap != null && swapRes.faces > 0) {
+                                    prevBmp.recycle()
+                                    finalBitmap = swapRes.bitmap
+                                    faceSwappedName = charName
+                                } else if (!swapRes.error.isNullOrBlank()) {
+                                    _toast.tryEmit("Face Swap skipped: ${swapRes.error}")
+                                }
+                            } finally {
+                                srcFaceBmp.recycle()
+                            }
+                        } else {
+                            _toast.tryEmit("Could not load $charName Cloudinary photo for Face Swap")
+                        }
+                    } else {
+                        _toast.tryEmit("Saved! Download InSwapper models for Auto Face Swap.")
+                    }
                 }
+                val totalSec = ((System.currentTimeMillis() - startMs) / 1000L).toInt().coerceAtLeast(1)
+                val suffixParts = buildList {
+                    when {
+                        faceFixedCount > 0 && handFixedCount > 0 -> add("HD Face+Hands")
+                        faceFixedCount > 0 -> add("HD Face")
+                        handFixedCount > 0 -> add("HD Hands")
+                    }
+                    if (!faceSwappedName.isNullOrBlank()) add("FaceSwap($faceSwappedName)")
+                }
+                val suffixTag = if (suffixParts.isEmpty()) "" else " · ${suffixParts.joinToString(" · ")}" 
                 val baseModelLabel = when {
                     isHorde -> "AI Horde · ${hordeModel.shortName}"
                     isCloudflare -> "Cloud · ${cloudModel.shortName}"
@@ -1751,6 +1818,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     )
                 }
                 val doneMsg = when {
+                    !faceSwappedName.isNullOrBlank() -> "Done + Face Swap ($faceSwappedName) in ${saved.formattedElapsed()}!"
                     faceFixedCount > 0 && handFixedCount > 0 -> "Done + HD Face & Hands in ${saved.formattedElapsed()}!"
                     faceFixedCount > 0 -> "Done + HD Face in ${saved.formattedElapsed()}!"
                     handFixedCount > 0 -> "Done + HD Hands in ${saved.formattedElapsed()}!"
@@ -2036,6 +2104,363 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 _toast.tryEmit(err.message ?: "Cloudinary upload failed")
             }
             _ui.update { it.copy(uploadingCloudIds = it.uploadingCloudIds - item.id) }
+        }
+    }
+
+    private fun initFaceSwapState(loadedSettings: StudioSettings) {
+        viewModelScope.launch {
+            OnnxFaceModelDownloader.state.collect { fds ->
+                _ui.update { it.copy(faceSwapDownloadState = fds) }
+            }
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            if (!OnnxFaceModelManager.hasSwapPipeline(appCtx)) {
+                OnnxFaceModelManager.scanSharedDownloads(appCtx, overwriteExisting = false)
+            }
+            refreshFaceSwapModelsSync()
+            val cachedFile = CloudinaryBrowserRepository.cachedCharacterAvatarFile(appCtx, loadedSettings.faceSwapCharId)
+            if (cachedFile != null) {
+                _ui.update { it.copy(faceSwapAvatarPath = cachedFile.absolutePath) }
+            }
+            val chars = CloudinaryBrowserRepository.fetchCharacters()
+            val choices = runCatching {
+                CloudinaryBrowserRepository.fetchSavedAvatars(loadedSettings.faceSwapCharId)
+            }.getOrDefault(emptyList())
+            _ui.update {
+                it.copy(
+                    faceSwapCharacters = chars,
+                    faceSwapAvatarChoices = choices,
+                )
+            }
+            if (cachedFile == null) {
+                ensureCharacterAvatarFile(loadedSettings.faceSwapCharId, loadedSettings.faceSwapAvatarUrl)
+            }
+        }
+    }
+
+    private fun refreshFaceSwapModelsSync() {
+        val slots = OnnxFaceModelManager.statuses(appCtx)
+        val ready = OnnxFaceModelManager.hasSwapPipeline(appCtx)
+        val missing = OnnxFaceModelManager.missingText(appCtx)
+        _ui.update {
+            it.copy(
+                faceSwapSlots = slots,
+                isFaceSwapReady = ready,
+                faceSwapMissingText = missing,
+            )
+        }
+    }
+
+    private suspend fun ensureCharacterAvatarFile(charId: String, savedUrl: String): File? {
+        val cached = CloudinaryBrowserRepository.cachedCharacterAvatarFile(appCtx, charId)
+        if (cached != null) return cached
+        _ui.update { it.copy(isLoadingFaceSwapAvatar = true) }
+        return try {
+            val url = savedUrl.takeIf { it.startsWith("http") }
+                ?: CloudinaryBrowserRepository.resolveCharacterAvatarUrl(charId)
+            if (url.isNullOrBlank()) return null
+            val dl = CloudinaryBrowserRepository.downloadCharacterAvatarFile(appCtx, charId, url)
+            val file = dl.getOrNull()
+            if (file != null) {
+                updateSettings { s ->
+                    if (s.faceSwapCharId == charId) s.copy(faceSwapAvatarUrl = url) else s
+                }
+                _ui.update { cur ->
+                    if (cur.settings.faceSwapCharId == charId) {
+                        cur.copy(faceSwapAvatarPath = file.absolutePath)
+                    } else cur
+                }
+            }
+            file
+        } finally {
+            _ui.update { it.copy(isLoadingFaceSwapAvatar = false) }
+        }
+    }
+
+    fun toggleAutoFaceSwap(enabled: Boolean, onNeedModelSetup: () -> Unit = {}) {
+        updateSettings { it.copy(autoFaceSwap = enabled) }
+        if (enabled && !OnnxFaceModelManager.hasSwapPipeline(appCtx)) {
+            onNeedModelSetup()
+        }
+    }
+
+    fun toggleFaceSwapMirror(useMirror: Boolean) {
+        updateSettings { it.copy(faceSwapUseMirror = useMirror) }
+    }
+
+    fun toggleFaceSwapPreferInswapper(preferInswapper: Boolean) {
+        updateSettings { it.copy(faceSwapPreferInswapper = preferInswapper) }
+    }
+
+    fun selectFaceSwapCharacter(char: CloudFolderItem, preferredAvatarUrl: String? = null) {
+        val charChanged = _ui.value.settings.faceSwapCharId != char.id
+        updateSettings {
+            it.copy(
+                faceSwapCharId = char.id,
+                faceSwapCharName = char.name,
+                faceSwapAvatarUrl = preferredAvatarUrl ?: if (charChanged) "" else it.faceSwapAvatarUrl,
+            )
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            _ui.update { it.copy(isLoadingFaceSwapAvatar = true) }
+            try {
+                val choices = runCatching {
+                    CloudinaryBrowserRepository.fetchSavedAvatars(char.id)
+                }.getOrDefault(emptyList())
+                _ui.update { it.copy(faceSwapAvatarChoices = choices) }
+
+                val cached = if (preferredAvatarUrl == null) {
+                    CloudinaryBrowserRepository.cachedCharacterAvatarFile(appCtx, char.id)
+                } else null
+
+                if (cached != null) {
+                    _ui.update { it.copy(faceSwapAvatarPath = cached.absolutePath) }
+                } else {
+                    val targetUrl = preferredAvatarUrl
+                        ?: choices.firstOrNull()?.url
+                        ?: CloudinaryBrowserRepository.resolveCharacterAvatarUrl(char.id)
+                    if (!targetUrl.isNullOrBlank()) {
+                        val res = CloudinaryBrowserRepository.downloadCharacterAvatarFile(appCtx, char.id, targetUrl)
+                        res.onSuccess { f ->
+                            updateSettings { s ->
+                                if (s.faceSwapCharId == char.id) s.copy(faceSwapAvatarUrl = targetUrl) else s
+                            }
+                            _ui.update { it.copy(faceSwapAvatarPath = f.absolutePath) }
+                            _toast.tryEmit("${char.name} photo ready ✓")
+                        }.onFailure { err ->
+                            _toast.tryEmit(err.message ?: "Failed to load ${char.name} photo")
+                        }
+                    } else {
+                        _ui.update { it.copy(faceSwapAvatarPath = null) }
+                        _toast.tryEmit("No Cloudinary profile photo found for ${char.name}")
+                    }
+                }
+            } finally {
+                _ui.update { it.copy(isLoadingFaceSwapAvatar = false) }
+            }
+        }
+    }
+
+    fun refreshFaceSwapAvatar() {
+        val cur = _ui.value
+        val charId = cur.settings.faceSwapCharId.ifBlank { "kiruthika" }
+        val charName = cur.settings.faceSwapCharName.ifBlank { "கிருத்திகா" }
+        viewModelScope.launch(Dispatchers.IO) {
+            _ui.update { it.copy(isLoadingFaceSwapAvatar = true) }
+            try {
+                val choices = runCatching {
+                    CloudinaryBrowserRepository.fetchSavedAvatars(charId)
+                }.getOrDefault(emptyList())
+                _ui.update { it.copy(faceSwapAvatarChoices = choices) }
+                val url = choices.firstOrNull()?.url
+                    ?: CloudinaryBrowserRepository.resolveCharacterAvatarUrl(charId)
+                if (!url.isNullOrBlank()) {
+                    val res = CloudinaryBrowserRepository.downloadCharacterAvatarFile(appCtx, charId, url)
+                    res.onSuccess { f ->
+                        updateSettings { it.copy(faceSwapAvatarUrl = url) }
+                        _ui.update { it.copy(faceSwapAvatarPath = f.absolutePath) }
+                        _toast.tryEmit("$charName photo updated from Cloudinary ✓")
+                    }.onFailure { err ->
+                        _toast.tryEmit(err.message ?: "Cloud photo refresh failed")
+                    }
+                } else {
+                    _toast.tryEmit("No Cloudinary photo found for $charName")
+                }
+            } finally {
+                _ui.update { it.copy(isLoadingFaceSwapAvatar = false) }
+            }
+        }
+    }
+
+    fun refreshFaceSwapModels(scanDownloads: Boolean = false, showToast: Boolean = false) {
+        viewModelScope.launch(Dispatchers.IO) {
+            if (scanDownloads) {
+                val r = OnnxFaceModelManager.scanSharedDownloads(appCtx, overwriteExisting = false)
+                refreshFaceSwapModelsSync()
+                if (showToast) {
+                    _toast.tryEmit(
+                        if (r.imported.isNotEmpty()) r.summaryText()
+                        else "No InSwapper/ArcFace .onnx found in Downloads — tap Download or Import."
+                    )
+                }
+            } else {
+                refreshFaceSwapModelsSync()
+            }
+        }
+    }
+
+    fun downloadRecommendedFaceSwapModels() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val missing = OnnxFaceModelDownloader.missingRecommendedSpecs(appCtx)
+            if (missing.isEmpty()) {
+                refreshFaceSwapModelsSync()
+                _toast.tryEmit("InSwapper models already installed ✓")
+                return@launch
+            }
+            val err = OnnxFaceModelDownloader.download(
+                ctx = appCtx,
+                specs = missing,
+                useMirror = _ui.value.settings.faceSwapUseMirror,
+            ) {
+                refreshFaceSwapModelsSync()
+            }
+            refreshFaceSwapModelsSync()
+            if (err == null) {
+                _toast.tryEmit("InSwapper Face Swap models ready ✓")
+            } else if (err != "Cancelled") {
+                _toast.tryEmit(err)
+            }
+        }
+    }
+
+    fun downloadSingleFaceSwapModel(slot: OnnxSlot) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val spec = OnnxFaceModelDownloader.specFor(slot)
+            val err = OnnxFaceModelDownloader.download(
+                ctx = appCtx,
+                specs = listOf(spec),
+                useMirror = _ui.value.settings.faceSwapUseMirror,
+            ) {
+                refreshFaceSwapModelsSync()
+            }
+            refreshFaceSwapModelsSync()
+            if (err == null) {
+                _toast.tryEmit("${spec.fileName} ready ✓")
+            } else if (err != "Cancelled") {
+                _toast.tryEmit(err)
+            }
+        }
+    }
+
+    fun cancelFaceSwapDownload() {
+        OnnxFaceModelDownloader.cancel()
+    }
+
+    fun importFaceSwapModelUris(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        viewModelScope.launch(Dispatchers.IO) {
+            _ui.update { it.copy(isImportingFaceSwapModels = true) }
+            try {
+                val imported = mutableListOf<String>()
+                val errors = mutableListOf<String>()
+                for (uri in uris) {
+                    val r = OnnxFaceModelManager.importPickedFile(appCtx, uri, null)
+                    imported += r.imported
+                    errors += r.errors
+                }
+                refreshFaceSwapModelsSync()
+                when {
+                    imported.isNotEmpty() -> _toast.tryEmit("Imported: ${imported.joinToString(", ")}")
+                    errors.isNotEmpty() -> _toast.tryEmit(errors.first())
+                    else -> _toast.tryEmit("No valid .onnx file imported")
+                }
+            } finally {
+                _ui.update { it.copy(isImportingFaceSwapModels = false) }
+            }
+        }
+    }
+
+    fun importFaceSwapModelFolder(treeUri: Uri) {
+        viewModelScope.launch(Dispatchers.IO) {
+            _ui.update { it.copy(isImportingFaceSwapModels = true) }
+            try {
+                val r = OnnxFaceModelManager.importFromFolderTree(appCtx, treeUri)
+                refreshFaceSwapModelsSync()
+                _toast.tryEmit(r.summaryText())
+            } finally {
+                _ui.update { it.copy(isImportingFaceSwapModels = false) }
+            }
+        }
+    }
+
+    fun deleteFaceSwapModel(slot: OnnxSlot) {
+        viewModelScope.launch(Dispatchers.IO) {
+            OnnxFaceModelManager.deleteSlot(appCtx, slot)
+            refreshFaceSwapModelsSync()
+            _toast.tryEmit("Deleted ${slot.label}")
+        }
+    }
+
+    fun applyFaceSwapToGalleryItem(item: GalleryItem, onNeedModelSetup: () -> Unit = {}) {
+        val cur = _ui.value
+        if (cur.isGenerating || cur.isSwappingFace) return
+        if (!OnnxFaceModelManager.hasSwapPipeline(appCtx)) {
+            _toast.tryEmit("Download or import InSwapper models (${OnnxFaceModelManager.missingText(appCtx)}) first!")
+            onNeedModelSetup()
+            return
+        }
+        val targetFile = File(item.filePath)
+        if (!targetFile.exists()) {
+            _toast.tryEmit("Target image file not found")
+            return
+        }
+        val charId = cur.settings.faceSwapCharId.ifBlank { "kiruthika" }
+        val charName = cur.settings.faceSwapCharName.ifBlank { "கிருத்திகா" }
+
+        viewModelScope.launch(Dispatchers.IO) {
+            val startMs = System.currentTimeMillis()
+            _ui.update {
+                it.copy(
+                    isSwappingFace = true,
+                    swapStatusLabel = "Fetching $charName photo…",
+                )
+            }
+            var targetBmp: Bitmap? = null
+            var srcBmp: Bitmap? = null
+            try {
+                val srcFile = ensureCharacterAvatarFile(charId, cur.settings.faceSwapAvatarUrl)
+                    ?: throw IllegalStateException("Could not load $charName Cloudinary photo. Tap chip to pick/refresh photo.")
+                srcBmp = BitmapFactory.decodeFile(srcFile.absolutePath)
+                    ?: throw IllegalStateException("Invalid $charName face image")
+                targetBmp = BitmapFactory.decodeFile(targetFile.absolutePath)
+                    ?: throw IllegalStateException("Could not decode generated image")
+
+                val res = OnnxFaceSwapEngine.swapStill(
+                    ctx = appCtx,
+                    sourceBitmap = srcBmp,
+                    targetBitmap = targetBmp,
+                    opts = FaceSwapOptions(preferInswapper = cur.settings.faceSwapPreferInswapper),
+                    onStage = { stage ->
+                        _ui.update { it.copy(swapStatusLabel = stage) }
+                    },
+                )
+                val outBmp = res.bitmap
+                if (outBmp == null || res.faces <= 0) {
+                    _toast.tryEmit(res.error ?: "No face found to swap")
+                    return@launch
+                }
+                val elapsedSec = ((System.currentTimeMillis() - startMs) / 1000L).toInt().coerceAtLeast(1)
+                val saved = galleryRepo.saveGenerated(
+                    bitmap = outBmp,
+                    prompt = item.prompt,
+                    modelName = "${item.modelName} · ${res.modelLabel}($charName)",
+                    steps = item.steps,
+                    cfgScale = item.cfgScale,
+                    seed = item.seed,
+                    elapsedSeconds = elapsedSec,
+                    isImg2Img = true,
+                )
+                outBmp.recycle()
+                val updatedGallery = galleryRepo.loadAll()
+                _ui.update {
+                    it.copy(
+                        latestResult = saved,
+                        gallery = updatedGallery,
+                    )
+                }
+                _toast.tryEmit("Face Swapped ($charName) in ${elapsedSec}s ✓")
+            } catch (t: Throwable) {
+                _toast.tryEmit(t.message?.take(140) ?: "Face Swap failed")
+            } finally {
+                srcBmp?.recycle()
+                targetBmp?.recycle()
+                _ui.update {
+                    it.copy(
+                        isSwappingFace = false,
+                        swapStatusLabel = "",
+                    )
+                }
+            }
         }
     }
 

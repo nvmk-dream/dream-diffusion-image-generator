@@ -46,7 +46,13 @@ data class StudioSettings(
     val aiHordeModelId: String = AiHordeClient.DEFAULT_MODEL_ID,
     val aiHordeWidth: Int = 512,
     val aiHordeHeight: Int = 768,
-    val aiHordeSteps: Int = 24
+    val aiHordeSteps: Int = 24,
+    val autoFaceSwap: Boolean = false,
+    val faceSwapCharId: String = "kiruthika",
+    val faceSwapCharName: String = "கிருத்திகா",
+    val faceSwapAvatarUrl: String = "",
+    val faceSwapUseMirror: Boolean = false,
+    val faceSwapPreferInswapper: Boolean = true
 ) {
     val parsedSeed: Long
         get() = seedText.trim().toLongOrNull() ?: -1L
@@ -221,7 +227,13 @@ class SettingsStore(context: Context) {
                 ?: AiHordeClient.DEFAULT_MODEL_ID,
             aiHordeWidth = rawHordeW,
             aiHordeHeight = rawHordeH,
-            aiHordeSteps = prefs.getInt("horde_steps", 24).coerceIn(10, 50)
+            aiHordeSteps = prefs.getInt("horde_steps", 24).coerceIn(10, 50),
+            autoFaceSwap = prefs.getBoolean("auto_face_swap", false),
+            faceSwapCharId = prefs.getString("face_swap_char_id", "kiruthika")?.takeIf { it.isNotBlank() } ?: "kiruthika",
+            faceSwapCharName = prefs.getString("face_swap_char_name", "கிருத்திகா")?.takeIf { it.isNotBlank() } ?: "கிருத்திகா",
+            faceSwapAvatarUrl = prefs.getString("face_swap_avatar_url", "") ?: "",
+            faceSwapUseMirror = prefs.getBoolean("face_swap_use_mirror", false),
+            faceSwapPreferInswapper = prefs.getBoolean("face_swap_prefer_inswapper", true)
         )
     }
 
@@ -256,6 +268,12 @@ class SettingsStore(context: Context) {
             .putInt("horde_width", s.aiHordeWidth.coerceIn(256, 1280))
             .putInt("horde_height", s.aiHordeHeight.coerceIn(256, 1280))
             .putInt("horde_steps", s.aiHordeSteps.coerceIn(10, 50))
+            .putBoolean("auto_face_swap", s.autoFaceSwap)
+            .putString("face_swap_char_id", s.faceSwapCharId)
+            .putString("face_swap_char_name", s.faceSwapCharName)
+            .putString("face_swap_avatar_url", s.faceSwapAvatarUrl)
+            .putBoolean("face_swap_use_mirror", s.faceSwapUseMirror)
+            .putBoolean("face_swap_prefer_inswapper", s.faceSwapPreferInswapper)
             .apply()
     }
 

@@ -42,6 +42,7 @@ import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.FaceRetouchingNatural
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
@@ -482,7 +483,9 @@ fun FullscreenImageDialog(
     onReusePrompt: () -> Unit,
     onDelete: () -> Unit,
     onCopiedToast: (String) -> Unit,
-    onFixFace: (() -> Unit)? = null
+    onFixFace: (() -> Unit)? = null,
+    onFaceSwap: (() -> Unit)? = null,
+    faceSwapLabel: String = "Face Swap"
 ) {
     val clipboard = LocalClipboardManager.current
     var showControls by remember(item.id) { mutableStateOf(true) }
@@ -721,6 +724,18 @@ fun FullscreenImageDialog(
                                     onClick = {
                                         onDismiss()
                                         onFixFace()
+                                    }
+                                )
+                            }
+                            if (onFaceSwap != null) {
+                                FullscreenOverlayActionPill(
+                                    icon = Icons.Filled.Face,
+                                    label = faceSwapLabel,
+                                    tint = Color(0xFFF9A8D4),
+                                    modifier = Modifier.testTag("fullscreen_face_swap_button"),
+                                    onClick = {
+                                        onDismiss()
+                                        onFaceSwap()
                                     }
                                 )
                             }

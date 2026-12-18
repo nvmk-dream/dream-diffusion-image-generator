@@ -31,6 +31,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.FaceRetouchingNatural
 import androidx.compose.material.icons.filled.PanTool
 import androidx.compose.material.icons.filled.AddPhotoAlternate
@@ -51,6 +52,7 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.OpenInFull
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Icon
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -129,6 +131,9 @@ fun GenerateScreen(
     onToggleAutoFace: (Boolean) -> Unit,
     onToggleAutoHands: (Boolean) -> Unit,
     onFixFace: (GalleryItem) -> Unit,
+    onToggleAutoFaceSwap: (Boolean) -> Unit,
+    onOpenFaceSwapSetup: () -> Unit,
+    onApplyCharacterFaceSwap: (GalleryItem) -> Unit,
     onToast: (String) -> Unit
 ) {
     val photoPicker = rememberLauncherForActivityResult(
@@ -947,6 +952,95 @@ fun GenerateScreen(
                         )
                     }
                 }
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (ui.settings.autoFaceSwap) {
+                        Color(0xFFEC4899).copy(alpha = 0.14f)
+                    } else {
+                        Color(0xCCFFFFFF)
+                    },
+                    border = BorderStroke(
+                        0.9.dp,
+                        if (ui.settings.autoFaceSwap) Color(0xFFEC4899) else Color(0x99CBE4EE)
+                    )
+                ) {
+                    Row(
+                        modifier = Modifier.padding(start = 8.dp, end = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Face,
+                            contentDescription = "Face Swap Switch",
+                            tint = if (ui.settings.autoFaceSwap) Color(0xFFDB2777) else DreamColors.MutedInk,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = "Face Swap",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (ui.settings.autoFaceSwap) Color(0xFFBE185D) else DreamColors.SlateInk
+                        )
+                        Switch(
+                            checked = ui.settings.autoFaceSwap,
+                            onCheckedChange = onToggleAutoFaceSwap,
+                            colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFFDB2777)),
+                            modifier = Modifier
+                                .scale(0.66f)
+                                .testTag("toggle_face_swap_switch")
+                        )
+                    }
+                }
+                Surface(
+                    onClick = onOpenFaceSwapSetup,
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color(0xE8FFFFFF),
+                    border = BorderStroke(
+                        0.9.dp,
+                        if (ui.isFaceSwapReady) Color(0xFFDB2777).copy(alpha = 0.55f) else Color(0xFFF59E0B)
+                    ),
+                    modifier = Modifier.testTag("face_swap_character_chip")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        val avatarPath = ui.faceSwapAvatarPath
+                        if (!avatarPath.isNullOrBlank()) {
+                            AsyncImage(
+                                model = File(avatarPath),
+                                contentDescription = ui.settings.faceSwapCharName,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(18.dp)
+                                    .clip(CircleShape)
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Filled.Face,
+                                contentDescription = null,
+                                tint = Color(0xFFDB2777),
+                                modifier = Modifier.size(15.dp)
+                            )
+                        }
+                        Text(
+                            text = "${ui.settings.faceSwapCharName} ▾",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = DreamColors.DeepInk,
+                            maxLines = 1
+                        )
+                        Box(
+                            modifier = Modifier
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (ui.isFaceSwapReady) DreamColors.SuccessTeal else Color(0xFFF59E0B)
+                                )
+                        )
+                    }
+                }
                 if (ui.settings.useCloudEngine) {
                     if (isHordeProvider) {
                         MiniInfoPill("${ui.settings.aiHordeWidth}×${ui.settings.aiHordeHeight}")
@@ -1153,6 +1247,61 @@ fun GenerateScreen(
                 Spacer(Modifier.height(8.dp))
 
                 Surface(
+                    onClick = {
+                        if (!ui.isGenerating && !ui.isSwappingFace) {
+                            onApplyCharacterFaceSwap(latest)
+                        }
+                    },
+                    shape = RoundedCornerShape(14.dp),
+                    color = Color(0xFFBE185D),
+                    border = BorderStroke(1.dp, Color(0x88F9A8D4)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("apply_character_face_button")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (ui.isSwappingFace) {
+                            CircularProgressIndicator(
+                                strokeWidth = 2.dp,
+                                color = Color.White,
+                                modifier = Modifier.size(17.dp)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = ui.swapStatusLabel.ifBlank { "Swapping ${ui.settings.faceSwapCharName} face…" },
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Filled.Face,
+                                contentDescription = "Apply Character Face (Face Swap)",
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(7.dp))
+                            Text(
+                                text = "Apply Character Face (Face Swap) · ${ui.settings.faceSwapCharName}",
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(8.dp))
+
+                Surface(
                     onClick = onClearPreview,
                     shape = RoundedCornerShape(12.dp),
                     color = Color(0xAAFFFFFF),
@@ -1229,7 +1378,9 @@ fun GenerateScreen(
             onReusePrompt = { onPromptChange(fresh.prompt) },
             onDelete = { onDelete(fresh.id) },
             onCopiedToast = onToast,
-            onFixFace = { onFixFace(fresh) }
+            onFixFace = { onFixFace(fresh) },
+            onFaceSwap = { onApplyCharacterFaceSwap(fresh) },
+            faceSwapLabel = ui.settings.faceSwapCharName
         )
     }
 }

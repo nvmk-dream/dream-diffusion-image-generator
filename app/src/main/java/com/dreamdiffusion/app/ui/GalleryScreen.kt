@@ -71,6 +71,7 @@ fun GalleryScreen(
     onUseInImg2Img: (GalleryItem) -> Unit,
     onReusePrompt: (String) -> Unit,
     onFixFace: (GalleryItem) -> Unit,
+    onFaceSwap: (GalleryItem) -> Unit = {},
     onToast: (String) -> Unit
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
@@ -229,7 +230,9 @@ fun GalleryScreen(
             onReusePrompt = { onReusePrompt(fresh.prompt) },
             onDelete = { onDelete(fresh.id) },
             onCopiedToast = onToast,
-            onFixFace = { onFixFace(fresh) }
+            onFixFace = { onFixFace(fresh) },
+            onFaceSwap = { onFaceSwap(fresh) },
+            faceSwapLabel = ui.settings.faceSwapCharName
         )
     }
 }

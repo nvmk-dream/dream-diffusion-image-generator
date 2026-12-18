@@ -76,7 +76,7 @@ android {
     }
 
     androidResources {
-        noCompress += listOf("so", "bin", "mnn")
+        noCompress += listOf("so", "bin", "mnn", "onnx")
     }
 }
 
@@ -101,4 +101,6 @@ dependencies {
     implementation("com.google.mlkit:translate:17.0.3")
     implementation("com.google.mlkit:face-detection:16.1.7")
     implementation("com.google.mlkit:pose-detection-accurate:18.0.0-beta5")
+    implementation("androidx.documentfile:documentfile:1.0.1")
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.28.0")
 }

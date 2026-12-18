@@ -98,6 +98,55 @@ object CloudinaryBrowserRepository {
         }
     }.getOrNull()
 
+    fun builtInCharactersList(): List<CloudFolderItem> = builtInCharacters
+
+    fun cachedCharacterAvatarFile(context: Context, charId: String): File? {
+        val dir = File(context.filesDir, "face_swap_avatars")
+        val f = File(dir, "${charId}.jpg")
+        return if (f.exists() && f.length() > 512L) f else null
+    }
+
+    suspend fun resolveCharacterAvatarUrl(charId: String): String? = withContext(Dispatchers.IO) {
+        val avatars = runCatching { fetchSavedAvatars(charId) }.getOrDefault(emptyList())
+        if (avatars.isNotEmpty()) return@withContext avatars.first().url
+        val tryFolders = listOf(
+            "my-girls/$charId/normal",
+            "my-girls/$charId/selfie",
+            "my-girls/$charId",
+        )
+        for (folder in tryFolders) {
+            val imgs = runCatching { listImages(folder) }.getOrDefault(emptyList())
+            if (imgs.isNotEmpty()) return@withContext imgs.first().url
+        }
+        null
+    }
+
+    suspend fun downloadCharacterAvatarFile(
+        context: Context,
+        charId: String,
+        imageUrl: String,
+    ): Result<File> = withContext(Dispatchers.IO) {
+        runCatching {
+            val req = Request.Builder().url(imageUrl).get().build()
+            client.newCall(req).execute().use { res ->
+                if (!res.isSuccessful) {
+                    throw IOException("Cloudinary character photo failed (HTTP ${res.code})")
+                }
+                val bytes = res.body?.bytes() ?: throw IOException("Empty character photo")
+                if (bytes.isEmpty()) throw IOException("Empty character photo")
+                val dir = File(context.filesDir, "face_swap_avatars").apply { mkdirs() }
+                val tmp = File(dir, "${charId}.tmp")
+                val out = File(dir, "${charId}.jpg")
+                tmp.writeBytes(bytes)
+                if (!tmp.renameTo(out)) {
+                    tmp.copyTo(out, overwrite = true)
+                    tmp.delete()
+                }
+                out
+            }
+        }
+    }
+
     fun toThumbUrl(url: String, size: Int = 300): String {
         val marker = "/image/upload/"
         val idx = url.indexOf(marker)
