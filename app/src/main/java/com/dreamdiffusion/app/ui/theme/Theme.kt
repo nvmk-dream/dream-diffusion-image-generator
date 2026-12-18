@@ -29,6 +29,9 @@ object DreamColors {
     val DangerRed = Color(0xFFDC2626)
     val DangerSoft = Color(0xE6FEE2E2)
     val SuccessTeal = Color(0xFF0D9488)
+    val BustGreen = Color(0xFF15803D)
+    val BustGreenSoft = Color(0x1F16A34A)
+    val BustGreenOnDark = Color(0xFF4ADE80)
     val CloudBlue = Color(0xFF2563EB)
 }
 

@@ -655,7 +655,12 @@ fun FullscreenImageDialog(
                                     }
                                     Spacer(Modifier.height(4.dp))
                                     Text(
-                                        text = item.prompt,
+                                        text = remember(item.prompt) {
+                                            buildHighlightedPrompt(
+                                                text = item.prompt,
+                                                bustColor = DreamColors.BustGreenOnDark
+                                            )
+                                        },
                                         color = Color.White.copy(alpha = 0.94f),
                                         fontSize = 12.5.sp,
                                         lineHeight = 17.sp,

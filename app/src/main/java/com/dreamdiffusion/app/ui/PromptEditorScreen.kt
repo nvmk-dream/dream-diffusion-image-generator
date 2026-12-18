@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.runtime.LaunchedEffect
 import com.dreamdiffusion.app.data.CloudProvider
 import com.dreamdiffusion.app.data.SavedPromptCombo
+import com.dreamdiffusion.app.ui.components.BustPromptVisualTransformation
 import com.dreamdiffusion.app.ui.components.ClipTokenMeterBar
 import com.dreamdiffusion.app.ui.components.EmbeddingsManagerCard
 import com.dreamdiffusion.app.ui.components.FullBodySquareHintBanner
@@ -276,9 +277,11 @@ fun PromptEditorScreen(
                     }
                 }
 
+                val bustHighlight = remember { BustPromptVisualTransformation() }
                 OutlinedTextField(
                     value = ui.prompt,
                     onValueChange = onPromptChange,
+                    visualTransformation = bustHighlight,
                     placeholder = {
                         Text(
                             "Describe what you want to see in English or தமிழ்…",

@@ -74,6 +74,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -375,6 +376,7 @@ fun PromptVisualPickerCard(
                     items(activeBuiltInSelections, key = { "${it.first.id}_${it.second.id}" }) { (group, option) ->
                         SelectedPill(
                             option = option,
+                            isBustGroup = group.id in PromptChipCatalog.bustNeutralGroupIds,
                             onRemove = {
                                 onPromptChange(
                                     PromptChipCatalog.toggleInGroup(
@@ -564,7 +566,7 @@ fun PromptVisualPickerCard(
                                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                                 ) {
                                     Text(
-                                        text = "${section.code}. ${section.title}",
+                                        text = if (section.code.isBlank()) section.title else "${section.code}. ${section.title}",
                                         fontSize = 11.5.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = if (isSelected) Color.White else DreamColors.DeepInk
@@ -960,7 +962,13 @@ fun PromptVisualPickerCard(
     infoDialogOption?.let { opt ->
         AlertDialog(
             onDismissRequest = { infoDialogOption = null },
-            title = { Text(opt.label.replace("\n", " "), fontWeight = FontWeight.Bold, fontSize = 17.sp) },
+            title = {
+                Text(
+                    text = buildOptionTitleWithSubLabel(opt.label, opt.subLabel, opt.subLabelColor),
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 17.sp
+                )
+            },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (!opt.info.isNullOrBlank()) {
@@ -971,7 +979,11 @@ fun PromptVisualPickerCard(
                         color = DreamColors.RoyalIndigo.copy(alpha = 0.08f)
                     ) {
                         Text(
-                            text = "Prompt tag: \"${opt.promptTag}\"",
+                            text = buildAnnotatedString {
+                                append("Prompt tag: \"")
+                                append(buildHighlightedPrompt(opt.promptTag, bustColor = DreamColors.BustGreen))
+                                append("\"")
+                            },
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium,
                             color = DreamColors.RoyalIndigo,
@@ -993,11 +1005,32 @@ fun PromptVisualPickerCard(
         AlertDialog(
             onDismissRequest = { longPressedInfo = null },
             title = {
-                Text(option.label.replace("\n", " "), fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                Text(
+                    text = buildOptionTitleWithSubLabel(option.label, option.subLabel, option.subLabelColor),
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 17.sp
+                )
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Tag: \"${option.promptTag}\"", fontSize = 12.sp, color = DreamColors.MutedInk)
+                    if (!option.info.isNullOrBlank()) {
+                        Text(
+                            text = option.info,
+                            fontSize = 12.5.sp,
+                            lineHeight = 17.sp,
+                            color = DreamColors.DeepInk
+                        )
+                    }
+                    Text(
+                        text = buildAnnotatedString {
+                            append("Tag: \"")
+                            append(buildHighlightedPrompt(option.promptTag, bustColor = DreamColors.BustGreen))
+                            append("\"")
+                        },
+                        fontSize = 12.sp,
+                        lineHeight = 16.5.sp,
+                        color = DreamColors.MutedInk
+                    )
                     Button(
                         onClick = {
                             val id = option.id
@@ -2174,7 +2207,12 @@ private fun PillTagFlowGrid(
                         }
                     }
                     Text(
-                        text = option.label.replace("\n", " "),
+                        text = buildOptionTitleWithSubLabel(
+                            label = option.label,
+                            subLabel = option.subLabel,
+                            subLabelColor = option.subLabelColor,
+                            baseColor = textColor
+                        ),
                         fontSize = 12.sp,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                         color = textColor,
@@ -2224,13 +2262,16 @@ private fun PillTagFlowGrid(
 @Composable
 private fun SelectedPill(
     option: PromptChipOption,
-    onRemove: () -> Unit
+    onRemove: () -> Unit,
+    isBustGroup: Boolean = false
 ) {
+    val accent = if (isBustGroup) DreamColors.BustGreen else DreamColors.RoyalIndigo
+    val bg = if (isBustGroup) DreamColors.BustGreenSoft else DreamColors.RoyalIndigo.copy(alpha = 0.12f)
     Surface(
         onClick = onRemove,
         shape = RoundedCornerShape(20.dp),
-        color = DreamColors.RoyalIndigo.copy(alpha = 0.12f),
-        border = BorderStroke(1.dp, DreamColors.RoyalIndigo.copy(alpha = 0.42f)),
+        color = bg,
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.45f)),
         modifier = Modifier.testTag("selected_chip_${option.id}")
     ) {
         Row(
@@ -2248,15 +2289,20 @@ private fun SelectedPill(
                 )
             }
             Text(
-                text = option.label.replace("\n", " "),
+                text = buildOptionTitleWithSubLabel(
+                    label = option.label,
+                    subLabel = option.subLabel,
+                    subLabelColor = option.subLabelColor,
+                    baseColor = accent
+                ),
                 fontSize = 11.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = DreamColors.RoyalIndigo
+                color = accent
             )
             Icon(
                 imageVector = Icons.Filled.Close,
                 contentDescription = "Remove ${option.label}",
-                tint = DreamColors.RoyalIndigo,
+                tint = accent,
                 modifier = Modifier.size(13.dp)
             )
         }
@@ -2372,7 +2418,7 @@ private fun ThumbnailOptionCard(
                     }
                     AsyncImage(
                         model = req,
-                        contentDescription = option.label.replace("\n", " "),
+                        contentDescription = listOfNotNull(option.label.replace("\n", " "), option.subLabel).joinToString(" "),
                         contentScale = ContentScale.Crop,
                         alignment = Alignment.Center,
                         modifier = Modifier.fillMaxSize()
@@ -2380,7 +2426,7 @@ private fun ThumbnailOptionCard(
                 } else if (option.drawableRes != null) {
                     Image(
                         painter = painterResource(id = option.drawableRes),
-                        contentDescription = option.label.replace("\n", " "),
+                        contentDescription = listOfNotNull(option.label.replace("\n", " "), option.subLabel).joinToString(" "),
                         contentScale = contentScale,
                         alignment = alignment,
                         modifier = Modifier.fillMaxSize()
@@ -2448,24 +2494,76 @@ private fun ThumbnailOptionCard(
                 }
             }
 
+            val subLabelText = option.subLabel?.takeIf { it.isNotBlank() }
+            val activeBg = isSelected && !removeMode
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(34.dp)
-                    .background(if (isSelected && !removeMode) DreamColors.RoyalIndigo else Color(0xF5FFFFFF))
-                    .padding(horizontal = 4.dp),
+                    .height(if (subLabelText != null) 40.dp else 34.dp)
+                    .background(if (activeBg) DreamColors.RoyalIndigo else Color(0xF5FFFFFF))
+                    .padding(horizontal = 4.dp, vertical = 2.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = option.label,
-                    fontSize = 10.sp,
-                    lineHeight = 11.5.sp,
-                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                    color = if (isSelected && !removeMode) Color.White else DreamColors.DeepInk,
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
+                if (subLabelText != null) {
+                    val subColor = option.subLabelColor?.let(::Color)
+                        ?: if (activeBg) Color.White else DreamColors.DeepInk
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(1.5.dp)
+                    ) {
+                        Text(
+                            text = option.label,
+                            fontSize = 11.sp,
+                            lineHeight = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (activeBg) Color.White else DreamColors.DeepInk,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        if (activeBg && option.subLabelColor != null) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(Color.White)
+                                    .padding(horizontal = 6.dp, vertical = 0.5.dp)
+                            ) {
+                                Text(
+                                    text = subLabelText,
+                                    fontSize = 9.5.sp,
+                                    lineHeight = 10.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = subColor,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        } else {
+                            Text(
+                                text = subLabelText,
+                                fontSize = 9.5.sp,
+                                lineHeight = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = subColor,
+                                textAlign = TextAlign.Center,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                } else {
+                    Text(
+                        text = option.label,
+                        fontSize = 10.sp,
+                        lineHeight = 11.5.sp,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                        color = if (activeBg) Color.White else DreamColors.DeepInk,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
     }

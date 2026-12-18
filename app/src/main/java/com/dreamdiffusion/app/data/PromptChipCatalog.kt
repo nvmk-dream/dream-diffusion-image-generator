@@ -12,7 +12,9 @@ data class PromptChipOption(
     val promptTag: String,
     @DrawableRes val drawableRes: Int? = null,
     val swatchColors: List<Long>? = null,
-    val info: String? = null
+    val info: String? = null,
+    val subLabel: String? = null,
+    val subLabelColor: Long? = null
 )
 
 /**
@@ -323,6 +325,16 @@ object PromptChipCatalog {
 
             // E. Body Anatomy & Proportions (1..6)
             PromptChipSection(
+                id = PromptChipCatalogBmi.SECTION_ID,
+                code = "",
+                title = "BMI",
+                groups = listOf(PromptChipCatalogBmi.bodyBmiGroup),
+                priorityOrder = 185,
+                categoryId = "cat_e",
+                categoryOrder = 0,
+                note = "BMI-க்கு ஏற்ப உயரம், உடல் அமைப்பு மற்றும் முதல் 5 உடல் பிரிவுகள் தானாக இணைக்கப்படும் (முகம், முடி, உடை, Pose மாறாது).\nசிவப்பு நிறம் = உயரம் · Prompt-இல் பச்சை நிறம் = மார்பகப் பகுதி · Long-press = அளவு & Prompt."
+            ),
+            PromptChipSection(
                 "sec_bust", "1", "மார்பகம்",
                 listOf(
                     PromptChipCatalogExtra.bustSizeGroup,
@@ -406,6 +418,63 @@ object PromptChipCatalog {
 
     val allGroups: List<PromptChipGroup>
         get() = sections.flatMap { it.groups }
+
+    val bustNeutralGroupIds: Set<String> = setOf(
+        "bust_size",
+        "bust_shape",
+        "bust_structure",
+        "bust_fullness",
+        "bust_variations"
+    )
+
+    val bustHighlightTokenKeys: Set<String> by lazy {
+        (PromptChipCatalogExtra.bustSizeGroup.options +
+            PromptChipCatalogExtra.bustShapeGroup.options +
+            PromptChipCatalogExtra.bustStructureGroup.options +
+            PromptChipCatalogExtra.bustFullnessGroup.options +
+            PromptChipCatalogExtra.bustVarGroup.options)
+            .flatMap { splitTokens(it.promptTag) }
+            .map(::normalizeTokenKey)
+            .filter { it.isNotEmpty() }
+            .toSet()
+    }
+
+    val bmiLinkedGroupIds: Set<String> = setOf(
+        "body_height",
+        "body_type",
+        "bust_size",
+        "bust_shape",
+        "bust_structure",
+        "bust_fullness",
+        "bust_variations",
+        "waist_size",
+        "waist_folds",
+        "glutes_size",
+        "glutes_shape",
+        "arms_size",
+        "thighs_size",
+        "sh_structure",
+        "sh_size",
+        "sh_shape",
+        "sh_side",
+        "sh_width",
+        "sh_features"
+    )
+
+    private fun collectBmiLinkedTags(
+        orderedSections: List<PromptChipSection>,
+        extraByGroup: Map<String, List<PromptChipOption>>
+    ): List<String> {
+        val out = mutableListOf<String>()
+        orderedSections.forEach { sec ->
+            sec.groups.forEach { grp ->
+                if (grp.id in bmiLinkedGroupIds) {
+                    (grp.options + extraByGroup[grp.id].orEmpty()).forEach { out.add(it.promptTag) }
+                }
+            }
+        }
+        return out
+    }
 
     private val multiSpaceRegex = Regex("\\s+")
     private val lineBreakRegex = Regex("\\r?\\n+")
@@ -642,7 +711,12 @@ object PromptChipCatalog {
         val tokens = dedupeTokens(splitTokens(currentPrompt))
         val tokensLower = tokens.map(::normalizeTokenKey)
         val wasSelected = containsTagParts(tokensLower, tagParts(option.promptTag))
-        val cleaned = stripTags(tokens, group.options.map { it.promptTag })
+        val isBmi = group.id == PromptChipCatalogBmi.GROUP_ID
+        val cleaned = when {
+            isBmi && wasSelected -> stripTags(tokens, listOf(option.promptTag))
+            isBmi -> stripTags(tokens, group.options.map { it.promptTag } + collectBmiLinkedTags(sections, emptyMap()))
+            else -> stripTags(tokens, group.options.map { it.promptTag })
+        }
         val updated = if (wasSelected) cleaned else dedupeTokens(cleaned + splitTokens(option.promptTag))
         return updated.joinToString(", ")
     }
@@ -661,7 +735,13 @@ object PromptChipCatalog {
             val tokens = dedupeTokens(splitTokens(currentPrompt))
             val tokensLower = tokens.map(::normalizeTokenKey)
             val wasSelected = containsTagParts(tokensLower, tagParts(option.promptTag))
-            val cleaned = stripTags(tokens, (group.options + extraOptions).map { it.promptTag })
+            val isBmi = group.id == PromptChipCatalogBmi.GROUP_ID
+            val groupTags = (group.options + extraOptions).map { it.promptTag }
+            val cleaned = when {
+                isBmi && wasSelected -> stripTags(tokens, listOf(option.promptTag))
+                isBmi -> stripTags(tokens, groupTags + collectBmiLinkedTags(orderedSections, extraByGroup))
+                else -> stripTags(tokens, groupTags)
+            }
             (if (wasSelected) cleaned else dedupeTokens(cleaned + splitTokens(option.promptTag)))
                 .joinToString(", ")
         }
@@ -696,6 +776,9 @@ object PromptChipCatalog {
         var ord = 0
         orderedSections.forEach { sec ->
             sec.groups.forEach { grp ->
+                // Composite BMI presets decompose into their individual linked sub-group tags
+                // so height, body type, bust, waist, glutes, limbs, and shoulders keep natural SD priority.
+                if (grp.id == PromptChipCatalogBmi.GROUP_ID) return@forEach
                 (grp.options + extraByGroup[grp.id].orEmpty()).forEach { opt ->
                     val effPrio = if (boostWideFraming && opt.id in wideFramingOptionIds) 15 else sec.priorityOrder
                     val parts = tagParts(opt.promptTag)
@@ -1019,6 +1102,7 @@ object PromptChipCatalog {
         extraByGroup: Map<String, List<PromptChipOption>> = emptyMap()
     ): List<ConflictHit> {
         if (currentPrompt.isBlank()) return emptyList()
+        if (targetGroup.id == PromptChipCatalogBmi.GROUP_ID) return emptyList()
         val selectedByGroup = linkedMapOf<PromptChipGroup, List<PromptChipOption>>()
         orderedSections.forEach { sec ->
             sec.groups.forEach { grp ->

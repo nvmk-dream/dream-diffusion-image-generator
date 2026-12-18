@@ -320,9 +320,11 @@ fun SaveQuickPromptDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+                val bustHighlight = remember { BustPromptVisualTransformation() }
                 OutlinedTextField(
                     value = promptText,
                     onValueChange = { promptText = it },
+                    visualTransformation = bustHighlight,
                     label = { Text("Positive Prompt") },
                     minLines = 2,
                     maxLines = 5,
@@ -402,9 +404,11 @@ fun EditQuickPromptDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+                val bustHighlight = remember { BustPromptVisualTransformation() }
                 OutlinedTextField(
                     value = promptText,
                     onValueChange = { promptText = it },
+                    visualTransformation = bustHighlight,
                     label = { Text("Positive Prompt") },
                     minLines = 3,
                     maxLines = 6,

@@ -87,7 +87,9 @@ import com.dreamdiffusion.app.data.GalleryItem
 import com.dreamdiffusion.app.data.PromptChipCatalog
 import com.dreamdiffusion.app.data.SavedPromptCombo
 import com.dreamdiffusion.app.data.TamilPromptTranslator
+import androidx.compose.ui.text.AnnotatedString
 import com.dreamdiffusion.app.ui.components.ActionChipButton
+import com.dreamdiffusion.app.ui.components.buildHighlightedPrompt
 import com.dreamdiffusion.app.ui.components.FullBodySquareHintBanner
 import com.dreamdiffusion.app.ui.components.FullscreenImageDialog
 import com.dreamdiffusion.app.ui.components.GenerateQuickPromptStrip
@@ -798,11 +800,17 @@ fun GenerateScreen(
                             }
                         }
 
+                        val highlightedPreview = remember(ui.prompt) {
+                            buildHighlightedPrompt(
+                                text = ui.prompt.trim().replace("\n", " "),
+                                bustColor = DreamColors.BustGreen
+                            )
+                        }
                         Text(
                             text = if (hasPositive) {
-                                ui.prompt.trim().replace("\n", " ")
+                                highlightedPreview
                             } else {
-                                "Tap to write Positive & Negative prompt…"
+                                AnnotatedString("Tap to write Positive & Negative prompt…")
                             },
                             fontSize = 12.5.sp,
                             color = if (hasPositive) DreamColors.DeepInk.copy(alpha = 0.80f) else DreamColors.MutedInk,
