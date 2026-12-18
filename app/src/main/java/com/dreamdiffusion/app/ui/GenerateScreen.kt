@@ -997,7 +997,7 @@ fun GenerateScreen(
                     color = Color(0xE8FFFFFF),
                     border = BorderStroke(
                         0.9.dp,
-                        if (ui.isFaceSwapReady) Color(0xFFDB2777).copy(alpha = 0.55f) else Color(0xFFF59E0B)
+                        if (ui.isHostedFaceFusionAvailable || ui.isFaceSwapReady) Color(0xFFDB2777).copy(alpha = 0.55f) else Color(0xFFF59E0B)
                     ),
                     modifier = Modifier.testTag("face_swap_character_chip")
                 ) {
@@ -1036,7 +1036,7 @@ fun GenerateScreen(
                                 .size(7.dp)
                                 .clip(CircleShape)
                                 .background(
-                                    if (ui.isFaceSwapReady) DreamColors.SuccessTeal else Color(0xFFF59E0B)
+                                    if (ui.isHostedFaceFusionAvailable || ui.isFaceSwapReady) DreamColors.SuccessTeal else Color(0xFFF59E0B)
                                 )
                         )
                     }

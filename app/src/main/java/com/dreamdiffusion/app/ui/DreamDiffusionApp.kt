@@ -131,6 +131,24 @@ fun DreamDiffusionApp(viewModel: StudioViewModel) {
         }
     }
 
+    LaunchedEffect(viewModel) {
+        viewModel.launchFaceFusion.collect { req ->
+            val ffClass = runCatching { Class.forName("com.facefusion.mobile.MainActivity") }.getOrNull()
+            if (ffClass != null) {
+                val intent = Intent(context, ffClass).apply {
+                    putExtra("ff_source_url", req.sourceUrl)
+                    putExtra("ff_target_url", req.targetPath)
+                    putExtra("ff_character_name", req.characterName)
+                    if (req.prompt.isNotBlank()) putExtra("ff_prompt", req.prompt)
+                    addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                }
+                context.startActivity(intent)
+            } else {
+                showToast("FaceFusion Main Page is available inside My Dream Women 3.0")
+            }
+        }
+    }
+
     PeacockWallpaperBackground {
         Scaffold(
             containerColor = Color.Transparent,

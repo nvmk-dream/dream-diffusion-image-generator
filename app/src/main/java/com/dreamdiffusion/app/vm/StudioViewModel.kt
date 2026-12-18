@@ -72,6 +72,13 @@ enum class GenMode {
     IMG2IMG
 }
 
+data class FaceFusionBridgeRequest(
+    val sourceUrl: String,
+    val targetPath: String,
+    val characterName: String,
+    val prompt: String = "",
+)
+
 data class StudioUiState(
     val models: List<SdModelSpec> = ModelCatalog.builtInModels,
     val downloadedIds: Set<String> = emptySet(),
@@ -133,7 +140,10 @@ data class StudioUiState(
     val faceSwapDownloadState: FaceSwapDownloadState = FaceSwapDownloadState(),
     val isImportingFaceSwapModels: Boolean = false,
     val isSwappingFace: Boolean = false,
-    val swapStatusLabel: String = ""
+    val swapStatusLabel: String = "",
+    val isHostedFaceFusionAvailable: Boolean = runCatching {
+        Class.forName("com.facefusion.mobile.MainActivity")
+    }.isSuccess,
 ) {
     val activeModel: SdModelSpec
         get() = models.firstOrNull { it.id == settings.selectedModelId } ?: models.first()
@@ -155,6 +165,11 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     private val _toast = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val toast: SharedFlow<String> = _toast.asSharedFlow()
+
+    private val _launchFaceFusion = MutableSharedFlow<FaceFusionBridgeRequest>(extraBufferCapacity = 4)
+    val launchFaceFusion: SharedFlow<FaceFusionBridgeRequest> = _launchFaceFusion.asSharedFlow()
+
+    private fun hasHostFaceFusion(): Boolean = _ui.value.isHostedFaceFusionAvailable
 
     private var activeGenJob: Job? = null
     private var timerJob: Job? = null
@@ -1759,7 +1774,10 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     }
                 }
                 var faceSwappedName: String? = null
-                if (cur.settings.autoFaceSwap && LocalDreamEngine.getLastError() != "CANCELLED") {
+                val shouldHandoffFaceFusion = hasHostFaceFusion() &&
+                    cur.settings.autoFaceSwap &&
+                    LocalDreamEngine.getLastError() != "CANCELLED"
+                if (cur.settings.autoFaceSwap && !hasHostFaceFusion() && LocalDreamEngine.getLastError() != "CANCELLED") {
                     if (OnnxFaceModelManager.hasSwapPipeline(appCtx)) {
                         val charId = cur.settings.faceSwapCharId.ifBlank { "kiruthika" }
                         val charName = cur.settings.faceSwapCharName.ifBlank { "கிருத்திகா" }
@@ -1840,14 +1858,34 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                         engineLogPreview = LocalDreamEngine.getRecentLogs(appCtx)
                     )
                 }
-                val doneMsg = when {
-                    !faceSwappedName.isNullOrBlank() -> "Done + Face Swap ($faceSwappedName) in ${saved.formattedElapsed()}!"
-                    faceFixedCount > 0 && handFixedCount > 0 -> "Done + HD Face & Hands in ${saved.formattedElapsed()}!"
-                    faceFixedCount > 0 -> "Done + HD Face in ${saved.formattedElapsed()}!"
-                    handFixedCount > 0 -> "Done + HD Hands in ${saved.formattedElapsed()}!"
-                    else -> "Done in ${saved.formattedElapsed()}!"
+                if (shouldHandoffFaceFusion) {
+                    val charId = cur.settings.faceSwapCharId.ifBlank { "kiruthika" }
+                    val charName = cur.settings.faceSwapCharName.ifBlank { "கிருத்திகா" }
+                    _ui.update { it.copy(statusLabel = "Opening FaceFusion ($charName)…") }
+                    val srcSource = resolveCharacterFaceSource(charId, cur.settings.faceSwapAvatarUrl)
+                    if (!srcSource.isNullOrBlank()) {
+                        _toast.tryEmit("Opening FaceFusion ($charName)…")
+                        _launchFaceFusion.tryEmit(
+                            FaceFusionBridgeRequest(
+                                sourceUrl = srcSource,
+                                targetPath = saved.filePath,
+                                characterName = charName,
+                                prompt = finalPrompt,
+                            )
+                        )
+                    } else {
+                        _toast.tryEmit("Saved! Could not load $charName Cloudinary photo for FaceFusion.")
+                    }
+                } else {
+                    val doneMsg = when {
+                        !faceSwappedName.isNullOrBlank() -> "Done + Face Swap ($faceSwappedName) in ${saved.formattedElapsed()}!"
+                        faceFixedCount > 0 && handFixedCount > 0 -> "Done + HD Face & Hands in ${saved.formattedElapsed()}!"
+                        faceFixedCount > 0 -> "Done + HD Face in ${saved.formattedElapsed()}!"
+                        handFixedCount > 0 -> "Done + HD Hands in ${saved.formattedElapsed()}!"
+                        else -> "Done in ${saved.formattedElapsed()}!"
+                    }
+                    _toast.tryEmit(doneMsg)
                 }
-                _toast.tryEmit(doneMsg)
             } catch (t: Throwable) {
                 val msg = t.message ?: "Generation error"
                 _ui.update {
@@ -2200,9 +2238,16 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    private suspend fun resolveCharacterFaceSource(charId: String, savedUrl: String): String? {
+        val cached = ensureCharacterAvatarFile(charId, savedUrl)
+        if (cached != null && cached.exists()) return cached.absolutePath
+        if (savedUrl.isNotBlank()) return savedUrl
+        return runCatching { CloudinaryBrowserRepository.resolveCharacterAvatarUrl(charId) }.getOrNull()
+    }
+
     fun toggleAutoFaceSwap(enabled: Boolean, onNeedModelSetup: () -> Unit = {}) {
         updateSettings { it.copy(autoFaceSwap = enabled) }
-        if (enabled && !OnnxFaceModelManager.hasSwapPipeline(appCtx)) {
+        if (enabled && !hasHostFaceFusion() && !OnnxFaceModelManager.hasSwapPipeline(appCtx)) {
             onNeedModelSetup()
         }
     }
@@ -2407,11 +2452,6 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     fun applyFaceSwapToGalleryItem(item: GalleryItem, onNeedModelSetup: () -> Unit = {}) {
         val cur = _ui.value
         if (cur.isGenerating || cur.isSwappingFace) return
-        if (!OnnxFaceModelManager.hasSwapPipeline(appCtx)) {
-            _toast.tryEmit("Download or import InSwapper models (${OnnxFaceModelManager.missingText(appCtx)}) first!")
-            onNeedModelSetup()
-            return
-        }
         val targetFile = File(item.filePath)
         if (!targetFile.exists()) {
             _toast.tryEmit("Target image file not found")
@@ -2419,6 +2459,47 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }
         val charId = cur.settings.faceSwapCharId.ifBlank { "kiruthika" }
         val charName = cur.settings.faceSwapCharName.ifBlank { "கிருத்திகா" }
+
+        if (hasHostFaceFusion()) {
+            viewModelScope.launch(Dispatchers.IO) {
+                _ui.update {
+                    it.copy(
+                        isSwappingFace = true,
+                        swapStatusLabel = "Opening FaceFusion ($charName)…",
+                    )
+                }
+                try {
+                    val srcSource = resolveCharacterFaceSource(charId, cur.settings.faceSwapAvatarUrl)
+                    if (srcSource.isNullOrBlank()) {
+                        _toast.tryEmit("Could not load $charName Cloudinary photo. Tap chip to pick/refresh photo.")
+                    } else {
+                        _toast.tryEmit("Opening FaceFusion ($charName)…")
+                        _launchFaceFusion.tryEmit(
+                            FaceFusionBridgeRequest(
+                                sourceUrl = srcSource,
+                                targetPath = targetFile.absolutePath,
+                                characterName = charName,
+                                prompt = item.prompt,
+                            )
+                        )
+                    }
+                } finally {
+                    _ui.update {
+                        it.copy(
+                            isSwappingFace = false,
+                            swapStatusLabel = "",
+                        )
+                    }
+                }
+            }
+            return
+        }
+
+        if (!OnnxFaceModelManager.hasSwapPipeline(appCtx)) {
+            _toast.tryEmit("Download or import InSwapper models (${OnnxFaceModelManager.missingText(appCtx)}) first!")
+            onNeedModelSetup()
+            return
+        }
 
         viewModelScope.launch(Dispatchers.IO) {
             val startMs = System.currentTimeMillis()

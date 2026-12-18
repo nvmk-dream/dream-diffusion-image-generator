@@ -158,14 +158,18 @@ fun FaceSwapSetupSheet(
                             color = DreamColors.DeepInk
                         )
                         Text(
-                            text = if (ui.isFaceSwapReady) {
-                                "ONNX Pipeline Ready ✓"
-                            } else {
-                                "Needs: ${ui.faceSwapMissingText}"
+                            text = when {
+                                ui.isHostedFaceFusionAvailable -> "Connected to FaceFusion Main Page ✓"
+                                ui.isFaceSwapReady -> "ONNX Pipeline Ready ✓"
+                                else -> "Needs: ${ui.faceSwapMissingText}"
                             },
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = if (ui.isFaceSwapReady) DreamColors.SuccessTeal else Color(0xFFB45309)
+                            color = if (ui.isHostedFaceFusionAvailable || ui.isFaceSwapReady) {
+                                DreamColors.SuccessTeal
+                            } else {
+                                Color(0xFFB45309)
+                            }
                         )
                     }
                 }
@@ -205,7 +209,11 @@ fun FaceSwapSetupSheet(
                             color = DreamColors.DeepInk
                         )
                         Text(
-                            text = "Automatically swaps ${activeChar.name}'s face right after generation",
+                            text = if (ui.isHostedFaceFusionAvailable) {
+                                "Opens FaceFusion Main Page with ${activeChar.name}'s face after generation"
+                            } else {
+                                "Automatically swaps ${activeChar.name}'s face right after generation"
+                            },
                             fontSize = 11.5.sp,
                             color = DreamColors.MutedInk
                         )
