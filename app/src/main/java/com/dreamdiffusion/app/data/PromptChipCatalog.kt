@@ -1056,7 +1056,6 @@ object PromptChipCatalog {
 
     private val conflictBuckets: List<Pair<Set<String>, Set<String>>> = listOf(
         // Breast contradictions
-        setOf("bust_size_xs") to setOf("bust_full_full", "bust_var_wide_base"),
         setOf("bust_shape_upward") to setOf("bust_var_low_set"),
         setOf("bust_shape_ptosis") to setOf("bust_struct_firm", "bust_var_high_set"),
         setOf("nip_flat") to setOf("nip_large", "nip_puffy"),

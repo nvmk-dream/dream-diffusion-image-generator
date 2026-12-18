@@ -664,16 +664,108 @@ object PromptChipCatalogExtra {
 
     val bustSizeGroup = PromptChipGroup(
         id = "bust_size",
-        title = "மார்பக அளவு",
-        subtitle = "மார்பக அளவுகள் (6 வகைகள் · Single Select)",
-        thumbnailAspectRatio = 0.96f,
+        title = "மார்பக அளவு (B–O)",
+        subtitle = "Cup அளவுகள் (B – O · 14 வகைகள் · Single Select · B–E Puffy & Firm · அனைத்தும் கடினமான BMI-style வடிவம்)",
+        isPillMode = true,
         options = listOf(
-            PromptChipOption("bust_size_xs", "மிகச் சிறிய (XS)", "extra small flat chest", drawableRes = R.drawable.bust_size_xs),
-            PromptChipOption("bust_size_s", "சிறிய (S)", "small modest breasts", drawableRes = R.drawable.bust_size_s),
-            PromptChipOption("bust_size_avg", "நடுத்தரம் (M)", "medium proportionate breasts", drawableRes = R.drawable.bust_size_avg),
-            PromptChipOption("bust_size_l", "பெரிய (L)", "large full breasts", drawableRes = R.drawable.bust_size_l),
-            PromptChipOption("bust_size_xl", "மிகப் பெரிய (XL)", "extra large heavy breasts", drawableRes = R.drawable.bust_size_xl),
-            PromptChipOption("bust_size_xxl", "மிக அதிகம் (XXL)", "very large voluptuous breasts", drawableRes = R.drawable.bust_size_xxl)
+            PromptChipOption(
+                "bust_cup_b",
+                "B Cup",
+                "B cup small puffy firm round sculpted high-profile lifted taut breasts",
+                info = "B Cup · சிறியது · Puffy & கடினமான BMI-style உருண்டை வடிவம்",
+                subLabel = "Puffy · Firm"
+            ),
+            PromptChipOption(
+                "bust_cup_c",
+                "C Cup",
+                "C cup medium-small puffy firm round sculpted high-profile lifted taut breasts",
+                info = "C Cup · நடுத்தர-சிறியது · Puffy & கடினமான BMI-style உருண்டை வடிவம்",
+                subLabel = "Puffy · Firm"
+            ),
+            PromptChipOption(
+                "bust_cup_d",
+                "D Cup",
+                "D cup medium-full puffy firm round sculpted high-profile lifted taut breasts",
+                info = "D Cup · நடுத்தர-நிறைவு · Puffy & கடினமான BMI-style உருண்டை வடிவம்",
+                subLabel = "Puffy · Firm"
+            ),
+            PromptChipOption(
+                "bust_cup_e",
+                "E Cup",
+                "E cup full puffy firm round sculpted high-profile projected lifted taut breasts",
+                info = "E Cup · நிறைவானது · Puffy & கடினமான BMI-style உருண்டை வடிவம்",
+                subLabel = "Puffy · Firm"
+            ),
+            PromptChipOption(
+                "bust_cup_f",
+                "F Cup",
+                "F cup large firm round sculpted high-profile projected lifted taut full lush upper slope breasts",
+                info = "F Cup · பெரியது · கடினமான BMI-style உருண்டை வடிவம்",
+                subLabel = "Firm · Full"
+            ),
+            PromptChipOption(
+                "bust_cup_g",
+                "G Cup",
+                "G cup very full large firm round sculpted high-profile projected lifted taut full lush upper slope breasts",
+                info = "G Cup · மிக நிறைவானது · கடினமான BMI-style உருண்டை வடிவம்",
+                subLabel = "Firm · Full"
+            ),
+            PromptChipOption(
+                "bust_cup_h",
+                "H Cup",
+                "H cup heavy large firm round sculpted high-profile projected lifted taut full lush upper slope breasts",
+                info = "H Cup · கனமான பெரியது · கடினமான BMI-style உருண்டை வடிவம்",
+                subLabel = "Firm · XL"
+            ),
+            PromptChipOption(
+                "bust_cup_i",
+                "I Cup",
+                "I cup extra large firm round sculpted high-profile projected lifted taut full lush upper slope breasts",
+                info = "I Cup · மிகப் பெரியது · கடினமான BMI-style உருண்டை வடிவம்",
+                subLabel = "Firm · XL"
+            ),
+            PromptChipOption(
+                "bust_cup_j",
+                "J Cup",
+                "J cup huge firm round sculpted high-profile projected lifted taut full lush upper slope breasts",
+                info = "J Cup · மிகப் பெரிது (Huge) · கடினமான BMI-style உருண்டை வடிவம்",
+                subLabel = "Firm · Huge"
+            ),
+            PromptChipOption(
+                "bust_cup_k",
+                "K Cup",
+                "K cup very huge firm round sculpted high-profile projected lifted taut full lush upper slope breasts",
+                info = "K Cup · மிகவும் பெரிது · கடினமான BMI-style உருண்டை வடிவம்",
+                subLabel = "Firm · Huge"
+            ),
+            PromptChipOption(
+                "bust_cup_l",
+                "L Cup",
+                "L cup massive firm round sculpted high-profile projected lifted taut full lush upper slope breasts",
+                info = "L Cup · பிரம்மாண்டம் (Massive) · கடினமான BMI-style உருண்டை வடிவம்",
+                subLabel = "Firm · Massive"
+            ),
+            PromptChipOption(
+                "bust_cup_m",
+                "M Cup",
+                "M cup very massive firm round sculpted high-profile projected lifted taut full lush upper slope breasts",
+                info = "M Cup · மிக பிரம்மாண்டம் · கடினமான BMI-style உருண்டை வடிவம்",
+                subLabel = "Firm · Massive"
+            ),
+            PromptChipOption(
+                "bust_cup_n",
+                "N Cup",
+                "N cup gigantic firm round sculpted high-profile projected lifted taut full lush upper slope breasts",
+                info = "N Cup · ராட்சத அளவு (Gigantic) · கடினமான BMI-style உருண்டை வடிவம்",
+                subLabel = "Firm · Giant"
+            ),
+            PromptChipOption(
+                "bust_cup_o",
+                "O Cup",
+                "O cup colossal ultra-large firm round sculpted high-profile projected lifted taut full lush upper slope breasts",
+                info = "O Cup · மிக உச்சம் (Colossal) · கடினமான BMI-style உருண்டை வடிவம்",
+                subLabel = "Firm · Giant"
+            )
         )
     )
 
