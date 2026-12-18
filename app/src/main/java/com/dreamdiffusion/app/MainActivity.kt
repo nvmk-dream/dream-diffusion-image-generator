@@ -48,5 +48,11 @@ class MainActivity : ComponentActivity() {
         if (!sourceUrl.isNullOrBlank()) {
             viewModel.applyIncomingSourceUrl(sourceUrl)
         }
+        val charId = intent.getStringExtra("character_id")
+        val charName = intent.getStringExtra("character_name")
+        val faceUrl = intent.getStringExtra("face_url")
+        if (!charId.isNullOrBlank() || !charName.isNullOrBlank() || !faceUrl.isNullOrBlank()) {
+            viewModel.applyIncomingCharacter(charId, charName, faceUrl)
+        }
     }
 }

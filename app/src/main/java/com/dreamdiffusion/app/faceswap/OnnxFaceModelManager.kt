@@ -30,13 +30,24 @@ object OnnxFaceModelManager {
     fun slotDir(ctx: Context, slot: OnnxSlot): File =
         File(onnxDir(ctx), slot.id).apply { mkdirs() }
 
+    private fun sharedFaceFusionSlotDir(ctx: Context, slot: OnnxSlot): File? =
+        runCatching {
+            val ext = ctx.getExternalFilesDir(null) ?: return@runCatching null
+            File(File(ext, "models/onnx"), slot.id)
+        }.getOrNull()
+
     fun fileFor(ctx: Context, slot: OnnxSlot): File? {
-        val sd = slotDir(ctx, slot)
-        val exact = File(sd, slot.canonicalName)
-        if (exact.exists() && exact.length() > 1024L) return exact
-        return sd.listFiles()
-            ?.filter { it.isFile && it.name.endsWith(".onnx", ignoreCase = true) && it.length() > 1024L }
-            ?.maxByOrNull { it.lastModified() }
+        val candidates = listOfNotNull(slotDir(ctx, slot), sharedFaceFusionSlotDir(ctx, slot))
+        for (sd in candidates) {
+            if (!sd.exists() || !sd.isDirectory) continue
+            val exact = File(sd, slot.canonicalName)
+            if (exact.exists() && exact.length() > 1024L) return exact
+            val found = sd.listFiles()
+                ?.filter { it.isFile && it.name.endsWith(".onnx", ignoreCase = true) && it.length() > 1024L }
+                ?.maxByOrNull { it.lastModified() }
+            if (found != null) return found
+        }
+        return null
     }
 
     fun activeSwapperFile(ctx: Context, preferInswapper: Boolean = true): File? =

@@ -224,6 +224,29 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun applyIncomingCharacter(charId: String?, charName: String?, faceUrl: String?) {
+        val rawId = charId?.trim().orEmpty()
+        val rawName = charName?.trim().orEmpty()
+        val rawFace = faceUrl?.trim().orEmpty()
+        if (rawId.isEmpty() && rawName.isEmpty() && rawFace.isEmpty()) return
+
+        val known = _ui.value.faceSwapCharacters
+        val matched = known.firstOrNull { rawId.isNotEmpty() && it.id.equals(rawId, ignoreCase = true) }
+            ?: known.firstOrNull { rawName.isNotEmpty() && it.name.equals(rawName, ignoreCase = true) }
+            ?: known.firstOrNull {
+                rawName.isNotEmpty() &&
+                    (it.name.contains(rawName, ignoreCase = true) || rawName.contains(it.name, ignoreCase = true))
+            }
+
+        val resolved = matched ?: CloudFolderItem(
+            id = rawId.ifBlank { rawName.lowercase().replace(Regex("[^a-z0-9_]+"), "_").ifBlank { "kiruthika" } },
+            name = rawName.ifBlank { "கிருத்திகா" },
+            colorHex = "#EC4899",
+            letter = (rawName.ifBlank { "கி" }).take(1).uppercase()
+        )
+        selectFaceSwapCharacter(resolved, rawFace.takeIf { it.startsWith("http://") || it.startsWith("https://") })
+    }
+
     fun applyIncomingSourceUrl(url: String?) {
         val clean = url?.trim().orEmpty()
         if (clean.startsWith("http://") || clean.startsWith("https://")) {
