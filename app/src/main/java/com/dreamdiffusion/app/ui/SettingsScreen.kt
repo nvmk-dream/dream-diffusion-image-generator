@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -69,6 +70,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -1331,6 +1337,76 @@ fun SettingsScreen(
                         fontFamily = FontFamily.Monospace,
                         color = Color(0xFFE2E8F0),
                         modifier = Modifier.padding(10.dp)
+                    )
+                }
+            }
+        }
+
+        // Quick Links Card
+        val linkContext = LocalContext.current
+        GlassCard(
+            cornerRadius = 22.dp,
+            contentPadding = PaddingValues(16.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Filled.Language,
+                    contentDescription = null,
+                    tint = DreamColors.PeacockBlue,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = "Quick Links",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp,
+                    color = DreamColors.DeepInk
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            Surface(
+                onClick = {
+                    try {
+                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://stuffer.ai")).apply {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        linkContext.startActivity(intent)
+                    } catch (_: Exception) {
+                        onToast("Could not open browser for stuffer.ai")
+                    }
+                },
+                shape = RoundedCornerShape(14.dp),
+                color = DreamColors.GlassSurfaceStrong,
+                border = BorderStroke(1.dp, DreamColors.GlassBorder),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .testTag("settings_stuffer_ai_link")
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Stuffer AI",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = DreamColors.DeepInk
+                        )
+                        Text(
+                            text = "https://stuffer.ai",
+                            fontSize = 11.5.sp,
+                            color = DreamColors.PeacockBlue
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                        contentDescription = "Open https://stuffer.ai",
+                        tint = DreamColors.PeacockBlue,
+                        modifier = Modifier.size(18.dp)
                     )
                 }
             }

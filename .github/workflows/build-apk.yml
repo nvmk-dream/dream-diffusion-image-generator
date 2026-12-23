@@ -84,14 +84,6 @@ jobs:
           RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASS }}
         run: gradle :app:assembleRelease --no-daemon --stacktrace
 
-      - name: Upload APK Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: DreamDiffusion-QNN-MNN-arm64-v8a-APK
-          path: app/build/outputs/apk/release/*.apk
-          if-no-files-found: error
-          retention-days: 30
-
       - name: Publish GitHub Release on push
         uses: softprops/action-gh-release@v2
         if: github.ref == 'refs/heads/main'
@@ -100,9 +92,19 @@ jobs:
           name: Dream Diffusion v2.0.${{ github.run_number }} (QNN NPU + MNN)
           body: |
             Offline AI Image Generator (Text2Img & Img2Img) powered by open-source **Qualcomm QNN (Hexagon V68+ NPU)** & **Alibaba MNN (CPU / OpenCL)** via `xororz/local-dream` v2.8.1 (CC-BY-NC-4.0, non-commercial personal use).
+            - Added **Stuffer AI** quick link (`https://stuffer.ai`) in Generate top bar and Settings → Quick Links (opens in browser).
             - **Zero Force-Stop Architecture:** Runs inference in an isolated local engine process (`127.0.0.1:8081`) with live Engine Log viewer in Settings.
             - **Fast Snapdragon NPU (~20–40s for 20-step 512×512 DSLR portraits):** Built-in 1-tap resumable `.zip` models (`AbsoluteReality`, `MajicmixRealistic V7`, `ChilloutMix`, `DreamShaper V8`, ~947 MB each) + universal **MNN CPU** fallback (~1.11 GB).
             - **1-Tap Save to Gallery, Share & Cloudinary Upload** + optional old v1 `.gguf` storage cleaner in Settings.
           files: app/build/outputs/apk/release/*.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Upload APK Artifact
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: DreamDiffusion-QNN-MNN-arm64-v8a-APK
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: warn
+          retention-days: 1

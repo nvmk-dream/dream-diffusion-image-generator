@@ -74,6 +74,11 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -161,7 +166,7 @@ fun GenerateScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Column {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "Dream Diffusion",
                     style = MaterialTheme.typography.headlineSmall,
@@ -182,22 +187,66 @@ fun GenerateScreen(
                     color = if (ui.settings.useCloudEngine) DreamColors.CloudBlue else DreamColors.PeacockBlue
                 )
             }
-            Surface(
-                onClick = onOpenAdvancedSettings,
-                shape = CircleShape,
-                color = DreamColors.GlassSurfaceStrong,
-                border = BorderStroke(1.dp, DreamColors.GlassBorder),
-                modifier = Modifier
-                    .size(46.dp)
-                    .testTag("open_advanced_settings_button")
+            val headerContext = LocalContext.current
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Filled.Tune,
-                        contentDescription = "Advanced Settings",
-                        tint = DreamColors.DeepInk,
-                        modifier = Modifier.size(22.dp)
-                    )
+                Surface(
+                    onClick = {
+                        try {
+                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://stuffer.ai")).apply {
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            headerContext.startActivity(intent)
+                        } catch (_: Exception) {
+                            Toast.makeText(headerContext, "Could not open browser for stuffer.ai", Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    shape = RoundedCornerShape(24.dp),
+                    color = DreamColors.GlassSurfaceStrong,
+                    border = BorderStroke(1.dp, DreamColors.GlassBorder),
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("open_stuffer_ai_button")
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Language,
+                            contentDescription = "Open Stuffer AI website",
+                            tint = DreamColors.PeacockBlue,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(5.dp))
+                        Text(
+                            text = "Stuffer AI",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = DreamColors.DeepInk,
+                            maxLines = 1
+                        )
+                    }
+                }
+                Surface(
+                    onClick = onOpenAdvancedSettings,
+                    shape = CircleShape,
+                    color = DreamColors.GlassSurfaceStrong,
+                    border = BorderStroke(1.dp, DreamColors.GlassBorder),
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag("open_advanced_settings_button")
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Filled.Tune,
+                            contentDescription = "Advanced Settings",
+                            tint = DreamColors.DeepInk,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
                 }
             }
         }
