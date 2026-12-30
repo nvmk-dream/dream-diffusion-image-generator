@@ -204,7 +204,7 @@ class SettingsStore(context: Context) {
             steps = prefs.getInt("steps", 22).coerceIn(1, 50),
             cfgScale = prefs.getFloat("cfg_scale", 5.0f).coerceIn(1.0f, 20.0f),
             seedText = prefs.getString("seed_text", "-1") ?: "-1",
-            negativePrompt = rawNeg,
+            negativePrompt = if (rawNeg.trim() == LEGACY_DEFAULT_PHOTO_NEGATIVE_PROMPT) DEFAULT_PHOTO_NEGATIVE_PROMPT else rawNeg,
             scheduler = prefs.getString("scheduler", "dpm_sde_karras") ?: "dpm_sde_karras",
             img2ImgStrength = prefs.getFloat("img2img_strength", 0.55f).coerceIn(0.1f, 0.95f),
             autoEnhancePrompt = prefs.getBoolean("auto_enhance_prompt", false),
@@ -298,8 +298,10 @@ class SettingsStore(context: Context) {
     }
 
     companion object {
-        const val DEFAULT_PHOTO_NEGATIVE_PROMPT =
+        private const val LEGACY_DEFAULT_PHOTO_NEGATIVE_PROMPT =
             "painting, oil painting, digital art, illustration, 3d render, cgi, semi-realistic, anime, cartoon, sketch, drawing, airbrushed, plastic skin, overly smooth skin, wax figure, doll, over-processed, hdr look, deformed, bad anatomy, bad hands, extra fingers, asymmetric eyes, cross-eyed, deformed eyes, bad pupils, blurry face, melted face, distorted mouth, blurry, watermark, text, low quality"
+        const val DEFAULT_PHOTO_NEGATIVE_PROMPT =
+            "painting, illustration, 3d render, anime, cartoon, cgi, plastic skin, deformed, bad anatomy, bad hands, extra fingers, asymmetric eyes, blurry face, blurry, watermark, text, low quality"
 
         val resolutionPresets = listOf(
             ResolutionPreset("512×512 (Fast NPU)", 512, 512),

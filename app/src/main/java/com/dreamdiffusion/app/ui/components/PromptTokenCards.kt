@@ -623,6 +623,10 @@ fun GenerateQuickPromptStrip(
 @Composable
 fun FullBodySquareHintBanner(
     isNpuSquare: Boolean,
+    isSquare512: Boolean = true,
+    hasLensConflict: Boolean = false,
+    isLowCfgModel: Boolean = false,
+    onFixLensConflict: (() -> Unit)? = null,
     onOpenModels: (() -> Unit)? = null,
     onEnableCloud: (() -> Unit)? = null,
     onSwitchToPortraitSize: (() -> Unit)? = null,
@@ -654,31 +658,68 @@ fun FullBodySquareHintBanner(
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text = if (isNpuSquare) {
-                            "512×512 NPU — Full Body crop ஆகலாம்"
-                        } else {
-                            "512×512 Square — Full Body crop ஆகலாம்"
+                        text = when {
+                            isNpuSquare -> "512×512 NPU — Full Body crop ஆகலாம்"
+                            hasLensConflict -> "85mm portrait lens — Full Body crop ஆகலாம்"
+                            isLowCfgModel -> "Low CFG Hyper model — Negative Prompt weak"
+                            else -> "512×512 Square — Full Body crop ஆகலாம்"
                         },
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFF78350F)
                     )
-                    Text(
-                        text = if (isNpuSquare) {
-                            "முழு உடல் portrait தலை முதல் கால் வரை & முகம்/கை தெளிவாக வர CPU Portrait (512×768) அல்லது Cloud (512×768 / 768×1024) பயன்படுத்தவும். NPU 512×512-ல் மட்டுமே இயங்கும்."
-                        } else {
-                            "முழு உடல் portrait படம் பாதி நெஞ்சு வரை வெட்டப்படாமல் வர 512×768 Portrait அளவுக்கு மாற்றவும்."
-                        },
-                        fontSize = 11.sp,
-                        lineHeight = 15.5.sp,
-                        color = Color(0xFF92400E)
-                    )
+                    if (isSquare512) {
+                        Text(
+                            text = if (isNpuSquare) {
+                                "முழு உடல் தலை முதல் கால் வரை & முகம்/கை தெளிவாக வர CPU Portrait (512×768) அல்லது Cloud (512×768 / 768×1024) பயன்படுத்தவும். NPU 512×512-ல் மட்டுமே இயங்கும்."
+                            } else {
+                                "முழு உடல் படம் பாதி நெஞ்சு வரை வெட்டப்படாமல் வர 512×768 Portrait அளவுக்கு மாற்றவும்."
+                            },
+                            fontSize = 11.sp,
+                            lineHeight = 15.5.sp,
+                            color = Color(0xFF92400E)
+                        )
+                    }
+                    if (hasLensConflict) {
+                        Text(
+                            text = "⚠️ '85mm portrait lens / bokeh' நீக்கி '24mm wide angle lens' மாற்றினால் முழு உடல் எளிதாக வரும்.",
+                            fontSize = 10.8.sp,
+                            lineHeight = 15.sp,
+                            color = Color(0xFF7C2D12)
+                        )
+                    }
+                    if (isLowCfgModel) {
+                        Text(
+                            text = "⚡ Hyper CFG ≤ 2.5-இல் negative prompt weak. Positive-இல் 'very wide shot, feet on ground, floor' சேர்க்கவும் அல்லது Realisian V6 / AbsoluteReality பயன்படுத்தவும்.",
+                            fontSize = 10.8.sp,
+                            lineHeight = 15.sp,
+                            color = Color(0xFF7C2D12)
+                        )
+                    }
                 }
             }
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
+                if (hasLensConflict && onFixLensConflict != null) {
+                    Surface(
+                        onClick = onFixLensConflict,
+                        shape = RoundedCornerShape(9.dp),
+                        color = Color(0xFFB45309),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("hint_fix_lens_conflict_button")
+                    ) {
+                        Text(
+                            text = "Fix → 24mm Wide",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
+                    }
+                }
                 if (isNpuSquare) {
                     if (onOpenModels != null) {
                         Surface(
@@ -716,7 +757,7 @@ fun FullBodySquareHintBanner(
                             )
                         }
                     }
-                } else if (onSwitchToPortraitSize != null) {
+                } else if (isSquare512 && onSwitchToPortraitSize != null) {
                     Surface(
                         onClick = onSwitchToPortraitSize,
                         shape = RoundedCornerShape(9.dp),

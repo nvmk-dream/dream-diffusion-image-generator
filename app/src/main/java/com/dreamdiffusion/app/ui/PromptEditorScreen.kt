@@ -337,9 +337,18 @@ fun PromptEditorScreen(
                 } else {
                     ui.effectiveLocalWidth == 512 && ui.effectiveLocalHeight == 512
                 }
-                if (isSquare512 && PromptChipCatalog.isFullBodyPrompt(ui.prompt)) {
+                val isFullBody = PromptChipCatalog.isFullBodyPrompt(ui.prompt)
+                val hasLensConflict = PromptChipCatalog.hasFullBodyLensConflict(ui.prompt)
+                val isLowCfgFullBody = isFullBody && !ui.settings.useCloudEngine && ui.settings.cfgScale <= 2.5f
+                if (isFullBody && (isSquare512 || hasLensConflict || isLowCfgFullBody)) {
                     FullBodySquareHintBanner(
-                        isNpuSquare = !ui.settings.useCloudEngine && ui.activeModel.isNpu,
+                        isNpuSquare = isSquare512 && !ui.settings.useCloudEngine && ui.activeModel.isNpu,
+                        isSquare512 = isSquare512,
+                        hasLensConflict = hasLensConflict,
+                        isLowCfgModel = isLowCfgFullBody,
+                        onFixLensConflict = {
+                            onPromptChange(PromptChipCatalog.fixFullBodyLensConflicts(ui.prompt))
+                        },
                         onOpenModels = onOpenModels,
                         onEnableCloud = onEnableCloud,
                         onSwitchToPortraitSize = onSwitchToPortraitSize

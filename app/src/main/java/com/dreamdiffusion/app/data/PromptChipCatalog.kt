@@ -539,6 +539,37 @@ object PromptChipCatalog {
         return fullBodyCueRegex.containsMatchIn(prompt)
     }
 
+    private val portraitLensConflictRegex = Regex(
+        "(?i)\\b(85\\s*mm|105\\s*mm|135\\s*mm|portrait\\s+lens|telephoto|bokeh\\s+background|shallow\\s+dof)\\b"
+    )
+
+    fun hasFullBodyLensConflict(prompt: String): Boolean =
+        isFullBodyPrompt(prompt) && portraitLensConflictRegex.containsMatchIn(prompt)
+
+    /** Swaps portrait telephoto lens tags for wide-angle framing when full-body is requested. */
+    fun fixFullBodyLensConflicts(prompt: String): String {
+        if (prompt.isBlank()) return prompt
+        val tokens = splitTokens(prompt)
+        var addedWide = false
+        val out = mutableListOf<String>()
+        for (tok in tokens) {
+            val low = tok.lowercase()
+            when {
+                Regex("\\b(85\\s*mm|105\\s*mm|135\\s*mm|portrait\\s+lens|telephoto)\\b").containsMatchIn(low) -> {
+                    if (!addedWide) {
+                        out.add("24mm wide angle lens")
+                        addedWide = true
+                    }
+                }
+                "bokeh background" in low || "shallow dof" in low || "shallow depth of field" in low -> {
+                    // drop tight-portrait background blur cue
+                }
+                else -> out.add(tok)
+            }
+        }
+        return dedupeTokens(out).joinToString(", ")
+    }
+
     fun splitTokens(prompt: String): List<String> {
         if (prompt.isBlank()) return emptyList()
         val normalized = normalizePromptText(prompt)
@@ -963,13 +994,24 @@ object PromptChipCatalog {
             add.add("short pixie hair")
         }
 
-        // 5. Framing guards
-        if ("close-up" in lower || "headshot" in lower || "portrait" in lower) {
+        // 5. Framing guards (avoid stripping "portrait" when full-body prompt mentions "85mm portrait lens")
+        val isFullBody = isFullBodyPrompt(positivePrompt)
+        val hasCloseUpCue = !isFullBody && listOf("close-up", "close up", "headshot", "portrait")
+            .any { Regex("\\b${Regex.escape(it)}\\b").containsMatchIn(lower) }
+        if (hasCloseUpCue) {
             add.addAll(listOf("cropped head", "out of frame"))
             strip.add("portrait")
         }
-        if ("full body" in lower || "full-body" in lower || "wide shot" in lower) {
-            add.addAll(listOf("cropped legs", "cut off feet"))
+        if (isFullBody) {
+            add.addAll(listOf(
+                "close-up",
+                "portrait",
+                "headshot",
+                "upper body",
+                "bust shot",
+                "cropped legs",
+                "cut off feet"
+            ))
         }
 
         // 6. Photorealism style guards
@@ -1030,13 +1072,20 @@ object PromptChipCatalog {
             low in staleLower || low in conflictLower
         }.toMutableList()
 
+        val framingPriority = setOf(
+            "close-up", "portrait", "headshot", "upper body", "bust shot",
+            "cropped legs", "cut off feet", "cropped head", "out of frame"
+        )
         val existingLower = kept.map { it.lowercase() }.toMutableSet()
+        val prependTags = mutableListOf<String>()
         for (tag in plan.tagsToEnsure) {
-            if (existingLower.add(tag.lowercase())) {
-                kept.add(tag)
+            val low = tag.lowercase()
+            if (existingLower.add(low)) {
+                if (low in framingPriority) prependTags.add(tag) else kept.add(tag)
             }
         }
-        return kept.joinToString(", ") to nextAutoLower
+        val merged = prependTags + kept
+        return merged.joinToString(", ") to nextAutoLower
     }
 
     fun autoCounterNegatives(positivePrompt: String): String {

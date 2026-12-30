@@ -1560,7 +1560,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     when {
                         extraNegTokens.isEmpty() -> baseNeg
                         baseNeg.isEmpty() -> extraNegTokens.joinToString(", ")
-                        else -> "$baseNeg, ${extraNegTokens.joinToString(", ")}"
+                        else -> "${extraNegTokens.joinToString(", ")}, $baseNeg"
                     }
                 }
 
